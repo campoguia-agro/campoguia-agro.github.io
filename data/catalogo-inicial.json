@@ -29,7 +29,8 @@
    "req_alto_p2o5": 30,
    "req_alto_k2o": 75,
    "req_alto_s": 0,
-   "fuente_suelo": "INIAP 2020, Tabla 7: suelo bajo, medio y alto"
+   "fuente_suelo": "INIAP 2020, Tabla 7: suelo bajo, medio y alto",
+   "litros_agua_ha": 400
   },
   {
    "id": "cacao",
@@ -57,7 +58,8 @@
    "req_alto_p2o5": 14.9,
    "req_alto_k2o": 122.4,
    "req_alto_s": 12,
-   "fuente_suelo": "Medio = requerimiento del cultivo. Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7). Azufre sin ajuste."
+   "fuente_suelo": "Medio = requerimiento del cultivo. Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7). Azufre sin ajuste.",
+   "litros_agua_ha": 400
   },
   {
    "id": "maiz",
@@ -85,7 +87,8 @@
    "req_alto_p2o5": 37.8,
    "req_alto_k2o": 43.6,
    "req_alto_s": 20,
-   "fuente_suelo": "Medio = requerimiento del cultivo (S: 60 kg SO₄ = 20 kg S). Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7). Azufre sin ajuste."
+   "fuente_suelo": "Medio = requerimiento del cultivo (S: 60 kg SO₄ = 20 kg S). Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7). Azufre sin ajuste.",
+   "litros_agua_ha": 200
   },
   {
    "id": "malanga",
@@ -110,7 +113,8 @@
    "req_alto_n": 46.2,
    "req_alto_p2o5": 29.2,
    "req_alto_k2o": 65.4,
-   "fuente_suelo": "Medio = requerimiento del cultivo. Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7)."
+   "fuente_suelo": "Medio = requerimiento del cultivo. Bajo (N +43 %, P₂O₅ +55 %, K₂O +40 %) y alto (N −43 %, P₂O₅ −45 %, K₂O −40 %) estimados con las proporciones de INIAP pitahaya (Tabla 7).",
+   "litros_agua_ha": 400
   }
  ],
  "etapas": [
@@ -143,7 +147,7 @@
    "nombre": "Desarrollo de flor",
    "uso": "sanitario",
    "semanas": "semanas 3, 4 y 5",
-   "riesgo_hongos": "ligero",
+   "riesgo_hongos": "medio",
    "notas": "Asegurar un buen mojado de flores. Alternar cada semana 1 insecticida, sea Ninja o Engeo (marcados «Alternar»).",
    "costo_ref_texto": "(Costo aprox. tanque $ 25)",
    "orden": 2,
@@ -189,7 +193,7 @@
    "nombre": "Fructificación",
    "uso": "sanitario",
    "semanas": "semanas 9, 10 y 11",
-   "riesgo_hongos": "ligero",
+   "riesgo_hongos": "medio",
    "notas": "Asegurar un buen mojado de frutos. Alternar cada semana sea 1 insecticida ó 1 acaricida, sea Solvigo ú Omite (marcados «Alternar»).",
    "costo_ref_texto": "(Costo aprox. Tanque $ 26)",
    "orden": 4,

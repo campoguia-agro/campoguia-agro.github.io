@@ -498,18 +498,18 @@
     { re: /hormiga arriera|arriera|\batta\b|acromyrmex|cortadora/, clase: "Masticador", orden: ["IRAC 13", "IRAC 2B", "IRAC 1B", "IRAC 3A"] },
     { re: /avispa|muruja|polybia|trigona/, clase: "Masticador-lamedor", orden: ["IRAC 3A", "IRAC 1B", "IRAC 14", "IRAC 4A", "IRAC 6"] },
     { re: /hormiga|solenopsis|comejen|termita/, clase: "Masticador", orden: ["IRAC 3A", "IRAC 1B", "IRAC 4A", "IRAC 2B", "IRAC 13", "IRAC 14"] },
-    { re: /mosca blanca|bemisia|trialeurodes|aleurodido|pulgon|afido|aphis|myzus|cochinilla|planococcus|dysmicoccus|pseudococcus|escama|queresa|chinche|monalonion|leptoglossus|chicharrita|empoasca|salivazo|psilido|diaphorina|mosquilla|chupador/, clase: "Picador-chupador" },
+    { re: /moscas? blancas?|bemisia|trialeurodes|aleurodido|pulgon|afido|aphis|myzus|cochinilla|planococcus|dysmicoccus|pseudococcus|escama|queresa|chinche|monalonion|leptoglossus|chicharrita|empoasca|salivazo|psilido|diaphorina|mosquilla|chupador/, clase: "Picador-chupador" },
     { re: /gusano|oruga|larva|cogollero|spodoptera|helicoverpa|heliothis|tuta|polilla|minador|liriomyza|leucoptera|barrenador|diatraea|perforador|broca|hypothenemus|gallina ciega|phyllophaga|grillo|picudo|cosmopolites|rhynchophorus|metamasius|cucarron|escarabajo|langosta|saltamontes|tierrero|trozador|agrotis|defoliador|masticador|crisomelido|diabrotica|lorito|vaquita|mosca de la fruta|anastrepha|ceratitis/, clase: "Masticador" },
   ];
   const quitarTildes = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   // escritura parecida: Phytophthora = fitoftora, Botrytis = botritis, Pyricularia = piricularia, Xanthomonas = xantomonas,
   // Colletotrichum = coletotricum: se comparan sin ph/th/y/k/z ni letras dobles
   const fonetica = (x) => quitarTildes(x).replace(/ph/g, "f").replace(/th/g, "t").replace(/rh/g, "r").replace(/ch(?=[aou])/g, "c").replace(/y/g, "i").replace(/k/g, "c").replace(/z/g, "s").replace(/([a-z])\1+/g, "$1");
-  BUSCA_CLASE.forEach((b) => { b.rf = new RegExp(fonetica(b.re.source)); });
+  BUSCA_CLASE.forEach((b) => { b.rf = new RegExp(fonetica(b.re.source)); b.rw = new RegExp("(?<![a-z])(?:" + b.rf.source + ")"); }); // rw: el término debe empezar al inicio de una palabra («blanca» no es «lancha»)
   function claseDeBusqueda(texto) {
     if (String(texto || "").trim().length < 4) return null;
     const t = fonetica(texto).trim();
-    let x = BUSCA_CLASE.find((b) => b.rf.test(t)), termino = x ? t.match(x.rf)[0] : null;
+    let x = BUSCA_CLASE.find((b) => b.rw.test(t)), termino = x ? t.match(x.rw)[0] : null;
     if (!x) { // nombres científicos con un error de escritura (fusariun, moniliopthora, sclerotina)
       const ws = t.split(/[^a-z]+/).filter((w) => w.length >= 6);
       let mejor = 9;

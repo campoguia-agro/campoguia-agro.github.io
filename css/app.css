@@ -115,7 +115,7 @@ details.card summary{cursor:pointer;font-weight:600;font-size:14px;min-height:28
 
 /* semáforo de riesgo de sarna/hongos */
 .pill.riesgo-bajo{background:#2E9E4F;color:#fff}
-.pill.riesgo-ligero{background:#F5C518;color:#3D2E00}
+.pill.riesgo-ligero,.pill.riesgo-medio{background:#F5C518;color:#3D2E00}
 .pill.riesgo-alto{background:#D62E2E;color:#fff}
 
 .ficha-clase{gap:10px}

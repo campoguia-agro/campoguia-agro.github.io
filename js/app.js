@@ -226,7 +226,7 @@
       <span>${gPl}</span>
       ${tabla}
       ${!vacia && cid && propositoDe(cid, q.etapa) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">PARA QUÉ SIRVE ESTA MEZCLA</span><div>${h(propositoDe(cid, q.etapa))}</div></div>` : ""}
-      <div class="grid2">${tile("Elemento más presente", vacia ? "—" : NOMBRE_EL[q.mayor], chk(okMayor, "Es el que pide la etapa", (rg && rg.mayor ? "La etapa pide " + NOMBRE_EL[rg.mayor].charAt(0).toLowerCase() + NOMBRE_EL[rg.mayor].slice(1) : "Revisa la regla de la etapa")))}${rg && rg.pkMin ? tile("Relación N:P:K", vacia ? "—" : txtNPK(a), chk(okRatio && okPK, "Dentro de la regla", "Fuera de la regla")) : tile("Relación N:K", vacia ? "—" : txtRatio(q.ratio), chk(okRatio, "Dentro de la regla", "Fuera de la regla"))}</div>
+      <div class="grid2">${tile("Elemento más presente", vacia ? "—" : NOMBRE_EL[q.mayor], chk(okMayor, "Es el que pide la etapa", (rg && rg.mayor ? "La etapa pide " + NOMBRE_EL[rg.mayor].charAt(0).toLowerCase() + NOMBRE_EL[rg.mayor].slice(1) : "Revisa la regla de la etapa")))}${rg && rg.pkMin ? tile("Relación N:P:K", vacia ? "—" : txtNPK(a), chk(okRatio && okPK, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", vacia ? "—" : txtRatio(q.ratio), chk(okRatio, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>
       ${tec && rg ? `<span class="mini">Regla de la etapa: ${h(rg.texto)}.</span>` : ""}
     </div>`;
   }
@@ -261,7 +261,7 @@
   const volL = () => (ui.vol === "tanque" ? TANQUE() : BOMBA());
   const volTxt = () => (ui.vol === "tanque" ? `tanque de ${TANQUE()} L` : `bomba de ${BOMBA()} L`);
   const TIPOS = [["plaga", "Plagas"], ["enfermedad", "Enfermedades"], ["maleza", "Malezas"], ["nutricion", "Nutrición"]];
-  const RIESGO = { bajo: ["riesgo-bajo", "Riesgo bajo de sarna/hongos"], ligero: ["riesgo-ligero", "Riesgo ligero de sarna/hongos"], alto: ["riesgo-alto", "Riesgo alto de sarna/hongos"] };
+  const RIESGO = { bajo: ["riesgo-bajo", "Riesgo bajo de sarna/hongos"], medio: ["riesgo-medio", "Riesgo medio de sarna/hongos"], ligero: ["riesgo-medio", "Riesgo medio de sarna/hongos"], alto: ["riesgo-alto", "Riesgo alto de sarna/hongos"] };
 
   // ------------------------------------------------------------ íconos
   // íconos de cultivo (estilo a color); los cultivos nuevos usan la hoja
@@ -447,7 +447,7 @@
       pintar(`${intro}${cardInstalar() ? `<div class="cont" style="padding-bottom:0">${cardInstalar()}</div>` : ""}<form class="cont" id="f" novalidate>
         <h2 style="font-size:20px">Crea tu cuenta</h2>
         <label class="campo">Soy<select name="rol"><option value="agricultor">Agricultor</option><option value="tecnico">Técnico agrícola</option></select></label>
-        <label class="campo" id="campoInst" hidden>¿A qué institución perteneces?<input name="institucion" maxlength="150" placeholder="Ej. MAG, GAD provincial, almacén, universidad…"><small>El administrador la revisa para aprobar tu acceso de técnico.</small></label>
+        <label class="campo" id="campoInst" hidden>¿A qué institución perteneces?<input name="institucion" maxlength="150" placeholder="Ej. MAG, GAD, empresa, almacén, universidad"><small>El administrador la revisa para aprobar tu acceso de técnico.</small></label>
         <label class="campo">Número de cédula<input name="cedula" inputmode="numeric" maxlength="10" autocomplete="off" required><small id="cedEstado">Con tu cédula ingresarás a la app.</small></label>
         <label class="campo">Nombres y apellidos<input name="nombres" autocomplete="name" required></label>
         <div class="grid2"><label class="campo">Edad<input name="edad" inputmode="numeric" maxlength="3" placeholder="Ej. 35" required></label>
@@ -596,7 +596,7 @@
       const listaManual = recs0.map((x, i) => { const p = P(x.producto_id);
         return item("#/calcular?p=" + p.id + (x.dosis_min !== null && x.dosis_min !== undefined ? "&d=" + x.dosis_min : ""), `${i + 1}. ${p.nombre}`, [i === 0 ? "Recomendado" : "Alternativa " + i, p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
       const claseTxt = r.clase.clase === "Bacteria" ? "es una <b>bacteria</b>" : esEnf ? `es un hongo <b>${h(r.clase.clase)}</b>` : `es una plaga <b>${h(r.clase.clase.toLowerCase())}</b>`;
-      box.innerHTML = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Por su clasificación, <b>«${h(ter)}»</b> ${claseTxt}. ${listaManual ? `Estos son los productos de nuestro manual de ${h(nomC(pr0.cultivo_id))} para <b>${h(pr0.nombre)}</b>, del más eficiente (1) al menos:` : "Estos productos de nuestro portafolio podrían servir, del más eficiente (1) al menos:"}</div></div>
+      box.innerHTML = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Por su clasificación, <b>«${h(ter)}»</b> ${claseTxt}. Estos productos de nuestro portafolio pueden servir, del más eficiente (1) al menos:</div></div>
         ${listaManual || prodsClase(5) || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}
         <span class="mini">Confirma la dosis para tu cultivo en la etiqueta o con tu asesor.</span>
         ${documentado
@@ -999,6 +999,7 @@
     if (calc && et && !SIM.inicio[et.id]) { SIM.inicio[et.id] = true; if (!SIM.mezcla[et.id]) SIM.mezcla[et.id] = []; }
     const items = et ? (I.fert[et.id] || []).filter((x) => P(x.producto_id)) : [];
     const ph = parseFloat(String(ui.ph).replace(",", ".")), phAcido = Number(aj("ph_acido", 5.5));
+    if (ui.fertTipo === "foliar" && simOn()) ui.fertTipo = "suelo"; // la calculadora del técnico solo trabaja al suelo y enmiendas
     const tipoSel = ui.fertTipo, tec = esTecnico();
     const haN = Number(String(ui.calc.ha || "").replace(",", ".")) || 0, phaN = Number(String(ui.calc.pha || "").replace(",", ".")) || 0;
     // al suelo: la mezcla activa (sugerida por la app o la simulación del técnico)
@@ -1043,7 +1044,7 @@
               ${etapas.length > 1 ? `<div class="et-flechas"><button type="button" class="icono-btn" data-etp="-1" aria-label="Etapa anterior" ${iE <= 0 ? "disabled" : ""}>‹</button><span class="mini">${iE + 1} de ${etapas.length}</span><button type="button" class="icono-btn" data-etp="1" aria-label="Etapa siguiente" ${iE >= etapas.length - 1 ? "disabled" : ""}>›</button></div>` : ""}</div></div>
             <div class="grid2"><label class="campo">Hectáreas<input id="ha" inputmode="decimal" value="${h(ui.calc.ha)}"></label><label class="campo">Plantas por ha<input id="pha" inputmode="numeric" value="${h(ui.calc.pha)}" placeholder="Ej. 1600"></label></div></div>`; })() : ""}
         <div class="chips" role="group" aria-label="Etapa" ${calc ? "hidden" : ""}>${etapas.map((e) => `<button class="chip ${et && e.id === et.id ? "sel" : ""}" data-e="${e.id}">${h(e.nombre)}</button>`).join("")}</div>
-        <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["foliar", "Foliar"], ["enmienda", "Enmiendas"]].map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
+        <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["foliar", "Foliar"], ["enmienda", "Enmiendas"]].filter(([k]) => !(k === "foliar" && simOn())).map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
         ${tipoSel === "suelo" && !calc ? cajaCultivo(c.id) : ""}
         ${(calc ? tipoSel === "suelo" : tipoSel !== "foliar") ? `<div class="card"><b class="tit-calc">${ic.calc || ""}${calc ? "Análisis de suelo y requerimiento" : "Calcular cantidad de fertilizante a aplicar"}</b>
           ${calc ? "" : `<div class="grid2"><label class="campo">Hectáreas<input id="ha" inputmode="decimal" value="${h(ui.calc.ha)}"></label><label class="campo">Plantas por ha<input id="pha" inputmode="numeric" value="${h(ui.calc.pha)}" placeholder="Ej. 1600"></label></div>`}
@@ -1233,13 +1234,15 @@
   const segCalc = (sel) => (esTecnico() ? `<div class="op-cards" role="group" aria-label="Calcular">
       <a href="#/calcular" class="op-card ${sel === "dosis" ? "sel" : ""}" ${sel === "dosis" ? 'aria-current="page"' : ""}>${ic.calc}<b>Dosis de productos</b><span>Bomba, tanque, ha o plantas</span></a>
       <a href="#/calcfert/${h(ui.cultivo || "")}" class="op-card ${sel === "fert" ? "sel" : ""}" ${sel === "fert" ? 'aria-current="page"' : ""}>${ic.hoja || ic.calc}<b>Mezclas de fertilizantes</b><span>Sacos, g por planta y costo</span></a></div>` : "");
+  // litros de agua por ha: el del cultivo (admin) o el valor general
+  const lhaCultivo = (cid) => { const c = cultivo(cid); return (c && Number(c.litros_agua_ha)) || Number(aj("litros_agua_ha", 400)) || 400; };
   function vCalcular(q) {
     const cc = ui.calc;
     if (q.p) { cc.p = q.p; cc.d = q.d || null; cc.dha = null; }
     if (!cc.p || !P(cc.p)) cc.p = ((I.c.productos || [])[0] || {}).id;
     const p = P(cc.p); if (!p) return pintar(`${barra("Calcular dosis", "", "#/")}<main class="cont"><div class="vacio">No hay productos cargados.</div></main>`, "calcular");
     cc.modo = cc.modo || "ha"; cc.ha = cc.ha !== undefined ? cc.ha : D.sesion.perfil.hectareas || ""; cc.uSup = cc.uSup || "ha"; cc.m2 = cc.m2 !== undefined ? cc.m2 : ""; cc.aguaM2 = cc.aguaM2 !== undefined ? cc.aguaM2 : "";
-    cc.lha = cc.lha || aj("litros_agua_ha", 400); cc.ppb = cc.ppb || aj("plantas_por_bomba", 60);
+    cc.lha = cc.lha || lhaCultivo(D.sesion.perfil.cultivo_id); cc.ppb = cc.ppb || aj("plantas_por_bomba", 60);
     // litros de la bomba o tanque que usa cada uno (antes botones 20 L / 200 L / Otro)
     if (cc.vol === undefined || cc.vol === null || cc.vol === "") cc.vol = cc.equipo === "tanque" ? TANQUE() : cc.equipo === "otro" ? 16 : BOMBA();
     { const v0 = Number(String(cc.vol).replace(",", ".")) || BOMBA(); cc.equipo = v0 === TANQUE() ? "tanque" : v0 === BOMBA() ? "bomba" : "otro"; }
@@ -1251,7 +1254,7 @@
     const enM2 = cc.uSup === "m2" && D.sesion.perfil.rol !== "tecnico";
     const haCalc = enM2 ? (n(cc.m2) !== null ? n(cc.m2) / 10000 : null) : n(cc.ha);
     const supTxt = enM2 ? `${L.fmt(n(cc.m2) || 0, 0)} m²` : `${cc.ha} ha`;
-    const lhaRef = Number(aj("litros_agua_ha", 400)) || 400;
+    const lhaRef = Number(lhaCultivo(D.sesion.perfil.cultivo_id)) || 400;
     // productos de bomba/tanque: se calcula con la dosis por hectárea (editable)
     // solo los técnicos calculan con dosis por hectárea editable; los agricultores usan la dosis por tanque recomendada
     // por número de plantas no se usa la dosis por hectárea ni el agua por hectárea: se usa la dosis por bomba/tanque
@@ -1323,7 +1326,7 @@
           <small>${dh.min !== null ? `Recomendada: <b>${h(L.rango(dh.min, dh.max, p.unidad + "/ha"))}</b>${dh.derivada ? ` (equivale a ${h(L.rango(L.dosisDe(p).min, L.dosisDe(p).max, p.unidad))} por tanque de ${TANQUE()} L con ${L.fmt(lhaRef, 0)} L de agua/ha)` : ""}. Puedes cambiarla.` : "Este producto no tiene dosis por hectárea cargada: escríbela según la etiqueta."}${n(cc.dha) !== null && dh.min !== null && (n(cc.dha) < dh.min * 0.999 || n(cc.dha) > dh.max * 1.001) ? ` <span style="color:var(--rojo,#b3261e)">Está fuera del rango recomendado.</span>` : ""}</small></label>` : ""}
         <div class="mini" ${esTanque ? 'style="display:none"' : ""}>Dosis de etiqueta: <b>${h(d.modo === "tanque" ? L.rango(L.dosisDe(p).min, L.dosisDe(p).max, d.unidad) + " por tanque de " + TANQUE() + " L" : d.modo === "sitio" ? L.rango(d.min, d.max, "g") + " por sitio" : L.rango(d.min, d.max, "kg") + " por ha")}</b>${p.dosis_texto && d.modo === "tanque" ? "" : ""}</div>
         ${rangoTxt && !(cc.d) && !(esTanque && esTec) ? `<div class="seg" role="group" aria-label="Dosis"><button data-dm="min" class="${!cc.usarMax ? "sel" : ""}">Dosis mínima</button><button data-dm="max" class="${cc.usarMax ? "sel" : ""}">Dosis alta</button></div>` : ""}
-        ${finOp()}${secOp(2, "Dónde y cuánto")}
+        ${finOp()}${secOp(2, "Tu dosis de " + p.nombre + " por:")}
         <div class="etq">Calcular por</div>
         <div class="seg" role="group" aria-label="Calcular por"><button data-m="ha" class="${cc.modo === "ha" ? "sel" : ""}">Superficie</button><button data-m="plantas" class="${cc.modo === "plantas" ? "sel" : ""}">N.º de plantas</button></div>
         ${cc.modo === "ha" && !esTec ? `<div class="seg seg-chico" role="group" aria-label="Unidad de superficie"><button data-us="ha" class="${!enM2 ? "sel" : ""}">Hectáreas (ha)</button><button data-us="m2" class="${enM2 ? "sel" : ""}">Metros cuadrados (m²)</button></div>` : ""}
@@ -1498,7 +1501,7 @@
       return recs.concat(port.filter((x) => !recs.some((y) => y.p.id === x.p.id))); };
     const especifico = (x) => !L.esMultisitio(x.p);
     // riesgo de hongos de la etapa (o de las etapas sanitarias que le corresponden); sin dato: floración y cuajado se toman como de riesgo alto
-    const RANGO = { bajo: 1, ligero: 2, alto: 3 };
+    const RANGO = { bajo: 1, medio: 2, ligero: 2, alto: 3 };
     const riesgoEtapa = (eid) => { const e = etapa(eid); if (!e) return null; if (e.riesgo_hongos) return e.riesgo_hongos;
       const rs = (e.plan_etapas || []).map((x) => (etapa(x) || {}).riesgo_hongos).filter(Boolean).sort((x, y) => RANGO[y] - RANGO[x]);
       return rs[0] || (/flor|cuaj/i.test(e.nombre) ? "alto" : null); };
@@ -1891,7 +1894,7 @@
           if (op1()) return `<div class="card op1-lote">
             <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></span></a>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote)}</span></div>
-            <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar</a><a class="btn sec chico" href="#/lote/${h(l.id)}">Ver costos</a></div></div>`;
+            <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar actividad</a><a class="btn sec chico" href="#/lote/${h(l.id)}">Ver costos</a></div></div>`;
           return `<a class="card" href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit">
             <div class="fila"><b style="font-size:16px">${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.latitud ? `<span class="pill gris">GPS ✓</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote || 0)}</span></div></a>`;
@@ -1991,7 +1994,7 @@
           ${acts.map(([k, v], i) => `<div class="fila" style="font-size:13.5px"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${colores[i % colores.length]};flex-shrink:0"></span>${h(k)}</span><b>${dinero(v.costo)}</b></div>`).join("") || `<span class="mini">${desde || hasta ? "No hay registros con costos en este periodo." : "Aún no hay registros con costos en este lote."}</span>`}
         </section>
         <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
-        <div class="acciones"><a class="btn" href="#/registrar?lote=${h(l.id)}">+ Registrar</a><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
+        <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
         <div class="chips">${FILTROS_LOTE.map(([k, t]) => `<a class="chip ${filtro === k ? "sel" : ""}" href="${h(url({ f: k === "todo" ? "" : k }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${regs.length} registro${regs.length === 1 ? "" : "s"}</span><span>${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b></span></div>` : ""}
         <div class="lista">${regs.map(tarjeta).join("") || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : filtro === "mo" ? "Aún no hay registros con mano de obra. Al registrar una actividad, llena personas y pago diario." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}</div>
@@ -2226,7 +2229,7 @@
       const rol = b.dataset.rol;
       if (rol === "agricultor" && !(await UI.confirmar("Dejarás de ver la información técnica de grupos químicos. Para volver a ser técnico agrícola necesitarás otra aprobación. ¿Cambiar a agricultor?", { ok: "Cambiar a agricultor" }))) return;
       if (rol === "tecnico") { // la institución es obligatoria para pedir el acceso de técnico
-        const inst = await UI.pedir("¿A qué institución perteneces?", "Ej. MAG, GAD provincial, almacén, universidad…", "Enviar solicitud");
+        const inst = await UI.pedir("¿A qué institución perteneces?", "Ej. MAG, GAD, empresa, almacén, universidad", "Enviar solicitud");
         if (!inst) return;
         try { await D.actualizarPerfil({ institucion: inst }); } catch (er) { toast(er.codigo === "red" ? "Necesitas internet para enviar la solicitud." : er.message); return; }
       }
