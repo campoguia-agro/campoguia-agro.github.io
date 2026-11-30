@@ -21,6 +21,8 @@
   let I = null;
   function indexar() {
     const c = D.catalogo || {};
+    // reglas de fertilización editadas por el admin (si no hay, quedan las de la app)
+    try { const cfg = aj("reglas_fert", null); if (cfg) L.configurarReglas(typeof cfg === "string" ? JSON.parse(cfg) : cfg); } catch (er) { /* reglas mal formadas: se usan las de la app */ }
     const by = (arr, k) => { const m = {}; (arr || []).forEach((x) => { (m[x[k]] = m[x[k]] || []).push(x); }); return m; };
     I = {
       c, prod: Object.fromEntries((c.productos || []).map((p) => [String(p.id), p])),
@@ -89,12 +91,12 @@
     const crit = L.etapaCritica(regla), cand = candidatosFert(c || I.c); let masa;
     if (R && R.n + R.p + R.k > 0) { const ref = L.mezclaPorRegla(regla, 100, cand); if (!ref) return null; const sA = ref.aporte.n + ref.aporte.p + ref.aporte.k;
       masa = Math.min(500, Math.max(50, Math.round(100 * (R.n + R.p + R.k) / Math.max(sA, 1e-6) / 25) * 25)); }
-    else { const m0 = Number(cul.kg_aplicacion) || 0; if (!m0) return null; masa = crit ? m0 - 25 : m0; }
+    else { const m0 = Number(cul.kg_aplicacion) || 0; if (!m0) return null; masa = crit ? m0 - L.mgKg() : m0; }
     let r = L.mezclaPorRegla(regla, masa, cand, R && R.n + R.p + R.k > 0 ? R : null); if (!r) return null;
     // sin requerimiento de la etapa: si con esos kg no se cumplen las reglas (N:K y, si la hay, P:K), se prueba con 25 kg más (hasta +100)
     const cumple = (x) => { const a = x.aporte, pk = a.k > 0 ? a.p / a.k : 99; return x.ratio >= regla.min - 1e-6 && x.ratio <= regla.max + 1e-6 && (!regla.pkMin || (pk >= regla.pkMin - 1e-6 && pk <= regla.pkMax + 1e-6)); };
     if (!(R && R.n + R.p + R.k > 0)) for (let m = masa + 25; !cumple(r) && m <= masa + 100; m += 25) { const r2 = L.mezclaPorRegla(regla, m, cand); if (r2 && cumple(r2)) { r = r2; masa = m; } }
-    return { regla, masa, mg: crit ? 25 : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R || null };
+    return { regla, masa, mg: crit ? L.mgKg() : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R || null };
   }
   function armarItemsEtapa(e, lista, calc, c) {
     const cat = c || I.c, prod = (id) => (cat.productos || []).find((p) => String(p.id) === String(id));

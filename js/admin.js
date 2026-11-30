@@ -195,7 +195,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -565,6 +565,45 @@
       return { Fecha: r.fecha, Agricultor: a.nombres, "Cédula": a.cedula, Celular: a.telefono, Provincia: a.provincia, Sector: a.sector, "Latitud finca": a.latitud, "Longitud finca": a.longitud, Lote: l.nombre, "Latitud lote": l.latitud, "Longitud lote": l.longitud, Cultivo: nomCultivo(l.cultivo_id), "Ha lote": l.hectareas, Actividad: r.actividad, Objetivo: r.objetivo, "Producto o labor": r.producto_nombre, Dosis: r.dosis, Unidad: r.unidad, "Quién aplicó / trabajó": r.aplicador, Clima: r.clima, Personas: r.personas, "Pago diario $": r.pago_diario, "Días trabajados": r.costo_mano_obra ? r.dias_trabajo || 1 : "", "Costo insumos $": r.costo, "Costo mano de obra $": r.costo_mano_obra, "Costo total $": Math.round(((Number(r.costo) || 0) + (Number(r.costo_mano_obra) || 0)) * 100) / 100, "Carencia hasta": r.carencia_hasta, "Próxima": r.proxima_fecha, Observaciones: r.observaciones, "Dosis alta": dosisAlta(r) ? "Sí" : "" }; });
     const ws = XLSX.utils.json_to_sheet(filas), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Registros"); XLSX.writeFile(wb, archivo);
   }
+  // reglas con las que la app arma las mezclas al suelo de cada etapa (se guardan en el ajuste «reglas_fert»)
+  let reglasEd = null;
+  function vReglas() {
+    const ajv = (DB.ajustes || []).find((a) => a.clave === "reglas_fert");
+    if (!reglasEd) { let cfg = null; try { cfg = ajv && ajv.valor ? (typeof ajv.valor === "string" ? JSON.parse(ajv.valor) : ajv.valor) : null; } catch (e) { cfg = null; }
+      if (cfg) L.configurarReglas(cfg); reglasEd = JSON.parse(JSON.stringify(cfg || L.reglasConfig())); }
+    const cults = (DB.cultivos || []).map((c) => [c.id, c.nombre]);
+    const parse = (t) => { const m = String(t || "").replace(/,/g, ".").match(/^\s*([\d.]+)\s*:\s*([\d.]+)\s*$/); return m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : null; };
+    const fila = (x, i) => `<div class="card regla" data-i="${i}" style="gap:8px;margin-bottom:10px">
+      <div class="grid2"><label class="campo">Cultivo<select data-k="cultivo"><option value="">Todos (regla general)</option>${cults.map(([v, t]) => `<option value="${h(v)}" ${x.cultivo === v ? "selected" : ""}>Solo ${h(t)}</option>`).join("")}</select></label>
+        <label class="campo">Elemento mayor<select data-k="mayor">${[["n", "Nitrógeno (N)"], ["p", "Fósforo (P₂O₅)"], ["k", "Potasio (K₂O)"], ["", "Ninguno (N y K parejos)"]].map(([v, t]) => `<option value="${v}" ${(x.mayor || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      <label class="campo">Palabras del nombre de la etapa (separadas por coma)<input data-k="palabras" value="${h(x.palabras)}"><small>Si el nombre de la etapa contiene una de estas palabras, se usa esta regla. Ej.: engros, llenado, maduraci</small></label>
+      <div class="grid3" style="grid-template-columns:repeat(3,1fr)"><label class="campo">N:K desde<input data-k="min" value="${h(L.txtNK(x.min))}" placeholder="1:5,5"></label><label class="campo">N:K hasta<input data-k="max" value="${h(L.txtNK(x.max))}" placeholder="1:3"></label><label class="campo">N:K ideal<input data-k="ideal" value="${h(L.txtNK(x.ideal))}" placeholder="1:4"></label></div>
+      <div class="grid3" style="grid-template-columns:repeat(3,1fr)"><label class="campo">P:K desde (opcional)<input data-k="pkMin" value="${h(x.pkMin ? L.txtNK(x.pkMin) : "")}" placeholder="1:1"></label><label class="campo">P:K hasta<input data-k="pkMax" value="${h(x.pkMax ? L.txtNK(x.pkMax) : "")}" placeholder="2:1"></label>
+        <label class="campo" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" data-k="magnesio" ${x.magnesio ? "checked" : ""} style="width:22px;height:22px"> Agregar sulfato de magnesio</label></div>
+      <span class="mini">Se muestra como: <b>${h(L.textoRegla({ mayor: x.mayor || null, min: x.min, max: x.max, pkMin: x.pkMin, pkMax: x.pkMax }))}</b></span>
+      <div class="fila"><span class="mini">Clave: ${h(x.clave)}</span><button type="button" class="btn peligro chico" data-borrar="${i}">Quitar regla</button></div></div>`;
+    marco("reglas", `<div class="adm-cab"><div><h2>Reglas de fertilización</h2><div class="mini" style="margin-top:4px">Con estas reglas la app arma la mezcla al suelo de cada etapa: el elemento que debe ser mayor y la relación N:K (y P:K si se indica). Las reglas de un cultivo mandan sobre las generales; entre generales, gana la primera que coincide con el nombre de la etapa.</div></div><div class="botones">${botonPublicar}</div></div>${estadoPub()}
+      <div style="max-width:760px">
+        <label class="campo" style="max-width:320px">Sulfato de magnesio en etapas marcadas (kg/ha por aplicación)<input id="mgKg" inputmode="decimal" value="${h(reglasEd.mg_kg)}"></label>
+        <div id="listaReglas">${reglasEd.reglas.map(fila).join("")}</div>
+        <div class="acciones"><button class="btn sec" id="rgNueva">+ Nueva regla</button><button class="btn" id="rgGuardar">Guardar reglas</button><button class="btn sec" id="rgReset">Volver a las reglas originales</button></div>
+        <p class="mini" id="rgErr" style="color:#b3261e"></p></div>`);
+    const leer = () => { $$(".regla").forEach((card) => { const x = reglasEd.reglas[Number(card.dataset.i)];
+      $$("[data-k]", card).forEach((el) => { const k = el.dataset.k;
+        if (k === "magnesio") x.magnesio = el.checked; else if (["min", "max", "ideal", "pkMin", "pkMax"].includes(k)) x[k] = el.value.trim() ? parse(el.value) : null; else x[k] = el.value; });
+      x.texto = ""; }); reglasEd.mg_kg = Number(String($("#mgKg").value).replace(",", ".")) || 0; };
+    $$(".regla [data-k]").forEach((el) => el.addEventListener("change", () => { leer(); vReglas(); }));
+    $$("[data-borrar]").forEach((b) => b.addEventListener("click", () => { leer(); reglasEd.reglas.splice(Number(b.dataset.borrar), 1); vReglas(); }));
+    $("#rgNueva").addEventListener("click", () => { leer(); reglasEd.reglas.push({ clave: "regla_" + Date.now().toString(36), cultivo: "", palabras: "", mayor: "n", min: 1, max: 2, ideal: 1.5, pkMin: null, pkMax: null, magnesio: false, texto: "" }); vReglas(); });
+    $("#rgReset").addEventListener("click", async () => { if (!(await UI.confirmar("¿Volver a las reglas originales de la app? Se perderán los cambios.", { ok: "Volver" }))) return;
+      try { await A.guardarAjuste("reglas_fert", null); DB.ajustes = (DB.ajustes || []).filter((a) => a.clave !== "reglas_fert"); store.set("cambios", true); reglasEd = null; location.reload(); } catch (e) { toast(e.message); } });
+    $("#rgGuardar").addEventListener("click", async () => { leer();
+      const mal = reglasEd.reglas.find((x) => !x.palabras.trim() || !(x.min > 0) || !(x.max > 0) || x.max < x.min);
+      if (mal) { $("#rgErr").textContent = "Revisa la regla «" + (mal.palabras || mal.clave) + "»: necesita palabras y N:K desde/hasta válidos (escríbelos como 1:3 o 3:1; «desde» debe ser la relación con menos N)."; return; }
+      const v = JSON.stringify(reglasEd);
+      try { await A.guardarAjuste("reglas_fert", v); const a0 = (DB.ajustes || []).find((a) => a.clave === "reglas_fert"); if (a0) a0.valor = v; else (DB.ajustes = DB.ajustes || []).push({ clave: "reglas_fert", valor: v });
+        store.set("cambios", true); toast("Reglas guardadas. Toca «Publicar a la app» para que lleguen a los celulares."); vReglas(); } catch (e) { toast(e.message); } });
+  }
   // recetas descargadas o compartidas por agricultores y técnicos, y ranking de productos más recetados
   async function vRecetas(q) {
     if (!DB.recetas_log) { marco("recetas", `<div class="mini">Cargando recetas…</div>`); try { DB.recetas_log = await A.listar("recetas_log"); } catch (e) { DB.recetas_log = []; } }
@@ -677,6 +716,7 @@
     if (k === "ajustes") return vAjustes();
     if (k === "agricultores") return vAgricultores(q);
     if (k === "recetas") return vRecetas(q);
+    if (k === "reglas") return vReglas();
     return vResumen();
   }
   function vLogin(msg) {

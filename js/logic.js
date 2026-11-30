@@ -597,7 +597,32 @@
   const reglaDeEtapa = (nombre, cultivoId) => { const t = quitarTildes(nombre);
     const propia = (REGLAS_CULTIVO[cultivoId] || []).find((x) => x.re.test(t)); if (propia) return Object.assign({}, propia);
     const k = ORDEN_REGLAS.find((x) => REGLAS_FERT[x].re.test(t)); return k ? Object.assign({ clave: k }, REGLAS_FERT[k]) : null; };
-  const etapaCritica = (regla) => !!regla && ["desarrollo", "engrose", "llenado_maiz", "recuperacion_pitahaya"].includes(regla.clave);
+  let CRITICAS = ["desarrollo", "engrose", "llenado_maiz", "recuperacion_pitahaya"], MG_KG = 25;
+  const etapaCritica = (regla) => !!regla && CRITICAS.includes(regla.clave);
+  // ---- reglas editables desde el admin (ajuste «reglas_fert»): se guardan como lista y aquí se rearman
+  const NOM_EL = { n: "nitrógeno", p: "fósforo", k: "potasio" };
+  const txtNK = (r) => { r = Number(r); if (!isFinite(r) || r <= 0) return ""; const f = (x) => String(Math.round(x * 100) / 100).replace(".", ","); return r >= 1 ? f(r) + ":1" : "1:" + f(1 / r); };
+  const textoRegla = (x) => { const a = txtNK(x.min), b = txtNK(x.max);
+    return [x.mayor ? "mayor demanda de " + NOM_EL[x.mayor] : "nitrógeno y potasio parejos", a && b ? (a === b ? "relación N:K " + a : "relación N:K de " + a + " a " + b) : "", x.pkMin ? "fósforo igual o mayor que potasio (P:K de " + txtNK(x.pkMin) + " a " + txtNK(x.pkMax || x.pkMin) + ")" : ""].filter(Boolean).join(", "); };
+  const fuenteRe = (re) => re.source.split("|").join(", ");
+  const reRe = (palabras) => new RegExp(String(palabras || "").split(",").map((w) => quitarTildes(w).trim()).filter(Boolean).map((w) => w.replace(/[.*+(){}^$\\|]/g, "")).join("|") || "^$");
+  function reglasConfig() {
+    const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
+    return { mg_kg: MG_KG, reglas: Object.entries(REGLAS_CULTIVO).flatMap(([c, l]) => l.map((x) => fila(x.clave, x, c))).concat(ORDEN_REGLAS.map((k) => fila(k, REGLAS_FERT[k]))) };
+  }
+  function configurarReglas(cfg) {
+    if (!cfg || !Array.isArray(cfg.reglas) || !cfg.reglas.length) return false;
+    const ok = (x) => x && x.clave && isFinite(Number(x.min)) && isFinite(Number(x.max)) && Number(x.min) > 0 && Number(x.max) >= Number(x.min);
+    const lista = cfg.reglas.filter(ok); if (!lista.length) return false;
+    const arma = (x) => { const r = { re: reRe(x.palabras), mayor: x.mayor || null, min: Number(x.min), max: Number(x.max), ideal: isFinite(Number(x.ideal)) && Number(x.ideal) > 0 ? Number(x.ideal) : Math.sqrt(Number(x.min) * Number(x.max)) };
+      if (Number(x.pkMin) > 0) { r.pkMin = Number(x.pkMin); r.pkMax = Number(x.pkMax) >= r.pkMin ? Number(x.pkMax) : r.pkMin; }
+      r.texto = String(x.texto || "").trim() || textoRegla(r); return r; };
+    Object.keys(REGLAS_FERT).forEach((k) => delete REGLAS_FERT[k]); ORDEN_REGLAS.length = 0; Object.keys(REGLAS_CULTIVO).forEach((k) => delete REGLAS_CULTIVO[k]);
+    lista.forEach((x) => { const r = arma(x); if (x.cultivo) (REGLAS_CULTIVO[x.cultivo] = REGLAS_CULTIVO[x.cultivo] || []).push(Object.assign({ clave: x.clave }, r)); else { REGLAS_FERT[x.clave] = r; ORDEN_REGLAS.push(x.clave); } });
+    CRITICAS = lista.filter((x) => x.magnesio).map((x) => x.clave);
+    if (isFinite(Number(cfg.mg_kg)) && Number(cfg.mg_kg) >= 0) MG_KG = Number(cfg.mg_kg);
+    return true;
+  }
   // mezcla de hasta 3 fertilizantes que suma «masa» kg/ha (en partes de 25 kg), con al menos 1 saco (50 kg) de un Soli;
   // busca que el elemento de la regla sea el mayor y que N:K quede en el rango (lo más cerca del ideal), con la menor
   // cantidad posible de productos que no son Soli
@@ -791,6 +816,6 @@
   }
   const api = { fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
