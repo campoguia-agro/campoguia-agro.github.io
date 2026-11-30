@@ -70,6 +70,14 @@
       ls.forEach((l, i) => { fuente(i === 0 ? "bold" : "normal", 10); color(i === 0 ? VERDE : TEXTO); doc.text(l, M + 5, yy); yy += alto(l.length, 10) + 1.5; }); y += h + 3; };
     let nSec = 0;
 
+    // planes completos del manual (sanitario o nutricional): una sección por etapa
+    (d.secciones || []).forEach((sc) => {
+      if ((sc.lista || []).length) tabla(`${++nSec}. ${sc.titulo}`, sc.lista, sc.colTotal || "Frecuencia", sc.colDosis || "Dosis"); else titulo(`${++nSec}. ${sc.titulo}`);
+      if ((sc.recuadro || []).length) recuadro(sc.recuadro);
+      (sc.notas || []).forEach((t) => texto(t, 9.5, "normal", SUAVE, 0));
+      y += 3;
+    });
+
     // 1) insumos para fumigar y, debajo, cómo prepararlos y aplicarlos
     if ((d.productos || []).length) {
       tabla(`${++nSec}. Insumos para fumigar`, d.productos, "Total a usar", "Dosis por equipo");

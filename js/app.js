@@ -870,6 +870,17 @@
   }
 
   // ------------------------------------------------------------ PLAN SANITARIO (todas las fases, tipo manual)
+  // PDF del plan completo del manual (formato de receta, una sección por etapa)
+  function datosPlanPDF(titulo, c, aplicacion, secciones, notasFinales) {
+    const per = D.sesion.perfil || {};
+    if ((notasFinales || []).length) secciones = secciones.concat([{ titulo: "Recomendaciones", lista: [], notas: notasFinales }]);
+    return { marca: NOMBRE, titulo: titulo + " · " + c.nombre, fecha: new Date().toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }), deAgricultor: true,
+      agricultor: [per.nombres, per.apellidos].filter(Boolean).join(" "), cultivo: c.nombre, equipo: aplicacion, secciones, pie: pieReporte().replace(/^Reporte generado/, "Plan generado") };
+  }
+  function bajarPlanPDF(d, nombre) {
+    try { Receta.descargar(d, nombre.replace(/[^\w-]+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".pdf"); toast("PDF descargado en tu teléfono (carpeta Descargas)"); }
+    catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
+  }
   function vPlan(cid) {
     const c = cultivo(cid); if (!c) return vNoEncontrado();
     const f = volL() / TANQUE();
@@ -894,9 +905,17 @@
           <div class="fila"><span class="mini">Costo aprox. por tanque de ${TANQUE()} L</span><b>${dinero(x.elegidos.reduce((s, y) => s + costoItem(y), 0))}</b></div>
           <div class="acciones"><button class="btn chico" data-mz="${i}">Enviar a la receta</button><button class="btn sec chico" data-rg="${i}">Registrar aplicación</button></div>
         </section>`; }).join("")}
+        <button class="btn sec" id="pdfPlan">${ic.descarga}Descargar plan sanitario completo (PDF)</button>
         ${avisoSeguridad()}` : `<div class="vacio">Tu asesor aún no ha cargado el plan sanitario de este cultivo.</div>`}
       </main>`, "inicio");
     conectarVol(() => vPlan(cid));
+    const bp = $("#pdfPlan"); if (bp) bp.addEventListener("click", () => {
+      const d = datosPlanPDF("Plan sanitario", c, "Fumigación por " + volTxt(), fases.map((x, i) => ({ titulo: x.et.nombre + (x.et.semanas ? " · " + x.et.semanas : ""), colDosis: "Dosis por " + volTxt(), colTotal: "Frecuencia",
+        lista: x.fijos.concat(x.alt).map((y) => { const p = P(y.producto_id); return { nombre: p.nombre + (y.alternar ? " (alternar)" : ""), ia: [p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "), dosis: L.cantidad(Number(y.dosis_tanque) * f, p.unidad), via: "Foliar", total: [y.frecuencia_dias ? "Cada " + y.frecuencia_dias + " días" : "", y.nota || ""].filter(Boolean).join(" · ") || "Según monitoreo" }; }),
+        recuadro: x.et.riesgo_hongos && RIESGO[x.et.riesgo_hongos] ? [RIESGO[x.et.riesgo_hongos][1]] : [], notas: x.et.notas ? [x.et.notas] : [] })), [
+          "Los productos marcados «alternar» se usan uno por aplicación, cambiando de grupo químico para evitar resistencia.",
+          "Lea siempre la etiqueta. Use equipo de protección personal (guantes, mascarilla, gafas y ropa larga). No fumigue con viento fuerte ni antes de lluvia."]);
+      bajarPlanPDF(d, "Plan_sanitario_" + c.nombre); });
     $$("[data-ir]").forEach((b) => b.addEventListener("click", () => { ui.planFase[cid] = Number(b.dataset.ir); S.set("ui", ui); vPlan(cid); }));
     $$("[data-mz]").forEach((b) => b.addEventListener("click", () => { const x = fases[Number(b.dataset.mz)]; S.set("mezcla", x.elegidos.map((y) => ({ producto_id: Number(y.producto_id), dosis_tanque: Number(y.dosis_tanque) }))); location.hash = "#/receta"; }));
     $$("[data-rg]").forEach((b) => b.addEventListener("click", () => {
@@ -1135,8 +1154,26 @@
           <span class="mini">Para ajustar las dosis con el análisis completo (pH, materia orgánica, N, P, K, Ca, Mg) envíaselo a tu asesor.</span>
           <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola, le envío el análisis de suelo de mi finca de " + c.nombre + " para ajustar la fertilización."))}">${ic.wa}Enviar análisis al asesor</a>
         </details>
+        ${calc ? "" : `<button class="btn sec" id="pdfNutri">${ic.descarga}Descargar plan nutricional completo (PDF)</button>`}
       </main>`, calc ? "calcular" : "inicio");
     $$("[data-e]").forEach((b) => b.addEventListener("click", () => { ui.etapa[c.id] = b.dataset.e; guardarUI(); vFert(c.id, calc); }));
+    const bn = $("#pdfNutri"); if (bn) bn.addEventListener("click", () => {
+      const haP = haN > 0 ? haN : 1, R = tieneReq(c) ? reqCultivo(c) : null, per = c.req_periodo === "ciclo" ? "ciclo" : "año";
+      const secs = etapas.map((e) => {
+        const q = I.req[e.id] ? resumenSuelo(e, c) : null, n = appsDe(e), rq = q && q.requiere;
+        const suelo = q ? q.lista.map((x) => ({ nombre: x.p.nombre, ia: x.p.concentracion || "", dosis: L.fmt(x.kgHa) + " kg/ha/aplicación", via: "Al suelo", total: sacosTxt(x.kgHa * haP) + " (" + L.fmt(haP) + " ha)" })) : [];
+        const otros = (I.fert[e.id] || []).filter((x) => x.tipo !== "suelo" && P(x.producto_id)).map((x) => { const p = P(x.producto_id), fol = x.tipo === "foliar";
+          return { nombre: p.nombre, ia: p.concentracion || p.ingrediente_activo || "", dosis: fol ? L.cantidad(Number(x.dosis_tanque !== null && x.dosis_tanque !== undefined ? x.dosis_tanque : L.dosisDe(p).min) * volL() / TANQUE(), p.unidad) + " por " + volTxt() : x.dosis_kg_ha ? L.fmt(Number(x.dosis_kg_ha)) + " kg/ha" : "Ver plan",
+            via: fol ? "Foliar" : "Enmienda al suelo", total: [x.frecuencia_dias ? "Cada " + x.frecuencia_dias + " días" : "", x.condicion || "", x.nota || ""].filter(Boolean).join(" · ") }; });
+        const g = q && phaN > 0 ? g10((q.masa + q.mg) * 1000 / phaN) : 0;
+        return { titulo: e.nombre + (n ? ` · ${n} ${n === 1 ? "fertilización" : "fertilizaciones"} al suelo` : ""), colDosis: "Dosis", colTotal: "Total / frecuencia", lista: suelo.concat(otros),
+          recuadro: q && q.lista.length ? [rq ? `Requerimiento por aplicación: N ${L.fmt(rq.n, 1)} · P2O5 ${L.fmt(rq.p, 1)} · K2O ${L.fmt(rq.k, 1)}${rq.s ? " · S " + L.fmt(rq.s, 1) : ""} kg/ha` : "Mezcla al suelo por aplicación",
+            `Total por aplicación: ${sacosTxt((q.masa + q.mg) * haP)} de mezcla (${L.fmt(haP)} ha)`, g ? `Mezclar todos los fertilizantes y aplicar ${g} g por planta` : "Escribe las plantas por ha en la app para saber los gramos por planta"] : [],
+          notas: propositoDe(c.id, e.nombre) ? ["Qué buscamos: " + propositoDe(c.id, e.nombre)] : [] }; }).filter((x) => x.lista.length || x.recuadro.length);
+      const fp = frecPlan(c.id);
+      const d = datosPlanPDF("Plan nutricional", c, [L.fmt(haP) + " ha", phaN ? L.fmt(phaN) + " plantas/ha" : "", R ? `Requerimiento N ${L.fmt(R.n)} · P2O5 ${L.fmt(R.p)} · K2O ${L.fmt(R.k)}${R.s ? " · S " + L.fmt(R.s) : ""} kg/ha/${per} (suelo ${sueloNivel(c.id)})` : ""].filter(Boolean).join(" · "), secs, [
+        fp ? `Fertilizaciones al suelo: ${fp.apps} por ${fp.per} (${fp.txt}).` : "", "Dosis calculadas para análisis de suelo " + sueloNivel(c.id) + ". Ajuste con su análisis de suelo y su asesor.", "Aplique al suelo húmedo, en corona alrededor de la planta, y no junte la cal con los fertilizantes: deje de 21 a 30 días entre encalado y fertilización."].filter(Boolean));
+      bajarPlanPDF(d, "Plan_nutricional_" + c.nombre); });
     // calculadora: cultivo escrito con sugerencias de los manuales; etapa con lista y flechas
     const ce = $("#calcEt"); if (ce) ce.addEventListener("change", () => { ui.etapa[c.id] = ce.value; guardarUI(); const y = window.scrollY; vFert(c.id, calc); window.scrollTo(0, y); });
     $$("[data-etp]").forEach((b) => b.addEventListener("click", () => { const i = etapas.findIndex((e) => et && e.id === et.id) + Number(b.dataset.etp); if (!etapas[i]) return; ui.etapa[c.id] = etapas[i].id; guardarUI(); const y = window.scrollY; vFert(c.id, calc); window.scrollTo(0, y); }));
