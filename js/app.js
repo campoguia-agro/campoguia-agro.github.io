@@ -13,6 +13,8 @@
   // ------------------------------------------------------------ estado de interfaz
   const ui = Object.assign({ cultivo: null, etapa: {}, tipo: "plaga", vol: "bomba", fertTipo: "suelo", calc: {}, ph: "" }, S.get("ui", {}));
   const guardarUI = () => S.set("ui", ui);
+  // al abrir la app, la calculadora de dosis empieza vacía (sin producto cargado)
+  try { if (!sessionStorage.getItem("cg_abierta")) { sessionStorage.setItem("cg_abierta", "1"); ui.calc = {}; guardarUI(); } } catch (er) {}
   let prefill = null; // datos para el formulario de registro
 
   // ------------------------------------------------------------ catálogo
@@ -286,6 +288,9 @@
     alerta: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink:0"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>',
     hoja: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l8-8"/></svg>',
     gota: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z"/></svg>',
+    salir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3"/><path d="M9 12h12M18 9l3 3-3 3"/></svg>',
+    bomba: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="9" height="14" rx="2"/><path d="M8 6V4h5v2M15 9h3l2 2v8M20 19l2 2M10 11h1"/></svg>',
+    tanque: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>',
     escudo: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
     descarga: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   };
@@ -385,7 +390,7 @@
     if (d.min === null && d.max === null) return { grande: "Ver etiqueta", sub: p.dosis_texto || "Dosis no cargada" };
     return { grande: L.rango(d.min, d.max, d.unidad, volL() / TANQUE()), sub: "por " + volTxt() };
   }
-  const segVol = () => `<div class="seg" role="group" aria-label="Volumen"><button data-vol="bomba" class="${ui.vol === "bomba" ? "sel" : ""}">Bomba ${BOMBA()} L</button><button data-vol="tanque" class="${ui.vol === "tanque" ? "sel" : ""}">Tanque ${TANQUE()} L</button></div>`;
+  const segVol = () => `<div class="seg" role="group" aria-label="Volumen"><button data-vol="bomba" class="${ui.vol === "bomba" ? "sel" : ""}">${ic.bomba} Bomba ${BOMBA()} L</button><button data-vol="tanque" class="${ui.vol === "tanque" ? "sel" : ""}">${ic.tanque} Tanque ${TANQUE()} L</button></div>`;
   const conectarVol = (re) => $$("[data-vol]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY, c0 = $("#carr"), x = c0 ? c0.scrollLeft : 0; ui.vol = b.dataset.vol; guardarUI(); re(); window.scrollTo(0, y); const c1 = $("#carr"); if (c1) c1.scrollTo({ left: x, behavior: "instant" }); })); // al cambiar bomba/tanque la pantalla y la alternativa que se está viendo no se mueven
   const avisoSeguridad = () => op1() ? `<details class="op1-seg"><summary>${ic.alerta}Usa equipo de protección · ver más</summary><div>Usa guantes, mascarilla, gafas y ropa de manga larga. No fumigues con sol, viento fuerte ni antes de lluvia. ${h(aj("aviso_legal", "Recomendación técnica referencial. Lea siempre la etiqueta y verifique con su asesor."))}</div></details>` : `<div class="aviso ambar">${ic.alerta}<div>Usa guantes, mascarilla, gafas y ropa de manga larga. No fumigues con sol, viento fuerte ni antes de lluvia. ${h(aj("aviso_legal", "Recomendación técnica referencial. Lea siempre la etiqueta y verifique con su asesor."))}</div></div>`;
   const SIN_DOSIS = ["Semilla", "Otros"];   // productos de catálogo que no se calculan ni se mezclan
@@ -527,9 +532,9 @@
           <a class="op1-tile" href="#/receta">${ic.mezcla}<b>Mi receta</b><span>Dosis, orden y costos</span></a>
           <a class="op1-tile" href="#/lotes">${ic.lotes}<b>Mis lotes</b><span>Registros y costos</span></a></div>`;
     pintar(`
-      ${op1() ? `<div class="top op1-top"><div class="fila"><div><h1>Hola, ${h(nombre)}</h1><p>¿Qué cultivo vas a trabajar hoy?</p></div><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></div>
+      ${op1() ? `<div class="top op1-top"><div class="fila"><div><h1>Hola, ${h(nombre)}</h1><p>¿Qué cultivo vas a trabajar hoy?</p></div><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
         <span class="op1-estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div>`
-      : `<div class="top"><div class="fila"><h1>${h(NOMBRE)}</h1><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></div>
+      : `<div class="top"><div class="fila"><h1>${h(NOMBRE)}</h1><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
         <div class="fila"><p>Hola, ${h(nombre)}. ¿Qué cultivo vas a trabajar hoy?</p>
         <span class="estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div></div>`}
       <main class="cont">
@@ -1249,8 +1254,18 @@
     const cc = ui.calc;
     if (q.p) { cc.p = q.p; cc.d = q.d || null; cc.dha = null; }
     const pDe = (id) => P(id) || (String(id || "").startsWith("o:") ? (otrasMarcas().map(pOtra).find((x) => x.id === id) || null) : null);
-    if (!cc.p || !pDe(cc.p)) cc.p = ((I.c.productos || [])[0] || {}).id;
-    const p = pDe(cc.p); if (!p) return pintar(`${barra("Calcular dosis", "", "#/")}<main class="cont"><div class="vacio">No hay productos cargados.</div></main>`, "calcular");
+    if (cc.p && !pDe(cc.p)) cc.p = null;
+    const esTecR = D.sesion.perfil.rol === "tecnico";
+    // sin producto: el agricultor primero busca uno; el técnico puede calcular con su dosis por ha en L/ha o kg/ha
+    if (!cc.p && !esTecR) {
+      pintar(`${barra("Calcular para mi finca", "", "#/")}<main class="cont">${segCalc("dosis")}${secOp(1, "Producto")}${cajaBuscaProd("Producto")}
+        <div class="vacio" style="padding:18px 8px">Busca el producto por su nombre o su ingrediente activo para calcular la dosis.</div>${finOp()}</main>`, "calcular");
+      conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; guardarUI(); try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} vCalcular({}); },
+        (x) => !/ed[aá]fico/i.test(x.categoria || "") || /^(soli|solei)\b/i.test(x.nombre) || /enmienda/i.test(x.categoria || ""), "P", { simple: true, extra: () => otrasMarcas().map(pOtra) });
+      return;
+    }
+    const generico = !cc.p;
+    const p = generico ? { id: "_gen", nombre: "tu producto", unidad: cc.uGen === "kg" ? "g" : "cc", modo_aplicacion: "tanque", categoria: "", activo: true, otra_marca: false } : pDe(cc.p);
     cc.modo = cc.modo || "ha"; cc.ha = cc.ha !== undefined ? cc.ha : D.sesion.perfil.hectareas || ""; cc.uSup = cc.uSup || "ha"; cc.m2 = cc.m2 !== undefined ? cc.m2 : ""; cc.aguaM2 = cc.aguaM2 !== undefined ? cc.aguaM2 : "";
     cc.lha = cc.lha || lhaCultivo(D.sesion.perfil.cultivo_id); cc.ppb = cc.ppb || aj("plantas_por_bomba", 60);
     // litros de la bomba o tanque que usa cada uno (antes botones 20 L / 200 L / Otro)
@@ -1261,10 +1276,13 @@
     const n = (v) => (v === "" || v === undefined || v === null ? null : Number(String(v).replace(",", ".")));
     // superficie en hectáreas o en metros cuadrados (1 ha = 10.000 m²); el cálculo siempre usa hectáreas
     // el técnico calcula la superficie siempre en hectáreas (sin opción m²)
-    const enM2 = cc.uSup === "m2" && D.sesion.perfil.rol !== "tecnico";
-    const haCalc = enM2 ? (n(cc.m2) !== null ? n(cc.m2) / 10000 : null) : n(cc.ha);
+    const haIn = n(cc.ha), enM2 = cc.modo === "ha" && haIn !== null && haIn > 0 && haIn < 1;
+    if (enM2) cc.m2 = String(Math.round(haIn * 10000));
+    const haCalc = haIn;
     const supTxt = enM2 ? `${L.fmt(n(cc.m2) || 0, 0)} m²` : `${cc.ha} ha`;
     const lhaRef = Number(lhaCultivo(D.sesion.perfil.cultivo_id)) || 400;
+    // agua sugerida en esos m² (con el agua por ha de referencia) hasta que la persona escriba la suya
+    if (enM2 && (cc.aguaM2 === undefined || cc.aguaM2 === "" || cc.aguaAuto !== false)) { cc.aguaM2 = String(Math.round(n(cc.m2) * (n(cc.lha) || lhaRef) / 10000 * 10) / 10).replace(".", ","); cc.aguaAuto = true; }
     // productos de bomba/tanque: se calcula con la dosis por hectárea (editable)
     // solo los técnicos calculan con dosis por hectárea editable; los agricultores usan la dosis por tanque recomendada
     // por número de plantas no se usa la dosis por hectárea ni el agua por hectárea: se usa la dosis por bomba/tanque
@@ -1275,6 +1293,8 @@
     const esTec = D.sesion.perfil.rol === "tecnico" || !!p.otra_marca; // otra marca: no tenemos su dosis, se escribe la de la etiqueta por ha
     const esTanque = d.modo === "tanque" && (esTec || (cc.modo || "ha") === "ha");
     const dh = esTanque ? L.dosisHaDe(p, lhaRef, TANQUE()) : null;
+    // técnico: la dosis por ha se escribe en L/ha o kg/ha (el producto se guarda en cc o g)
+    const fU = /^(cc|ml|g)$/i.test(p.unidad || "") ? 1000 : 1, uG = fU > 1 ? (/^g$/i.test(p.unidad) ? "kg" : "L") : (p.unidad || "");
     if (esTanque && cc.d !== null && cc.d !== undefined && cc.d !== "" && !isNaN(Number(cc.d))) { cc.dha = Math.round(Number(cc.d) * lhaRef / TANQUE() * 10) / 10; cc.d = null; }
     // técnico: la dosis por ha es editable, sin botones de dosis mínima/alta (vacía = dosis mínima recomendada)
     const dhaElegida = esTanque ? (esTec && n(cc.dha) !== null && n(cc.dha) > 0 ? n(cc.dha) : cc.usarMax && !esTec ? dh.max : dh.min) : null;
@@ -1328,49 +1348,51 @@
         ${segCalc("dosis")}
         ${secOp(1, "Producto")}
         ${cajaBuscaProd("Producto")}
-        <div class="prod-sel"><span class="mini">Producto seleccionado</span><b>${h(p.nombre)}</b>
+        ${generico ? `<div class="prod-sel"><span class="mini">Sin producto: escribe tu dosis por hectárea</span><div class="seg seg-chico" role="group" aria-label="Unidad"><button data-ug="l" class="${cc.uGen !== "kg" ? "sel" : ""}">Líquido (L/ha)</button><button data-ug="kg" class="${cc.uGen === "kg" ? "sel" : ""}">Sólido (kg/ha)</button></div></div>` : `<div class="prod-sel"><span class="mini">Producto seleccionado</span><b>${h(p.nombre)}</b>
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
-          <span class="mini">${h(p.categoria || "")}${p.grupo && /^(IRAC|FRAC|HRAC)/.test(p.grupo) ? " · " + h(p.grupo) : ""}</span></div>
+          <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>
+          ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
+          ${!esTecR && p.control ? `<span class="mini">Sirve para: <b>${h(p.control)}</b></span>` : ""}</div>`}
         ${esTanque && !esTec ? `<div class="mini">Dosis por hectárea: <b>${dh.min !== null ? h(L.rango(dh.min, dh.max, p.unidad + "/ha")) : "sin dosis cargada"}</b>${dh.derivada ? ` (etiqueta: ${h(L.rango(L.dosisDe(p).min, L.dosisDe(p).max, p.unidad))} por tanque de ${TANQUE()} L)` : ""}</div>` : ""}
-        ${esTanque && esTec ? `<label class="campo">Dosis por hectárea<span class="unido"><input id="dha" inputmode="decimal" value="${h(dhaElegida !== null ? L.fmt(dhaElegida) : "")}" placeholder="Escribe la dosis"><span>${h(p.unidad || "")}/ha</span></span>
-          <small>${dh.min !== null ? `Recomendada: <b>${h(L.rango(dh.min, dh.max, p.unidad + "/ha"))}</b>${dh.derivada ? ` (equivale a ${h(L.rango(L.dosisDe(p).min, L.dosisDe(p).max, p.unidad))} por tanque de ${TANQUE()} L con ${L.fmt(lhaRef, 0)} L de agua/ha)` : ""}. Puedes cambiarla.` : "Este producto no tiene dosis por hectárea cargada: escríbela según la etiqueta."}${n(cc.dha) !== null && dh.min !== null && (n(cc.dha) < dh.min * 0.999 || n(cc.dha) > dh.max * 1.001) ? ` <span style="color:var(--rojo,#b3261e)">Está fuera del rango recomendado.</span>` : ""}</small></label>` : ""}
+        ${esTanque && esTec ? `<label class="campo">Dosis por hectárea<span class="unido"><input id="dha" inputmode="decimal" value="${h(dhaElegida !== null ? L.fmt(dhaElegida / fU, 3) : "")}" placeholder="Escribe la dosis"><span>${h(uG)}/ha</span></span>
+          <small>${dhaElegida !== null && fU > 1 ? `<b>${h(L.fmt(dhaElegida / fU, 3))} ${h(uG)}/ha = ${h(L.fmt(dhaElegida))} ${h(p.unidad)}/ha</b>. ` : generico ? "Ej. 0,5 L/ha = 500 cc/ha · 1 kg/ha = 1.000 g/ha. " : ""}${generico ? "" : dh.min !== null ? `Recomendada: <b>${h(L.rango(dh.min / fU, dh.max / fU, uG + "/ha"))}</b>${fU > 1 ? ` (${h(L.rango(dh.min, dh.max, p.unidad + "/ha"))})` : ""}. Puedes cambiarla.` : "Este producto no tiene dosis por hectárea cargada: escríbela según la etiqueta."}${n(cc.dha) !== null && dh.min !== null && (n(cc.dha) < dh.min * 0.999 || n(cc.dha) > dh.max * 1.001) ? ` <span style="color:var(--rojo,#b3261e)">Está fuera del rango recomendado.</span>` : ""}</small></label>` : ""}
         <div class="mini" ${esTanque ? 'style="display:none"' : ""}>Dosis de etiqueta: <b>${h(d.modo === "tanque" ? L.rango(L.dosisDe(p).min, L.dosisDe(p).max, d.unidad) + " por tanque de " + TANQUE() + " L" : d.modo === "sitio" ? L.rango(d.min, d.max, "g") + " por sitio" : L.rango(d.min, d.max, "kg") + " por ha")}</b>${p.dosis_texto && d.modo === "tanque" ? "" : ""}</div>
         ${rangoTxt && !(cc.d) && !(esTanque && esTec) ? `<div class="seg" role="group" aria-label="Dosis"><button data-dm="min" class="${!cc.usarMax ? "sel" : ""}">Dosis mínima</button><button data-dm="max" class="${cc.usarMax ? "sel" : ""}">Dosis alta</button></div>` : ""}
         ${finOp()}${secOp(2, "Tu dosis de " + p.nombre + " por:")}
         <div class="etq">Calcular por</div>
         <div class="seg" role="group" aria-label="Calcular por"><button data-m="ha" class="${cc.modo === "ha" ? "sel" : ""}">Superficie</button><button data-m="plantas" class="${cc.modo === "plantas" ? "sel" : ""}">N.º de plantas</button></div>
-        ${cc.modo === "ha" && !esTec ? `<div class="seg seg-chico" role="group" aria-label="Unidad de superficie"><button data-us="ha" class="${!enM2 ? "sel" : ""}">Hectáreas (ha)</button><button data-us="m2" class="${enM2 ? "sel" : ""}">Metros cuadrados (m²)</button></div>` : ""}
         <div class="grid2 campos-calc">
-          ${cc.modo === "ha" ? (enM2 ? `<label class="campo">Superficie (m²)<span class="unido"><input id="m2" inputmode="numeric" value="${h(cc.m2)}" placeholder="1000"><span>m²</span></span></label>`
-              : `<label class="campo">Superficie (ha)<span class="unido"><input id="ha" inputmode="decimal" value="${h(cc.ha)}"><span>ha</span></span></label>`)
+          ${cc.modo === "ha" ? `<label class="campo">Total hectáreas a fumigar (ha)<span class="unido"><input id="ha" inputmode="decimal" value="${h(cc.ha)}" placeholder="Ej. 0,5"><span>ha</span></span>${enM2 ? `<small class="conv-m2">${h(L.fmt(haIn, 4))} ha = ${h(L.fmt(haIn * 10000, 0))} m²</small>` : ""}</label>`
             : `<label class="campo">N.º de plantas<span class="unido"><input id="pl" inputmode="numeric" value="${h(cc.pl || "")}"><span>pl</span></span></label>`}
           ${(() => {
             const fPha = `<label class="campo">${esTec ? "Plantas promedio por ha" : "Plantas por ha"}<span class="unido"><input id="pha" inputmode="numeric" value="${h(cc.pha || "")}" placeholder="1600"><span>pl/ha</span></span></label>`;
             const fVol = `<label class="campo">Litros de tu bomba o tanque<span class="unido"><input id="vol" inputmode="decimal" value="${h(cc.vol)}"><span>L</span></span></label>`;
             const fCub = `<label class="campo">Plantas cubiertas por ${esTec ? "" : "tu "}${cc.equipo === "tanque" ? "tanque" : "bomba"} de ${L.fmt(vol)} L<span class="unido"><input id="${campoPl}" inputmode="numeric" value="${h(cc[campoPl])}"><span>pl</span></span></label>`;
             if (d.modo !== "tanque") return fPha;
-            if (cc.modo === "ha") return (enM2 ? `<label class="campo">Agua que usas en esos m²<span class="unido"><input id="aguaM2" inputmode="decimal" value="${h(cc.aguaM2)}" placeholder="Ej. 40"><span>L</span></span></label>` : `<label class="campo">Agua utilizada por 1 ha<span class="unido"><input id="lha" inputmode="numeric" value="${h(cc.lha)}"><span>L/ha</span></span></label>`) + fVol;
+            if (cc.modo === "ha") return (enM2 ? `<label class="campo">Agua utilizada en ${h(L.fmt(haIn * 10000, 0))} m²<span class="unido"><input id="aguaM2" inputmode="decimal" value="${h(cc.aguaM2)}" placeholder="Ej. 40"><span>L</span></span></label>` : `<label class="campo">Agua utilizada en 1 ha<span class="unido"><input id="lha" inputmode="numeric" value="${h(cc.lha)}"><span>L/ha</span></span></label>`) + fVol;
             // técnico por plantas: arriba plantas promedio por ha; abajo litros de la bomba y plantas cubiertas
             if (esTanque) return fPha + fVol + fCub;
             return fCub + fVol;
           })()}
         </div>
         ${cc.modo === "ha" && enM2 ? `<div class="aviso azul info-sup"><b>i</b><div>¿No sabes los m²? Multiplica el largo por el ancho de tu lote en metros (ej. 20 m × 50 m = 1.000 m²).${d.modo === "tanque" ? `<br>En <b>agua que usas</b> escribe los litros que gastas para fumigar bien esos m² (por ejemplo: 2 bombas de 20 litros = 40 L).` : ""}</div></div>` : ""}
-        ${cc.modo === "ha" && esTec && haCalc ? `<div class="aviso azul info-sup"><b>i</b><div>Superficie: <b>${h(L.fmt(haCalc, 4))} ha = ${h(L.fmt(haCalc * 10000, 0))} m²</b></div></div>` : ""}
         ${faltaAguaM2 ? `<div class="aviso ambar">${ic.alerta}<div>Escribe cuántos <b>litros de agua usas</b> para fumigar tus ${L.fmt(m2v, 0)} m² para calcular la dosis.</div></div>` : ""}
         ${faltaPha ? `<div class="aviso ambar">${ic.alerta}<div>Escribe las <b>plantas por hectárea</b> para repartir la dosis por hectárea en cada ${cc.equipo === "tanque" ? "tanque" : "bomba"}. Mientras tanto se usa la dosis de etiqueta por tanque.</div></div>` : ""}
         ${r.avisos.map((a) => `<div class="aviso ambar">${ic.alerta}<div>${h(a)}</div></div>`).join("")}
         ${finOp()}
         ${res ? `<section class="resultado" aria-live="polite"><div class="etq">Resultado <span class="res-en">${h(cc.modo === "plantas" ? `en ${L.fmt(n(cc.pl) || 0, 0)} plantas` : enM2 ? `en ${L.fmt(m2v || 0, 0)} m²` : `en ${L.fmt(haCalc || 0, 4)} ${haCalc === 1 ? "hectárea" : "hectáreas"}`)}</span></div>${res}${compra}</section>` : ""}
-        <div class="acciones"><button class="btn" id="reg">Registrar aplicación</button>${d.modo === "tanque" || d.modo === "suelo_ha" ? `<button class="btn sec" id="mez">Enviar a la receta</button>` : `<a class="btn sec" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}</div>
+        ${generico ? "" : `<div class="acciones"><button class="btn" id="reg">Registrar aplicación</button>${d.modo === "tanque" || d.modo === "suelo_ha" ? `<button class="btn sec" id="mez">Enviar a la receta</button>` : `<a class="btn sec" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}</div>`}
         ${avisoSeguridad()}
         ${res ? `<a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(msgAsesor()))}">${ic.wa}Verificar dosis con mi asesor</a>` : ""}
+        <button type="button" class="enlace op1-vaciar" id="vaciarCalc">Vaciar datos</button>
       </main>`, "calcular");
     const re = () => { const y = window.scrollY; vCalcular({}); window.scrollTo(0, y); }; // al cambiar botones o datos, la vista se queda donde estaba
     conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} re(); },
       (p) => !/ed[aá]fico/i.test(p.categoria || "") || /^(soli|solei)\b/i.test(p.nombre) || /enmienda/i.test(p.categoria || ""), "P",
       { simple: true, extra: () => otrasMarcas().map(pOtra) });
     $$("[data-m]").forEach((b) => b.addEventListener("click", () => { cc.modo = b.dataset.m; re(); }));
+    $$("[data-ug]").forEach((b) => b.addEventListener("click", () => { cc.uGen = b.dataset.ug; cc.dha = null; re(); }));
+    $("#vaciarCalc").addEventListener("click", () => { Object.keys(cc).forEach((k) => delete cc[k]); guardarUI(); try { history.replaceState(null, "", "#/calcular"); } catch (er) {} window.scrollTo(0, 0); vCalcular({}); });
     $$("[data-us]").forEach((b) => b.addEventListener("click", () => {
       // al cambiar de unidad se convierte el valor escrito (ha ↔ m²)
       const nueva = b.dataset.us; if (nueva === cc.uSup) return;
@@ -1381,10 +1403,11 @@
     $$("[data-eq]").forEach((b) => b.addEventListener("click", () => { cc.equipo = b.dataset.eq; re(); }));
     $$("[data-dm]").forEach((b) => b.addEventListener("click", () => { cc.usarMax = b.dataset.dm === "max"; cc.dha = null; re(); }));
     ["dha", "ha", "m2", "aguaM2", "pl", "vol", "lha", "ppb", "ppt", "ppo", "pha"].forEach((k) => { const el = $("#" + k); if (el) el.addEventListener("change", () => { cc[k] = el.value; if (k === "vol") cc.ppo = "";
+      if (k === "dha" && n(el.value) !== null) cc.dha = String(Math.round(n(el.value) * fU * 1000) / 1000);
       // el agua sugerida al pasar a m² se recalcula con los m² hasta que el agricultor escriba la suya
       if (k === "aguaM2") cc.aguaAuto = false;
       if (k === "m2" && cc.aguaAuto && n(cc.m2) > 0) cc.aguaM2 = String(Math.round(n(cc.m2) * (n(cc.lha) || lhaRef) / 10000 * 10) / 10).replace(".", ","); re(); }); });
-    $("#reg").addEventListener("click", () => {
+    if ($("#reg")) $("#reg").addEventListener("click", () => {
       const dosisUsada = cc.usarMax ? d.max : d.min;
       prefill = { cargas: r.bombas ? String(r.bombas).replace(".", ",") : "", actividad: p.categoria && /Fertiliz|Enmienda|Bioestim/.test(p.categoria) ? (d.modo === "tanque" ? "Fertilización foliar" : p.categoria === "Enmienda" ? "Enmienda" : "Fertilización al suelo") : p.categoria === "Herbicida" ? "Herbicida" : "Fumigación planta",
         lineas: [{ producto_id: p.id, dosis: d.modo === "tanque" ? r.porBomba : d.modo === "sitio" ? dosisUsada : dosisUsada,
@@ -1892,7 +1915,7 @@
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
     const nuevo = q.nuevo === "1" || !lotes.length;
     const totalHa = lotes.reduce((s, l) => s + (Number(l.hectareas) || 0), 0);
-    pintar(`<div class="top"><div class="fila"><div style="display:flex;flex-direction:column;gap:2px"><p>${h(D.sesion.perfil.nombres)}</p><h1>Mis lotes</h1></div><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></div></div>
+    pintar(`<div class="top"><div class="fila"><div style="display:flex;flex-direction:column;gap:2px"><p>${h(D.sesion.perfil.nombres)}</p><h1>Mis lotes</h1></div><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div></div>
       <main class="cont">
         ${al.map((a) => a.tipo === "carencia"
           ? `<div class="aviso rojo"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)${a.producto ? " · " + h(a.producto) : ""}</div></div>`
@@ -2268,6 +2291,20 @@
   function vNoEncontrado() { pintar(`${barra("No encontrado", "", "#/")}<main class="cont"><div class="vacio">Esta información ya no está disponible. Puede que tu asesor la haya actualizado.</div><a class="btn" href="#/">Ir al inicio</a></main>`, "inicio"); }
 
   // ------------------------------------------------------------ router
+  // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría y receta
+  function limpiarTrabajo() {
+    ui.calc = {}; delete ui.asis; delete ui.recInd; ui.fertTipo = "suelo"; guardarUI();
+    S.set("mezcla", []); S.set("recFert", null);
+    ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;
+  }
+  async function salirApp() {
+    if (!(await UI.confirmar("¿Salir de la app? Se borrarán los datos de la calculadora de dosis, las mezclas de fertilizantes y la receta.", { ok: "Salir" }))) return;
+    limpiarTrabajo(); try { window.close(); } catch (er) {}
+    $("#app").innerHTML = `<main class="cont" style="min-height:80vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center">
+      <h1 style="font-size:22px">Hasta pronto</h1><p class="mini">Los datos de cálculo se borraron. Puedes cerrar la app.</p><a class="btn" href="#/" id="volverApp">Volver a la app</a></main>`;
+    $("#volverApp").addEventListener("click", (e) => { e.preventDefault(); location.hash = "#/"; router(); });
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-salir]")) salirApp(); });
   function router() {
     if (!D.catalogo) { $("#app").innerHTML = `<div class="cargando">Cargando información técnica…<br><small>La primera vez necesitas internet.</small></div>`; return; }
     if (!I || I.c !== D.catalogo) indexar();
