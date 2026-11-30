@@ -415,9 +415,9 @@
   function cardInstalar(fijo) {
     if (yaInstalada()) return "";
     if (!fijo && Number(S.get("instalar_oculto", 0)) > Date.now()) return "";
-    if (op1() && !fijo) return `<div class="op1-instalar" data-instalar-card><img src="icons/logo-redondo.svg" alt="" width="32" height="32"><span>Instala CampoGuía y úsala sin internet</span><button type="button" class="btn chico" data-instalar>Instalar</button><button type="button" class="icono-btn" data-instalar-no aria-label="Ahora no">✕</button></div>`;
+    if (op1() && !fijo) return `<div class="op1-instalar" data-instalar-card><img src="icons/logo-app.png" alt="" width="32" height="32"><span>Instala CampoGuía y úsala sin internet</span><button type="button" class="btn chico" data-instalar>Instalar</button><button type="button" class="icono-btn" data-instalar-no aria-label="Ahora no">✕</button></div>`;
     return `<div class="card instalar" data-instalar-card style="flex-direction:row;align-items:center;gap:12px;border-color:var(--verde)">
-      <img src="icons/logo-redondo.svg" alt="" width="48" height="48" style="border-radius:12px;flex-shrink:0">
+      <img src="icons/logo-app.png" alt="" width="48" height="48" style="border-radius:12px;flex-shrink:0">
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
         <b style="font-size:15px">Instala CampoGuía en tu celular</b>
         <span class="mini">Ábrela con un toque desde tu pantalla de inicio y úsala sin internet.</span>
@@ -545,7 +545,7 @@
 
   // ------------------------------------------------------------ BIENVENIDA / CUENTA
   function vBienvenida(modo) {
-    const intro = `<div class="top" style="padding-top:36px"><img src="icons/logo-redondo.svg" alt="" width="72" height="72" style="display:block;margin-bottom:12px;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.35)"><h1 style="font-size:28px">${h(NOMBRE)}</h1><p>Manual técnico de tu cultivo, registro de actividades y costos de producción de tu finca. Funciona también sin internet.</p></div>`;
+    const intro = `<div class="top" style="padding-top:36px"><img src="icons/logo-app.png" alt="" width="72" height="72" style="display:block;margin-bottom:12px;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.35)"><h1 style="font-size:28px">${h(NOMBRE)}</h1><p>Manual técnico de tu cultivo, registro de actividades y costos de producción de tu finca. Funciona también sin internet.</p></div>`;
     if (modo === "registro") {
       const ub = {};
       pintar(`${intro}${cardInstalar() ? `<div class="cont" style="padding-bottom:0">${cardInstalar()}</div>` : ""}<form class="cont" id="f" novalidate>
