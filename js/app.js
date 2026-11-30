@@ -102,7 +102,11 @@
     // sin requerimiento de la etapa: si con esos kg no se cumplen las reglas (N:K y, si la hay, P:K), se prueba con 25 kg más (hasta +100)
     const cumple = (x) => { const a = x.aporte, pk = a.k > 0 ? a.p / a.k : 99; return x.ratio >= regla.min - 1e-6 && x.ratio <= regla.max + 1e-6 && (!regla.pkMin || (pk >= regla.pkMin - 1e-6 && pk <= regla.pkMax + 1e-6)); };
     if (!(R && R.n + R.p + R.k > 0)) for (let m = masa + 25; !cumple(r) && m <= masa + 100; m += 25) { const r2 = L.mezclaPorRegla(regla, m, cand); if (r2 && cumple(r2)) { r = r2; masa = m; } }
-    const ajuste = ajustarCosto(regla, masa, r, crit ? L.mgKg() : 0, R && R.n + R.p + R.k > 0 ? R : null, c || I.c); if (ajuste) r = ajuste.mezcla;
+    // con requerimiento: regla de ± kg por elemento (luego N:K y costo); sin requerimiento: solo la regla del costo
+    const conReq = R && R.n + R.p + R.k > 0;
+    if (conReq && L.tolKg() > 0) { const aj2 = ajustarMezcla(regla, r, crit ? L.mgKg() : 0, R, c || I.c); if (aj2) { r = aj2.mezcla; masa = r.items.reduce((t, x) => t + x.kgHa, 0);
+      return { regla, masa, mg: crit ? L.mgKg() : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R, costo: aj2.info.costo, ajuste: aj2.info }; } }
+    const ajuste = ajustarCosto(regla, masa, r, crit ? L.mgKg() : 0, conReq ? R : null, c || I.c); if (ajuste) r = ajuste.mezcla;
     return { regla, masa, mg: crit ? L.mgKg() : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R || null, costo: ajuste ? ajuste.info : null };
   }
   // ---- regla del costo: si el promedio por saco (50 kg) de la mezcla al suelo, contando el sulfato de magnesio, pasa el tope
@@ -112,8 +116,27 @@
   let _candCosto = null, _candCostoDe = null;
   function candidatosCosto(c) { const k = (D.otros || []).length; if (_candCostoDe === c && _candCosto && _candCosto.k === k) return _candCosto.l; _candCostoDe = c;
     const l = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "")).concat(fertOtros())
-      .map((p) => ({ id: p.id, npk: L.npkDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p) })).filter((x) => x.npk && x.precioKg > 0);
+      .map((p) => ({ id: p.id, npk: L.npkDe(p), s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p) })).filter((x) => x.npk && x.precioKg > 0);
     _candCosto = { k, l }; return l; }
+  // ---- regla de ajuste al requerimiento (± kg por elemento, editable en el panel; 15 kg por defecto). Si la mezcla calculada
+  // se pasa o le falta más de eso en N, P₂O₅, K₂O o S, o no cumple N:K o el costo, se busca otra con 3 (o hasta 4) fertilizantes
+  // de Ecuaquímica y otras marcas. Prioridad: ± kg, luego N:K (con holgura), luego costo; siempre al menos 1 saco de Soli.
+  function ajustarMezcla(regla, r, mgKg, R, c) {
+    if (!r || !r.items || !r.items.length) return null;
+    const cat = c || I.c, pool = candidatosCosto(cat), tol = L.tolKg(), tope = L.costoTope();
+    const pid = (id) => (String(id).startsWith("f:") ? fertOtros().find((x) => x.id === id) : (cat.productos || []).find((p) => String(p.id) === String(id)));
+    const deId = (id) => pool.find((x) => String(x.id) === String(id)) || (() => { const p = pid(id); return p ? { id, npk: L.npkDe(p) || { n: 0, p: 0, k: 0 }, s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p) } : null; })();
+    const kies = mgKg ? (cat.productos || []).find((p) => p.activo !== false && /sulfato de magnesio/i.test(p.nombre)) : null;
+    const extra = kies ? { s: mgKg * L.azufreDe(kies) / 100, kg: mgKg, costo: precioKgFert(kies) ? mgKg * precioKgFert(kies) : 0 } : {};
+    const o = { tol, margen: L.costoMargen(), tope, extra, kgMin: 50, kgMax: 500, maxProductos: 4 };
+    const g0 = r.items.map((x) => deId(x.id)); if (g0.some((x) => !x)) return null;
+    const orig = L.armarMezcla(g0, r.items.map((x) => x.kgHa / 25), extra), k0 = L.claveMezcla(orig, regla, R, o);
+    let fin = orig, kf = k0;
+    if (!(k0.exc < 1e-6 && k0.nk < 1e-9 && k0.okCosto)) { const n = L.mezclaAjustada(regla, R, pool, o); if (n && L.compararClave(n.clave, k0) < 0) { fin = n; kf = n.clave; } }
+    const fuera = ["n", "p", "k", "s"].filter((e) => Math.abs(kf.d[e]) > tol + 1e-6).map((e) => ({ e, d: kf.d[e] }));
+    const costo = tope > 0 && orig.prom !== null ? { tope, antes: orig.prom, despues: fin.prom, excede: !kf.okCosto, cambio: fin !== orig && orig.prom > tope + 1e-6 && fin.prom !== null && fin.prom <= tope + 1e-6 } : null;
+    return { mezcla: { aporte: fin.aporte, ratio: fin.ratio, items: fin.items }, info: { tol, cambio: fin !== orig, fuera, nkFuera: kf.nk > 1e-9, costo } };
+  }
   function ajustarCosto(regla, masa, r, mgKg, req, c) {
     const tope = L.costoTope(); if (!(tope > 0) || !r || !r.items || !r.items.length) return null;
     const cat = c || I.c, pid = (id) => (String(id).startsWith("f:") ? fertOtros().find((x) => x.id === id) : (cat.productos || []).find((p) => String(p.id) === String(id)));
@@ -256,7 +279,7 @@
     const tile = (t, v, extra) => `<div class="dato" style="text-align:left;padding:8px 10px"><span>${t}</span><b>${v}</b>${extra || ""}</div>`;
     let tabla = "";
     if (tec) { const R = q.requiere, f1 = (v) => L.fmt(v, 1);
-      const dif = (ap, rq) => { if (!R) return "—"; const d = ap - rq, ok = rq ? Math.abs(d) <= rq * 0.1 + 0.05 : Math.abs(d) < 0.5; return `<span style="color:${ok ? "var(--verde)" : "#b26a00"}">${d > 0.05 ? "+" : d < -0.05 ? "−" : ""}${f1(Math.abs(d))}</span>`; };
+      const dif = (ap, rq) => { if (!R) return "—"; const d = ap - rq, ok = L.tolKg() > 0 ? Math.abs(d) <= L.tolKg() + 1e-6 : rq ? Math.abs(d) <= rq * 0.1 + 0.05 : Math.abs(d) < 0.5; return `<span style="color:${ok ? "var(--verde)" : "#b26a00"}">${d > 0.05 ? "+" : d < -0.05 ? "−" : ""}${f1(Math.abs(d))}</span>`; };
       const fila = (t, e) => `<tr><td><b>${t}</b></td><td>${R ? f1(R[e]) : "—"}</td><td><b>${f1(a[e])}</b></td><td>${dif(a[e], R ? R[e] : 0)}</td></tr>`;
       const sR = R ? R.n + R.p + R.k : 0, sA = a.n + a.p + a.k;
       tabla = `<table class="tabla-req"><tr><th>Por ha (kg)</th><th>Requiere${R ? "*" : ""}</th><th>Aporta</th><th>Diferencia</th></tr>${fila("N", "n")}${fila("P₂O₅", "p")}${fila("K₂O", "k")}${(R && R.s) || a.s > 0.05 ? fila("S", "s") : ""}
@@ -271,6 +294,11 @@
       ${tabla}
       <div class="grid2">${tile("Elemento más presente", vacia ? "—" : NOMBRE_EL[q.mayor], chk(okMayor, "Es el que pide la etapa", (rg && rg.mayor ? "La etapa pide " + NOMBRE_EL[rg.mayor].charAt(0).toLowerCase() + NOMBRE_EL[rg.mayor].slice(1) : "Revisa la regla de la etapa")))}${rg && rg.pkMin ? tile("Relación N:P:K", vacia ? "—" : txtNPK(a), chk(okRatio && okPK, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", vacia ? "—" : txtRatio(q.ratio), chk(okRatio, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>
       ${tec && rg ? `<span class="mini">Regla de la etapa: ${h(rg.texto)}.</span>` : ""}
+      ${(() => { const R = q.requiere, tol = L.tolKg(); if (vacia || !R || !(tol > 0)) return "";
+        const NOM = { n: "N", p: "P₂O₅", k: "K₂O", s: "S" }, fuera = ["n", "p", "k", "s"].map((e) => ({ e, d: a[e] - (Number(R[e]) || 0) })).filter((x) => Math.abs(x.d) > tol + 1e-6);
+        if (!fuera.length) return "";
+        const txt = fuera.map((x) => `${NOM[x.e]} (${x.d > 0 ? "sobran " : "faltan "}${L.fmt(Math.abs(x.d), 1)} kg)`).join(", ");
+        return `<div class="aviso ambar">${ic.alerta}<div>${q.modificado ? `Tu mezcla se aleja más de ${L.fmt(tol)} kg/ha del requerimiento en: ${h(txt)}.` : `Con los fertilizantes disponibles no se logró quedar a ± ${L.fmt(tol)} kg/ha del requerimiento en: ${h(txt)}. Es la mezcla más cercana.`}</div></div>`; })()}
     </div>`;
   }
   // técnico: aporte de N, P₂O₅, K₂O y S de cada fertilizante de la mezcla (kg/ha por aplicación)
@@ -293,7 +321,7 @@
       <div class="costo-total"><span>Costo total aprox. de la mezcla · ${ha > 0 ? L.fmt(ha) + " ha" : "1 ha"} (${sacosTxt(totSacos * 50)})</span><b>${dinero(total)}</b></div>
       ${!sinPrecio.length && totSacos > 0 ? `<span class="mini">Costo promedio por saco de 50 kg: <b>${dinero(total / totSacos)}</b>${L.costoTope() > 0 ? ` (máximo ${dinero(L.costoTope())})` : ""}</span>` : ""}
       ${q.costoInfo && !q.modificado && q.costoInfo.cambio && !q.costoInfo.excede ? `<span class="mini">Mezcla ajustada para que el saco promedio no pase de ${dinero(q.costoInfo.tope)} (antes ${dinero(q.costoInfo.antes)}).</span>` : ""}
-      ${q.costoInfo && !q.modificado && q.costoInfo.excede ? `<div class="aviso ambar">${ic.alerta}<div>Con los precios actuales no hay una mezcla que cumpla la regla de la etapa con un saco promedio de ${dinero(q.costoInfo.tope)} o menos. Esta es la más económica que la cumple.</div></div>` : ""}
+      ${q.costoInfo && !q.modificado && q.costoInfo.excede ? `<div class="aviso ambar">${ic.alerta}<div>Con los precios actuales, la mezcla que mejor cumple el requerimiento y la regla de la etapa tiene un saco promedio de más de ${dinero(q.costoInfo.tope)}.</div></div>` : ""}
       ${sinPrecio.length ? `<span class="mini">Sin el precio de ${h(sinPrecio.join(", "))}.</span>` : ""}`;
   }
   // «cada 2 meses», «cada 5 semanas aprox.»
