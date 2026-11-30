@@ -1053,14 +1053,14 @@
     const multi = (p) => /fungic|bacteric|desinfec/i.test(p.categoria || "") && (L.esMultisitio(p) || /preventiv/i.test(p.categoria || ""));
     const fila = (p) => `<details class="card port-item" data-cat="${h(p.categoria || "Otros")}" data-cls="${h(clsDe.get(p.id).join("|"))}" data-txt="${h(sinTilde([p.nombre, p.ingrediente_activo, p.concentracion, p.categoria, multi(p) ? String(p.control || "").replace(/\b(oomicet|ascomicet|basidiomicet|deuteromicet)\w*/gi, "") : p.control, p.grupo, L.textoBusquedaGrupo(p.grupo), clsDe.get(p.id).map((k) => CLS_TXT[k]).join(" "), multi(p) ? "multisitio multisitios amplio espectro preventivo preventivos protectante protectantes de contacto" : ""].filter(Boolean).join(" ")))}" style="padding:0">
         <summary style="padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;list-style:none">
-          <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(p.nombre)}</b>${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}${L.nombresGrupo(p.grupo).length ? `<span class="mini" style="color:var(--verde)">${h(L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + "))} · ${h(p.grupo)}</span>` : ""}${multi(p) || clsDe.get(p.id).length ? `<span class="mini"><b>Controla:</b> ${h([multi(p) ? "Amplio espectro, multisitio (todos los grupos de hongos)" : ""].concat(clsDe.get(p.id).map((k) => CLS_NOM[k])).filter(Boolean).join(" · "))}</span>` : ""}</span>
+          <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${h(p.nombre)}</b><em class="port-tag">${h(p.categoria || "Otros")}</em></span>${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}${L.nombresGrupo(p.grupo).length ? `<span class="mini" style="color:var(--verde)">${h(L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + "))} · ${h(p.grupo)}</span>` : ""}${multi(p) || clsDe.get(p.id).length ? `<span class="mini"><b>Controla:</b> ${h([multi(p) ? "Amplio espectro, multisitio (todos los grupos de hongos)" : ""].concat(clsDe.get(p.id).map((k) => CLS_NOM[k])).filter(Boolean).join(" · "))}</span>` : ""}</span>
           ${p.pvp !== null && p.pvp !== undefined ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex-shrink:0"><b style="white-space:nowrap;font-size:14px">${dinero(precioLista(p).precio)}</b>${precioLista(p).pres ? `<span class="mini" style="white-space:nowrap">${h(precioLista(p).pres)}</span>` : ""}${(p.presentaciones || []).length > 1 ? `<span class="mini" style="white-space:nowrap">+${p.presentaciones.length - 1} ${p.presentaciones.length > 2 ? "presentaciones" : "presentación"}</span>` : ""}</span>` : ""}</summary>
         <div class="port-ficha" data-id="${p.id}" style="padding:0 6px 6px"></div></details>`;
     pintar(`${barra("Portafolio", prods.length + " productos", "#/")}
       <main class="cont">
         <label class="campo">Buscar producto<input id="pbuscar" type="search" placeholder="Producto, I.A., grupo químico, plaga, grupo hongo…" autocomplete="off"></label>
-        <div id="pfiltros"><div class="chips" id="pchips" role="group" aria-label="Categoría"><button class="chip sel" data-pc="">Todos (${prods.length})</button>${cats.map((k) => `<button class="chip" data-pc="${h(k)}">${h(k)} (${grupos[k].length})</button>`).join("")}</div></div>
-        ${cats.map((k) => `<section class="port-grupo" data-cat="${h(k)}" style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:8px 0 0;font-size:15px;color:var(--verde)">${h(k)}</h3>${grupos[k].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(fila).join("")}</section>`).join("")}
+        <div id="pfiltros"><label class="campo">Categoría<select id="pcat"><option value="">Todas (${prods.length})</option>${cats.map((k) => `<option value="${h(k)}">${h(k)} (${grupos[k].length})</option>`).join("")}</select></label></div>
+        <section class="port-grupo" style="display:flex;flex-direction:column;gap:8px">${prods.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(fila).join("")}</section>
         <section id="prank" hidden style="display:flex;flex-direction:column;gap:8px"><div class="aviso azul" id="prankinfo" style="padding:8px 10px"></div><div id="pranklista" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <div class="vacio" id="pvacio" hidden>No se encontró ningún producto con esa búsqueda.</div>
       </main>`, "portafolio");
@@ -1097,10 +1097,10 @@
       $("#pvacio").hidden = vis > 0;
       $("#pfiltros").hidden = t.length > 0; // mientras se busca, los resultados aparecen justo debajo del buscador
     };
-    const marcarCat = (k) => { cat = k; $$("[data-pc]").forEach((x) => x.classList.toggle("sel", x.dataset.pc === k)); };
+    const marcarCat = (k) => { cat = k; $("#pcat").value = k; };
     // al escribir, se busca en todo el portafolio sin importar la categoría marcada; al tocar una categoría se limpia la búsqueda
     $("#pbuscar").addEventListener("input", (e) => { if (e.target.value.trim() && cat) marcarCat(""); filtrar(); });
-    $$("[data-pc]").forEach((b) => b.addEventListener("click", () => { $("#pbuscar").value = ""; marcarCat(b.dataset.pc); filtrar(); }));
+    $("#pcat").addEventListener("change", (e) => { $("#pbuscar").value = ""; marcarCat(e.target.value); filtrar(); });
     // la ficha completa se arma al abrir el producto
     $$(".port-item").forEach((d) => d.addEventListener("toggle", () => {
       const f = $(".port-ficha", d); if (!d.open || f.innerHTML) return;
