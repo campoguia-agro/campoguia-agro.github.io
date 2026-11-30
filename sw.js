@@ -1,5 +1,5 @@
 /* CampoGuía · funciona sin internet: guarda la app en el teléfono */
-const VERSION = "campoguia-v210";
+const VERSION = "campoguia-v211";
 const FOTOS = "campoguia-fotos"; // fotos del manual: se guardan aparte y no se borran al actualizar la app
 const ARCHIVOS = ["./", "index.html", "css/app.css", "js/config.js", "js/ui.js", "js/logic.js", "js/data.js", "js/otras-marcas.js", "js/reporte.js", "js/receta.js", "js/vendor/jspdf.umd.min.js", "js/app.js",
   "js/vendor/supabase.js", "js/vendor/xlsx.mini.min.js", "data/catalogo-inicial.json", "manifest.webmanifest",
@@ -34,3 +34,4 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((res) => { const copia = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); return res; })));
   }
 });
+self.addEventListener("notificationclick", (e) => { e.notification.close(); const u = (e.notification.data && e.notification.data.url) || "./"; e.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => { const c = cs[0]; if (c) { c.focus(); try { c.navigate(new URL(u, self.registration.scope).href); } catch (er) {} } else return self.clients.openWindow(u); })); });

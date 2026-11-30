@@ -2303,18 +2303,29 @@
   const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">Registros</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">Próximas actividades</a></div>`;
   // próximas actividades del lote: la última fecha «próxima» que se puso al registrar cada actividad (y producto o labor)
   function vLoteProx(l) {
-    const rs = D.registros().filter((r) => r.lote_id === l.id && !r.borrado).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-    const vistos = new Set(), items = [];
-    rs.forEach((r) => { const k = r.actividad + "|" + (L.grupoActividad(r.actividad) === "labor" ? r.producto_nombre || "" : ""); if (vistos.has(k)) return; vistos.add(k);
-      if (r.proxima_fecha) items.push({ r, dias: L.diasEntre(hoy(), r.proxima_fecha), cada: L.diasEntre(r.fecha, r.proxima_fecha) }); });
+    const items = [];
+    ultimasActividades(D.registros().filter((r) => r.lote_id === l.id)).forEach((r) => { if (r.proxima_fecha) items.push({ r, dias: L.diasEntre(hoy(), r.proxima_fecha), cada: L.diasEntre(r.fecha, r.proxima_fecha) }); });
     items.sort((a, b) => a.dias - b.dias);
     const ico = (a) => (/Fumig|Herbic/.test(a) ? ic.gota : /Fertil|Enmienda/.test(a) ? ic.hoja : ic.calc);
     pintar(`${barra(l.nombre, [cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", etLote(l)].filter(Boolean).join(" · "), "#/lotes")}
       <main class="cont">${tabsLote(l, "prox")}
-        <div class="lista">${items.map(({ r, dias, cada }) => `<div class="card" style="gap:4px;flex-direction:row;align-items:center;justify-content:space-between">
-          <div style="display:flex;gap:10px;align-items:center;min-width:0"><span style="color:var(--verde)">${ico(r.actividad)}</span><div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14.5px">${h(r.actividad)}${r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b>
+        <div class="lista">${items.map(({ r, dias, cada }) => {
+          // última vez que se hizo esta actividad: todos sus productos, mano de obra y costo
+          const rs = D.registros().filter((x) => x.lote_id === l.id && !x.borrado && grupoReg(x) === grupoReg(r)), r0 = rs.find((x) => x.costo_mano_obra) || r;
+          const ci = rs.reduce((t, x) => t + (Number(x.costo) || 0), 0), cm = rs.reduce((t, x) => t + (Number(x.costo_mano_obra) || 0), 0), lab = L.grupoActividad(r.actividad) === "labor";
+          const car = rs.map((x) => x.carencia_hasta).filter(Boolean).sort().pop();
+          return `<details class="card prox-det" style="gap:0"><summary style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none">
+          <div style="display:flex;gap:10px;align-items:center;min-width:0"><span style="color:var(--verde)">${ico(r.actividad)}</span><div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14.5px">${h(r.actividad)}${r.producto_nombre && rs.length === 1 ? " · " + h(r.producto_nombre) : ""}</b>
           <span class="mini">${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""} · última: ${h(fechaCorta(r.fecha))}</span></div></div>
-          <span class="pill ${dias < 0 ? "claro-ambar" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></div>`).join("")
+          <span style="display:flex;align-items:center;gap:6px"><span class="pill ${dias < 0 ? "claro-ambar" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span><span class="prox-fl" aria-hidden="true">▾</span></span></summary>
+          <div class="prox-cuerpo"><div class="fila"><span class="etq">Última vez · ${h(fechaCorta(r.fecha))}</span><b>${ci + cm ? dinero(ci + cm) : ""}</b></div>
+            ${r0.objetivo ? `<span class="mini">Objetivo: <b>${h(r0.objetivo)}</b></span>` : ""}
+            <div class="act-prods">${rs.map((x) => `<div class="fila" style="font-size:14px"><span><b>${h(x.producto_nombre || "—")}</b>${x.dosis !== null && x.dosis !== undefined && x.dosis !== "" ? " · " + h(L.fmt(Number(x.dosis))) + " " + h(x.unidad || "") : ""}</span><span class="mini">${Number(x.costo) ? dinero(Number(x.costo)) : ""}</span></div>`).join("")}</div>
+            ${ci && cm ? `<span class="mini">Insumos: ${dinero(ci)}</span>` : ""}
+            ${cm ? `<span class="mini">${h(detalleMO(r0))}</span>` : ""}
+            <span class="mini">${[r0.aplicador && (lab ? "Trabajó: " : "Aplicó: ") + r0.aplicador, r0.clima, car && "Carencia hasta " + fechaCorta(car)].filter(Boolean).map(h).join(" · ")}</span>
+            ${r0.observaciones ? `<span class="mini">“${h(r0.observaciones)}”</span>` : ""}
+            <div class="fila" style="justify-content:flex-end"><a class="btn sec chico" href="#/registrar?lote=${h(encodeURIComponent(l.id))}">Registrar ahora</a></div></div></details>`; }).join("")
           || `<div class="vacio">No hay actividades programadas. Al registrar una actividad marca «Recordarme la próxima» y pon en cuántos días.</div>`}</div>
         <a class="btn" href="#/registrar?lote=${h(encodeURIComponent(l.id))}">+ Registrar actividad</a>
       </main>`, "lotes");
@@ -2405,6 +2416,34 @@
   const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Maquinaria y equipos", "Otra"];
   const esMaq = (a) => /^(Máquinas|Maquinas|Maquinaria) y equipos$/i.test(a || "");
   const nuevoId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)));
+  // la última vez que se hizo cada actividad de un lote (si tiene varios productos, el que lleva la próxima fecha)
+  const ultimasActividades = (regs) => { const m = new Map();
+    regs.filter((r) => !r.borrado).forEach((r) => { const k = r.lote_id + "|" + r.actividad + "|" + (L.grupoActividad(r.actividad) === "labor" ? r.producto_nombre || "" : ""), p = m.get(k);
+      if (!p || String(r.fecha) > String(p.fecha) || (String(r.fecha) === String(p.fecha) && r.proxima_fecha && !p.proxima_fecha)) m.set(k, r); });
+    return Array.from(m.values()); };
+  // aviso de próxima actividad: cuántos días antes avisar (se guarda en este teléfono, por registro)
+  const ANTES = [["", "No avisar"], ["0", "El mismo día"], ["1", "1 día antes"], ["2", "2 días antes"], ["3", "3 días antes"], ["5", "5 días antes"], ["7", "7 días antes"]];
+  const avisoDe = (id) => { const m = S.get("avisos", {}); return m && m[id] !== undefined ? String(m[id]) : ""; };
+  const guardarAviso = (id, antes) => { const m = S.get("avisos", {}) || {}; if (antes === "" || antes === null || antes === undefined) delete m[id]; else m[id] = Number(antes); S.set("avisos", m); };
+  function pedirPermisoAvisos() { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(() => notificarPendientes()); } catch (e) { /* el navegador no lo permite */ } }
+  // notificaciones del teléfono: una por actividad y por día, cuando la app se abre o vuelve a primer plano
+  function notificarPendientes() {
+    try {
+      if (!D.sesion || !("Notification" in window) || Notification.permission !== "granted") return;
+      const m = S.get("avisos", {}) || {}, vistos = S.get("avisos_vistos", []) || [], lotes = D.lotes(), nuevos = [];
+      ultimasActividades(D.registros()).forEach((r) => {
+        if (!r.proxima_fecha || m[r.id] === undefined) return;
+        const dias = L.diasEntre(hoy(), r.proxima_fecha), clave = r.id + "|" + hoy();
+        if (dias > m[r.id] || dias < -3 || vistos.includes(clave)) return;
+        const lote = (lotes.find((x) => x.id === r.lote_id) || {}).nombre || "tu lote";
+        nuevos.push({ clave, titulo: "CampoGuía · " + r.actividad, cuerpo: lote + ": " + (dias === 0 ? "te toca hoy" : dias > 0 ? "te toca en " + dias + (dias === 1 ? " día" : " días") : "está atrasada " + -dias + (dias === -1 ? " día" : " días")) + " (" + fechaCorta(r.proxima_fecha) + ")" });
+      });
+      if (!nuevos.length) return;
+      S.set("avisos_vistos", vistos.concat(nuevos.map((n) => n.clave)).slice(-200));
+      const mostrar = (reg) => nuevos.forEach((n) => { const o = { body: n.cuerpo, icon: "icons/icon-192.png", badge: "icons/favicon.png", tag: n.clave, data: { url: "./#/lotes" } }; if (reg && reg.showNotification) reg.showNotification(n.titulo, o); else new Notification(n.titulo, o); });
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(mostrar, () => mostrar(null)); else mostrar(null);
+    } catch (e) { /* sin permiso o sin soporte */ }
+  }
   // grupo de una actividad registrada: los registros nuevos lo traen; los anteriores se agrupan por lote, fecha, actividad, objetivo, quién y clima
   const grupoReg = (r) => r.grupo || ["v", r.lote_id, r.fecha, r.actividad, r.objetivo || "", r.aplicador || "", r.clima || ""].join("|");
   const esSacos = (a) => a === "Fertilización al suelo" || a === "Enmienda"; // se registra la cantidad (sacos o kg), no la dosis
@@ -2510,7 +2549,8 @@
           <div class="campo">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>
           <label class="campo">Observaciones<textarea name="obs" placeholder="Ej.: se vio menos daño en flores"></textarea></label>
           <div class="card"><label class="fila" style="font-weight:600;font-size:14px">Recordarme la próxima ${lab ? "labor" : "aplicación"}<input type="checkbox" name="rec" checked style="width:24px;height:24px;accent-color:var(--verde)"></label>
-            <label class="campo">En cuántos días<span class="unido"><input name="dias" inputmode="numeric" value="${h(S.get("ultimos_dias", 7))}"><span>días</span></span></label></div>
+            <label class="campo">En cuántos días<span class="unido"><input name="dias" inputmode="numeric" value="${h(S.get("ultimos_dias", 7))}"><span>días</span></span></label>
+            <label class="campo">Avisarme en el teléfono<select name="antes">${ANTES.map(([v, t]) => `<option value="${v}" ${(ed ? avisoDe(ed.id) : String(S.get("ultimo_antes", "1"))) === v ? "selected" : ""}>${t}</option>`).join("")}</select><small>Te llega una notificación cuando abras la app ese día. Permite las notificaciones cuando el teléfono te lo pida.</small></label></div>
           <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
           <button class="btn" type="submit">${ed ? "Guardar cambios" : "Guardar registro"}</button>
         </form>`, "lotes");
@@ -2590,6 +2630,8 @@
         });
         const grupo = (ed && ed.grupo) || nuevoId();
         lista.forEach((r) => { r.grupo = grupo; });
+        if (!ed) lista[0].id = nuevoId();
+        const idProx = ed ? ed.id : lista[0].id; guardarAviso(idProx, dias ? f.antes.value : ""); if (dias) { S.set("ultimo_antes", f.antes.value); if (f.antes.value !== "") pedirPermisoAvisos(); }
         if (ed) {
           // se reutilizan los registros de la actividad; los que sobran se eliminan
           const orden = [ed].concat(eds.filter((r) => r !== ed));
@@ -2610,9 +2652,9 @@
       const f = $("#fr"); if (!f) return;
       if (f.cargas) st.cargas = f.cargas.value; if (f.labor) st.labor = f.labor.value; if (f.equipo) { st.equipo = f.equipo.value; st.costoMaq = f.costoMaq.value; }
       st.objetivo = f.objetivo.value; st.aplicador = f.aplicador.value; st.personas = f.personas.value; st.pago = f.pago.value; st.diasT = f.diasT.value;
-      campos = { lote: f.lote.value, fecha: f.fecha.value, obs: f.obs.value, rec: f.rec.checked, dias: f.dias.value };
+      campos = { lote: f.lote.value, fecha: f.fecha.value, obs: f.obs.value, rec: f.rec.checked, dias: f.dias.value, antes: f.antes.value };
     }
-    function restaurarCampos() { const f = $("#fr"); if (!f || !campos.fecha) return; f.lote.value = campos.lote; f.fecha.value = campos.fecha; f.obs.value = campos.obs; f.rec.checked = campos.rec; f.dias.value = campos.dias; }
+    function restaurarCampos() { const f = $("#fr"); if (!f || !campos.fecha) return; f.lote.value = campos.lote; f.fecha.value = campos.fecha; f.obs.value = campos.obs; f.rec.checked = campos.rec; f.dias.value = campos.dias; if (campos.antes !== undefined) f.antes.value = campos.antes; }
     if (ed) campos = { lote: ed.lote_id, fecha: ed.fecha, obs: ed.observaciones || "", rec: !!ed.proxima_fecha, dias: ed.proxima_fecha ? String(L.diasEntre(ed.fecha, ed.proxima_fecha)) : String(S.get("ultimos_dias", 7)) };
     pintarForm(); restaurarCampos();
   }
@@ -2764,6 +2806,7 @@
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (habiaVersion && !recargado) { recargado = true; location.reload(); } });
       navigator.serviceWorker.register("sw.js").then((reg) => { reg.update().catch(() => {}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); }); }).catch(() => {});
     }
+    notificarPendientes(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") notificarPendientes(); });
     await D.actualizarCatalogo();
     if (D.actualizarOtros) D.actualizarOtros();
     if (!I || I.c !== D.catalogo) { indexar(); router(); }
