@@ -2750,7 +2750,12 @@
     $("#volverApp").addEventListener("click", (e) => { e.preventDefault(); location.hash = "#/"; router(); });
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-salir]")) salirApp(); });
+  // si algo falla al pintar una pantalla, no se queda en blanco: se avisa y se puede recargar
   function router() {
+    try { routerInterno(); }
+    catch (e) { console.error(e); const a = $("#app"); if (a) a.innerHTML = `<div class="cargando">No se pudo abrir esta pantalla.<br><small>Toca para intentar de nuevo.</small><br><br><a class="btn" href="#/" onclick="location.reload();return false">Recargar</a></div>`; }
+  }
+  function routerInterno() {
     if (!D.catalogo) { $("#app").innerHTML = `<div class="cargando">Cargando información técnica…<br><small>La primera vez necesitas internet.</small></div>`; return; }
     if (!I || I.c !== D.catalogo) indexar();
     const [ruta, qs] = (location.hash.slice(1) || "/").split("?");

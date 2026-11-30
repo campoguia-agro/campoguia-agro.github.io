@@ -197,11 +197,13 @@
 
     async actualizarCatalogo() {
       try {
+        // sin catálogo guardado: se abre ya con el que viene en la app (versión 0, sin guardar) y se descarga el publicado en segundo plano
+        if (!this.catalogo) { try { this.catalogo = Object.assign({}, await catalogoInicial(), { version: 0 }); this._sembrado = true; this.avisar("catalogo"); } catch (er) { /* sin copia de la app */ } }
         const v = await B.versionCatalogo();
         if (!v) return false;
         if (this.catalogo && this.catalogo.version >= v.version) return false;
-        const c = await B.catalogo(v.version), habia = !!this.catalogo;
-        this.catalogo = c; Store.set("catalogo", c); this.avisar(habia ? "catalogo_actualizado" : "catalogo");
+        const c = await B.catalogo(v.version), habia = !!this.catalogo && !this._sembrado;
+        this._sembrado = false; this.catalogo = c; Store.set("catalogo", c); this.avisar(habia ? "catalogo_actualizado" : "catalogo");
         return true;
       } catch (e) {
         // sin catálogo guardado y sin señal: se usa el que viene con la app (así abre y calcula igual)
