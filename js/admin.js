@@ -195,7 +195,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -565,6 +565,33 @@
       return { Fecha: r.fecha, Agricultor: a.nombres, "Cédula": a.cedula, Celular: a.telefono, Provincia: a.provincia, Sector: a.sector, "Latitud finca": a.latitud, "Longitud finca": a.longitud, Lote: l.nombre, "Latitud lote": l.latitud, "Longitud lote": l.longitud, Cultivo: nomCultivo(l.cultivo_id), "Ha lote": l.hectareas, Actividad: r.actividad, Objetivo: r.objetivo, "Producto o labor": r.producto_nombre, Dosis: r.dosis, Unidad: r.unidad, "Quién aplicó / trabajó": r.aplicador, Clima: r.clima, Personas: r.personas, "Pago diario $": r.pago_diario, "Días trabajados": r.costo_mano_obra ? r.dias_trabajo || 1 : "", "Costo insumos $": r.costo, "Costo mano de obra $": r.costo_mano_obra, "Costo total $": Math.round(((Number(r.costo) || 0) + (Number(r.costo_mano_obra) || 0)) * 100) / 100, "Carencia hasta": r.carencia_hasta, "Próxima": r.proxima_fecha, Observaciones: r.observaciones, "Dosis alta": dosisAlta(r) ? "Sí" : "" }; });
     const ws = XLSX.utils.json_to_sheet(filas), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Registros"); XLSX.writeFile(wb, archivo);
   }
+  // recetas descargadas o compartidas por agricultores y técnicos, y ranking de productos más recetados
+  async function vRecetas(q) {
+    if (!DB.recetas_log) { marco("recetas", `<div class="mini">Cargando recetas…</div>`); try { DB.recetas_log = await A.listar("recetas_log"); } catch (e) { DB.recetas_log = []; } }
+    const dias = Number(q.d || 0), desde = dias ? Date.now() - dias * 864e5 : 0, rol = q.rol || "";
+    const vis = DB.recetas_log.filter((r) => (!desde || new Date(r.creado).getTime() >= desde) && (!rol || r.rol === rol)).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    const cuenta = new Map();
+    vis.forEach((r) => (r.productos || []).forEach((x) => { const k = (x.otra_marca ? "o:" : "") + (x.nombre || x.id); const c = cuenta.get(k) || { nombre: x.nombre, otra: !!x.otra_marca, tipo: x.tipo, n: 0 }; c.n++; cuenta.set(k, c); }));
+    const rank = [...cuenta.values()].sort((a, b) => b.n - a.n), propios = rank.filter((x) => !x.otra);
+    const fecha = (t) => { try { return new Date(t).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return t; } };
+    const ORIG = { recetar: "Técnico · compartida", descarga: "Descargada", asesoria: "Desde asesoría rápida", whatsapp: "WhatsApp" };
+    marco("recetas", `
+      <div class="adm-cab"><div><h2>Recetas emitidas</h2><div class="mini" style="margin-top:4px">Cada vez que un agricultor descarga su receta o un técnico la comparte en PDF · ${vis.length} recetas</div></div></div>
+      <div class="adm-filtros">
+        <label class="campo">Periodo<select id="rcD">${[[0, "Todo"], [7, "Últimos 7 días"], [30, "Últimos 30 días"], [90, "Últimos 90 días"]].map(([v, t]) => `<option value="${v}" ${v === dias ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="campo">Quién<select id="rcR"><option value="">Todos</option><option value="agricultor" ${rol === "agricultor" ? "selected" : ""}>Agricultores</option><option value="tecnico" ${rol === "tecnico" ? "selected" : ""}>Técnicos</option></select></label>
+      </div>
+      <div class="adm-cuerpo">
+        <div class="adm-tabla"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Cultivo</th><th>Origen</th><th>Productos</th></tr></thead>
+          <tbody>${vis.slice(0, 300).map((r) => `<tr><td>${h(fecha(r.creado))}</td><td>${h(r.nombre || "—")}<br><span class="mini">${h(r.rol || "")}</span></td><td>${h(r.cultivo || "—")}</td><td>${h(ORIG[r.origen] || r.origen || "")}</td><td>${(r.productos || []).map((x) => h(x.nombre) + (x.otra_marca ? ' <span class="pill ambar">otra marca</span>' : "")).join(", ")}</td></tr>`).join("") || `<tr><td colspan="5" class="mini">Aún no hay recetas en este periodo.</td></tr>`}</tbody></table></div>
+        <aside class="adm-panel"><h3 style="font-size:16px">Productos más recetados del portafolio</h3>
+          ${propios.length ? `<ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px">${propios.slice(0, 25).map((x) => `<li><b>${h(x.nombre)}</b> <span class="mini">· ${x.n} ${x.n === 1 ? "receta" : "recetas"}${x.tipo === "suelo" ? " · fertilizante" : ""}</span></li>`).join("")}</ol>` : `<span class="mini">Sin datos todavía.</span>`}
+          ${rank.some((x) => x.otra) ? `<h3 style="font-size:15px;margin-top:14px">Otras marcas que aparecen</h3><ol style="margin:8px 0 0 18px">${rank.filter((x) => x.otra).slice(0, 10).map((x) => `<li>${h(x.nombre)} <span class="mini">· ${x.n}</span></li>`).join("")}</ol>` : ""}
+        </aside>
+      </div>`);
+    const nav = (c) => { const p = new URLSearchParams(Object.assign({ d: dias, rol }, c)); location.hash = "#recetas?" + p.toString(); };
+    $("#rcD").addEventListener("change", (e) => nav({ d: e.target.value })); $("#rcR").addEventListener("change", (e) => nav({ rol: e.target.value }));
+  }
   function vAgricultores(q) {
     const lista = infoAgricultores(), busca = (q.q || "").toLowerCase();
     const vis = lista.filter((a) => (!q.prov || a.provincia === q.prov) && (!busca || [a.nombres, a.cedula, a.telefono, a.comunidad, a.provincia, a.sector].join(" ").toLowerCase().includes(busca))).sort((a, b) => ((b.rol_solicitado ? 1 : 0) - (a.rol_solicitado ? 1 : 0)) || (b.alertas.length - a.alertas.length) || String(b.ult || "").localeCompare(String(a.ult || "")));
@@ -649,6 +676,7 @@
     if (SECCIONES[k]) return vSeccion(k, q);
     if (k === "ajustes") return vAjustes();
     if (k === "agricultores") return vAgricultores(q);
+    if (k === "recetas") return vRecetas(q);
     return vResumen();
   }
   function vLogin(msg) {

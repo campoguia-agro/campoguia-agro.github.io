@@ -310,3 +310,4 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .estilo-op1 .acciones>.btn:only-child{flex:1;width:100%}
 .aviso.prop-mezcla{flex-direction:column;align-items:flex-start;gap:6px}.aviso.prop-mezcla div{line-height:1.45}
 .top-iconos{display:flex;gap:8px;align-items:center}.seg button svg{vertical-align:-3px;margin-right:2px}
+.info-i{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--verde);color:var(--verde);font-size:11px;font-weight:700;padding:0;margin-left:4px;background:none;vertical-align:middle;font-style:italic}.conv-m2{color:var(--verde);font-weight:600}

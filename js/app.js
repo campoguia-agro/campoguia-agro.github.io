@@ -1495,9 +1495,10 @@
         <div class="asis-nivel-bts">${["preventivo", "bajo", "medio", "alto"].map((n) => `<button type="button" class="niv-${n}" data-nv="${n}">${n[0].toUpperCase() + n.slice(1)}</button>`).join("")}<button type="button" class="enlace" data-nv="">Cancelar</button></div></div>` : ""}
       ${a.problemas.length ? `<div class="asis-chips">${a.problemas.map((id) => { const nom = (probDe(id) || {}).nombre || "", nv = nivelDe(a, id);
         return `<span class="asis-chip"><button type="button" class="asis-renivel" data-renivel="${h(id)}" aria-label="Cambiar el nivel de daño de ${h(nom)}">${h(nom)} <i class="niv-txt niv-${nv}">(${nv})</i></button><button type="button" data-quitar="problema" data-id="${h(id)}" aria-label="Quitar ${h(nom)}">✕</button></span>`; }).join("")}</div>` : ""}
-      <div class="grid2"><label class="campo">Hectáreas a fumigar<input data-a="ha" inputmode="decimal" value="${h(a.ha || "")}" placeholder="Ej. 1"></label>
-        <label class="campo">${ui.vol === "tanque" ? "Tanques" : "Bombas"} por hectárea<input data-a="porHa" inputmode="decimal" value="${h(a.porHa || "")}" placeholder="${ui.vol === "tanque" ? "Ej. 2" : "Ej. 20"}"></label></div>
-      <div class="campo"><span>Equipo</span>${segVolAsis()}</div>
+      ${(() => { const haA = Number(String(a.ha || "").replace(",", ".")), menos = haA > 0 && haA < 1;
+        return `<div class="grid2"><label class="campo">Hectáreas a aplicar (ha)<input data-a="ha" inputmode="decimal" value="${h(a.ha || "")}" placeholder="Ej. 0,5">${menos ? `<small class="conv-m2">${h(L.fmt(haA, 4))} ha = ${h(L.fmt(haA * 10000, 0))} m²</small>` : ""}</label>
+        ${menos ? `<label class="campo"><span>Bombas de ${BOMBA()} L usadas <button type="button" class="info-i" data-info="Escribe cuántas bombas de ${BOMBA()} L gastas para fumigar bien toda la superficie (ej. 10 bombas). Con eso la app calcula la dosis de cada producto por bomba y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="bombas" inputmode="decimal" value="${h(a.bombas || "")}" placeholder="Ej. 10"></label>`
+          : `<label class="campo"><span>Tanques de ${TANQUE()} L por ha <button type="button" class="info-i" data-info="Escribe cuántos tanques de ${TANQUE()} L gastas para fumigar bien una hectárea (ej. 2 tanques = 400 L por ha). Con eso la app calcula la dosis de cada producto por tanque y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="porHa" inputmode="decimal" value="${h(a.porHa || "")}" placeholder="Ej. 2"></label>`}</div>`; })()}
       ${campo("ultimo", "Productos de la última aplicación", "", a.ultimos.length ? "Agregar otro producto…" : "Ej. Score, Engeo (vacío si no recuerdas)")}
       ${chips(a.ultimos, (id) => { const x = prodUlt(id, a) || {}; return (x.nombre || "") + (x.otra_marca ? (x.grupo ? " · " + x.grupo : " · otra marca") : ""); }, "ultimo")}
       <label class="campo">Fecha de esa aplicación<input data-a="fecha" type="date" value="${h(a.fecha || "")}"></label>
@@ -1633,7 +1634,9 @@
     box.addEventListener("toggle", () => { ui.asisAbierto = box.open; guardarUI(); });
     const a = asis();
     const re = (foco) => { const y = window.scrollY; guardarUI(); (vistaAsis || vMezcla)(); window.scrollTo(0, y); if (foco) { const el = $(`#asis [data-t="${foco}"]`); if (el) el.focus(); } };
-    $$("[data-a]", box).forEach((el) => el.addEventListener("change", () => { a[el.dataset.a] = el.value; guardarUI(); }));
+    $$("[data-a]", box).forEach((el) => el.addEventListener("change", () => { a[el.dataset.a] = el.value; guardarUI();
+      if (el.dataset.a === "ha") { const v = Number(String(el.value).replace(",", ".")), eq = v > 0 && v < 1 ? "bomba" : "tanque"; ui.vol = eq; guardarUI(); re(); } }));
+    $$("[data-info]", box).forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(b.dataset.info); }));
     // sugerencias debajo del cuadro mientras escribe; al tocar una se elige
     $$("[data-t]", box).forEach((el) => {
       const k = el.dataset.t, sug = $(`[data-sug="${k}"]`, box);
@@ -1684,16 +1687,17 @@
     $("#asisBtn").addEventListener("click", () => {
       if (a.cultivo && a.etapa) { ui.etapa[a.cultivo] = a.etapa; guardarUI(); } // el plan completo abre en la misma etapa
       const r = recomendarSemana(), res = $("#asisRes"), ha = Number(String(a.ha || "").replace(",", ".")), por = Number(String(a.porHa || "").replace(",", "."));
-      const cargas = ha > 0 && por > 0 ? ha * por : null, eq = ui.vol === "tanque" ? "tanque" : "bomba", f = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
+      if (ha > 0) ui.vol = ha < 1 ? "bomba" : "tanque";
+      const nBombas = Number(String(a.bombas || "").replace(",", ".")), cargas = ha > 0 && ha < 1 ? (nBombas > 0 ? nBombas : null) : ha > 0 && por > 0 ? ha * por : null, eq = ui.vol === "tanque" ? "tanque" : "bomba", f = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
       if (!r.items.length) { res.innerHTML = `<div class="aviso ambar">${ic.alerta}<div>No encontramos una recomendación con estos datos. Consulta a tu asesor.</div></div>`; return; }
       res.innerHTML = `<div class="etq">Recomendación para esta semana</div>
         ${r.items.map((x, i) => `<div class="item" style="cursor:default"><div class="tx"><b>${h(x.p.nombre)}</b><span>${x.dosis !== null && !isNaN(x.dosis) ? h(L.cantidad(x.dosis * f, x.p.unidad)) + " por " + eq : "Dosis: ver etiqueta"} · ${h(x.motivo)}</span></div></div>`).join("")}
-        ${cargas ? `<span class="mini">Para ${L.fmt(ha, 2)} ha a ${L.fmt(por)} ${eq}s por ha: <b>${L.fmt(cargas, 1)} ${eq}s</b> en total.</span>` : `<span class="mini">Escribe las hectáreas y ${eq}s por hectárea para calcular cuánto comprar.</span>`}
+        ${cargas ? `<span class="mini">${eq === "bomba" ? `Para ${L.fmt(ha, 2)} ha (${L.fmt(ha * 10000, 0)} m²)` : `Para ${L.fmt(ha, 2)} ha a ${L.fmt(por)} tanques por ha`}: <b>${L.fmt(cargas, 1)} ${eq}s</b> en total.</span>` : `<span class="mini">Escribe las hectáreas y ${ha > 0 && ha < 1 ? "las bombas usadas" : "los tanques por hectárea"} para calcular cuánto comprar.</span>`}
         ${r.avisos.map((t) => `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>${t}</div></div>`).join("")}
         ${fertAsis(r, a)}
         <div class="acciones"><button class="btn" type="button" id="asisUsar">Enviar a la receta</button>
         <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", la app me sugiere para " + ((cultivo(a.cultivo) || {}).nombre || "") + (r.prs.length ? " (" + r.prs.map((p) => p.nombre + " daño " + nivelDe(a, p.id)).join(", ") + ")" : "") + ": " + r.items.map((x) => x.p.nombre).join(", ") + ". ¿Está bien?"))}">${ic.wa}Confirmar con mi asesor</a></div>`;
-      $("#asisUsar").addEventListener("click", () => {
+      $("#asisUsar").addEventListener("click", () => { ui.recOrigen = "asesoria";
         // agroquímicos de la recomendación + fertilización de la etapa (al suelo y enmiendas por ha; foliares que no cupieron, por tanque)
         const mz = r.items.map((x) => itemMezcla(x.p, isNaN(x.dosis) ? null : x.dosis)), pha = Number(String(ui.calc.pha || "").replace(",", ".")), sinPha = [];
         (r.fert || []).forEach((x) => { const p = P(x.producto_id); if (!p || mz.some((y) => String(y.producto_id) === String(p.id))) return;
@@ -1851,7 +1855,7 @@
       if (l.plantas && Number(l.hectareas)) ui.recPha = String(Math.round(Number(l.plantas) / Number(l.hectareas))); });
     [["recAgr", "recAgr"], ["recCult", "recCult"], ["recInd", "recInd"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.addEventListener("input", () => { ui[k] = el.value; guardarUI(); }); });
     $$("[data-via]").forEach((sl) => sl.addEventListener("change", () => { ui.recVia[sl.dataset.via] = sl.value; guardarUI(); }));
-    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); re(); });
+    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; guardarUI(); re(); });
     const reg = $("#reg"); if (reg) reg.addEventListener("click", () => {
       prefill = { actividad: hayTanque ? "Fumigación planta" : "Fertilización al suelo", lineas: m.map((x) => { const dz = dzDe(x);
         return esSuelo(x) ? { producto_id: x.producto_id, dosis: dz, unidad: "kg/ha" } : { producto_id: x.producto_id, dosis: dz !== null ? Math.round(dz * f * 10) / 10 : null, unidad: P(x.producto_id).unidad + "/" + volL() + " L" }; }) };
@@ -1885,10 +1889,16 @@
         compras: compra.map((c) => [c.p.nombre, c.texto ? `${c.texto}${c.costo !== null && c.costo !== undefined ? " · " + dinero(c.costo) : ""}` : "Ver etiqueta"]),
         totales: (hayTanque ? [["Productos para fumigar aprox.", dinero(costoProd)]] : []).concat(haySuelo ? [[`Fertilizantes aprox. (${L.fmt(haSuelo, 2)} ha)`, dinero(costoFert)]] : []).concat([["Costo total aprox.", dinero(costoCompra)]]).concat(hayTanque ? [[txtCostoEquipo, dinero(costoEquipoMezcla)]] : []),
         indicaciones: tec ? (ui.recInd || "").trim() : "", pie: pieReporte().replace(/^Reporte generado/, "Receta generada") }; };
+    // registro para el admin: quién, cultivo y productos de cada receta descargada o compartida
+    const logReceta = (d, origen) => { try {
+      const prod = (x) => { const id = x.producto_id, r = String(id).startsWith("f:") ? prodFert(id) : String(id).startsWith("o:") ? prodUlt(id) : P(id); return r ? { id: String(id), nombre: r.nombre, otra_marca: !!r.otra_marca, tipo: esSuelo(x) ? "suelo" : "fumigar" } : null; };
+      if (D.registrarReceta) D.registrarReceta({ rol: D.sesion.perfil.rol, nombre: D.sesion.perfil.nombres, cultivo: d.cultivo || (S.get("recFert", null) || {}).cultivo || "", origen: ui.recOrigen === "asesoria" ? "asesoria" : origen, productos: m.map(prod).filter(Boolean) });
+    } catch (er) {} };
     const nomArch = (d) => `Receta_${nombreSeguro(d.agricultor || "receta")}_${new Date().toISOString().slice(0, 10)}.pdf`;
     const bRec = $("#recetar");
     if (bRec) bRec.addEventListener("click", async () => {
       const d = armar(); bRec.disabled = true;
+      logReceta(d, "recetar");
       try { const r = await Receta.compartir(d, nomArch(d), texto()); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); }
       catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
       bRec.disabled = false;
@@ -1896,6 +1906,7 @@
     const bBaj = $("#recBajar");
     if (bBaj) bBaj.addEventListener("click", () => {
       const d = armar();
+      logReceta(d, "descarga");
       try { Receta.descargar(d, nomArch(d)); toast("Receta descargada en tu teléfono (carpeta Descargas)"); }
       catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
     });
