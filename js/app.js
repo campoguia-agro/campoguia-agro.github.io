@@ -267,6 +267,15 @@
       ${tec && rg ? `<span class="mini">Regla de la etapa: ${h(rg.texto)}.</span>` : ""}
     </div>`;
   }
+  // técnico: aporte de N, P₂O₅, K₂O y S de cada fertilizante de la mezcla (kg/ha por aplicación)
+  function cajaAporteFert(q, ha) {
+    if (!q || !q.lista.length) return ""; const haN = ha > 0 ? ha : 1, f1 = (v) => L.fmt(v, 1);
+    const filas = q.lista.map((x) => { const n = x.npk || { n: 0, p: 0, k: 0 }, kgS = L.kgSacoDe(x.p), sac = x.kgHa * haN / kgS;
+      const cant = sacosN(sac, kgS) + (sac < 1 ? " (" + L.fmt(x.kgHa * haN, 1) + " kg)" : "");
+      return `<tr><td><b>${h(x.p.nombre)}</b><br><span class="mini">${h(cant)}${x.p.concentracion ? " · " + h(x.p.concentracion) : ""}</span></td><td>${f1(x.kgHa * n.n / 100)}</td><td>${f1(x.kgHa * n.p / 100)}</td><td>${f1(x.kgHa * n.k / 100)}</td><td>${f1(x.kgHa * L.azufreDe(x.p) / 100)}</td></tr>`; }).join("");
+    return `<div class="card" style="gap:6px"><b>Aporte de cada fertilizante (kg/ha)</b>
+      <table class="tabla-req tabla-aporte"><tr><th>Fertilizante</th><th>N</th><th>P₂O₅</th><th>K₂O</th><th>S</th></tr>${filas}</table></div>`;
+  }
   // costo total de la mezcla al suelo (medio saco = medio precio)
   function cajaCostoSuelo(q, ha) {
     if (!q || !q.lista.length) return ""; const haN = ha > 0 ? ha : 1; let total = 0; const sinPrecio = [];
@@ -1182,7 +1191,7 @@
           <label class="campo">pH del suelo<input id="ph" inputmode="decimal" value="${h(ui.ph)}" placeholder="Ej. 5,2"></label>
           ${!isNaN(ph) ? `<div class="aviso ${ph < phAcido ? "ambar" : "verde"}">${ic.alerta}<div>${ph < phAcido ? `Suelo <b>ácido</b> (pH ${h(ui.ph)}): aplica primero la enmienda (${h(items.filter((x) => x.tipo === "enmienda").map((x) => P(x.producto_id).nombre).join(", ") || "cal o dolomita")}) de 21 a 30 días antes o después de fertilizar.` : `pH ${h(ui.ph)}: no necesitas encalar.`}</div></div>` : ""}
         </div>` : ""}
-        ${filas || `<div class="vacio">No hay productos de este tipo para la etapa ${et ? h(et.nombre) : ""}.</div>`}
+        ${tec && tipoSel === "suelo" && res ? cajaAporteFert(res, haN) : filas || `<div class="vacio">No hay productos de este tipo para la etapa ${et ? h(et.nombre) : ""}.</div>`}
         ${tipoSel === "suelo" && res ? cajaCostoSuelo(res, haN) : tipoSel === "enmienda" && totalCosto > 0 ? `<div class="costo-total"><span>Costo total aprox. de las enmiendas · ${haN > 0 ? L.fmt(haN) + " ha" : "1 ha"}${kgEnm ? " (" + sacosTxt(kgEnm) + ")" : ""}</span><b>${dinero(totalCosto)}</b></div>` : tipoSel === "foliar" && costoFoliar > 0 ? `<div class="costo-total"><span>Costo aprox. de los foliares por ${h(volTxt())}</span><b>${dinero(costoFoliar)}</b></div>` : ""}
         <div class="acciones"><button class="btn" id="reg">Registrar fertilización</button>
         ${visibles.length ? `<button class="btn sec" id="aMez">Enviar a la receta</button>` : ""}</div>

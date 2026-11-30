@@ -197,6 +197,7 @@ input,select,textarea{font-size:16px}
 .tabla-req th{font-weight:400;color:var(--suave);text-align:right;padding:4px 0}
 .tabla-req th:first-child,.tabla-req td:first-child{text-align:left;width:30%}
 .tabla-req td{text-align:right;padding:5px 0;border-top:1px solid var(--borde,#e2e6e0)}
+.tabla-aporte th:first-child,.tabla-aporte td:first-child{width:44%}.tabla-aporte td{vertical-align:top}
 .tabla-req tr.suma td{border-top:1.5px solid var(--suave)}
 .tit-calc{font-size:15px}
 .sim-ed{gap:8px}
