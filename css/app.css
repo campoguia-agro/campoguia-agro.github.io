@@ -331,3 +331,26 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .info-i{display:inline-block;vertical-align:middle;margin-left:4px}.info-i summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--verde-claro);color:var(--verde);font:italic 700 13px Georgia,serif}.info-i summary::-webkit-details-marker{display:none}.info-i[open]{display:block;margin:4px 0}.info-i span{display:block;font-size:13px;font-weight:400;color:var(--texto);background:var(--verde-claro);border-radius:10px;padding:8px 10px;margin-top:6px;line-height:1.4}
 .prox-det summary::-webkit-details-marker{display:none}.prox-fl{color:var(--verde);transition:transform .15s}.prox-det[open] .prox-fl{transform:rotate(180deg)}.prox-cuerpo{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borde)}
 .port-tag{font-style:normal;font-size:11px;font-weight:600;background:var(--verde-claro);color:var(--verde);border-radius:6px;padding:1px 7px;white-space:nowrap}
+
+/* ---------- Computador (pantallas anchas): menú a la izquierda y contenido en más columnas ---------- */
+@media (min-width:1000px){
+  :root{--menu-w:228px;--ancho-cont:1120px}
+  body{background:#EEF0E8}
+  .app{max-width:none;margin:0 0 0 var(--menu-w);border:0!important;padding-bottom:32px;background:var(--fondo,#F5F6F1)}
+  .estilo-op1 .cont{padding-bottom:32px}
+  .top{padding-left:max(24px,calc((100% - var(--ancho-cont)) / 2 + 24px));padding-right:max(24px,calc((100% - var(--ancho-cont)) / 2 + 24px))}
+  .cont{width:100%;max-width:var(--ancho-cont);margin:0 auto;padding:22px 24px;gap:16px}
+  .nav{top:0;bottom:auto;left:0;right:auto;width:var(--menu-w);max-width:none;margin:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;padding:76px 12px 16px;border-top:0;border-right:1px solid var(--borde);overflow-y:auto}
+  .nav a{flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;min-height:46px;padding:0 14px;margin:0}
+  .nav a.sel::before{top:10px;bottom:10px;left:0;right:auto;width:4px;height:auto;border-radius:0 4px 4px 0}
+  .nav::before{content:"CampoGuía";position:absolute;top:22px;left:26px;font:700 20px "Space Grotesk",Inter,sans-serif;color:var(--verde)}
+  .toast{bottom:28px;left:calc(50% + var(--menu-w) / 2)}
+  .lista,.port-grupo{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .lista>.vacio,.port-grupo>.vacio{grid-column:1/-1}
+  .lista>details[open],.port-grupo>details[open],.lista>.card.ancho{grid-column:1/-1}
+  .estilo-op1 .op1-tiles{gap:14px}
+  #fr,.cont>form,.cont>.card:only-child{max-width:760px;width:100%}
+  .grid2{gap:14px}
+  .carrusel>.slide{flex-basis:46%;max-width:520px}
+}
+@media (min-width:1500px){ .lista,.port-grupo{grid-template-columns:repeat(3,minmax(0,1fr))} }
