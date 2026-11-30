@@ -151,10 +151,19 @@
     const tot = ets.reduce((a, e) => { const q = resumenSuelo(e, cul), n = appsDe(e); a.n += q.aporte.n * n; a.p += q.aporte.p * n; a.k += q.aporte.k * n; a.apps += n; return a; }, { n: 0, p: 0, k: 0, apps: 0 });
     const pc = (v, req) => (Number(req) ? " (" + L.fmt(v / Number(req) * 100, 0) + " %)" : "");
     const RQ = reqCultivo(cul);
-    return `<div class="card" style="gap:4px"><span class="etq">Requerimiento del cultivo${esTecnico() ? " · suelo " + sueloNivel(cul.id) : ""}${simOn() && SIM.req[cul.id] ? " (simulación)" : ""}</span><b>N ${L.fmt(RQ.n)} · P₂O₅ ${L.fmt(RQ.p)} · K₂O ${L.fmt(RQ.k)}${RQ.s ? " · S " + L.fmt(RQ.s) : ""} kg/ha/${per}</b>
-      ${porPlanta(cul) && !(simOn() && SIM.req[cul.id]) ? `<span class="mini">Calculado con ${L.fmt(phaDe(cul, phaUI()))} plantas por ha${phaUI() ? "" : " (escribe tus plantas por ha para ajustarlo)"}.</span>` : ""}
-      ${tot.apps ? `<span class="mini">${tot.apps} fertilizaciones al suelo por ${per} (${cadaCuanto(per === "ciclo" ? Number(cul.ciclo_meses) || 0 : 12, tot.apps)})</span>` : ""}
-      ${tot.apps && esTecnico() ? `<span class="mini">${ets.map((e) => h(e.nombre) + ": " + appsDe(e)).join(" · ")}. El plan aporta N ${L.fmt(tot.n, 0)}${pc(tot.n, RQ.n)} · P₂O₅ ${L.fmt(tot.p, 0)}${pc(tot.p, RQ.p)} · K₂O ${L.fmt(tot.k, 0)}${pc(tot.k, RQ.k)} del requerimiento.</span>` : ""}${cul.req_fuente && esTecnico() ? `<span class="mini">Fuente: ${h(cul.req_fuente)}</span>` : ""}${cul.fuente_suelo && esTecnico() ? `<span class="mini">Nivel de suelo: ${h(cul.fuente_suelo)}</span>` : ""}</div>`; };
+    const tec = esTecnico(), pha0 = porPlanta(cul) && !(simOn() && SIM.req[cul.id]) ? phaDe(cul, phaUI()) : 0;
+    const datos = [`kg/ha/${per}`, pha0 ? L.fmt(pha0) + " plantas/ha" : "", tot.apps ? `${tot.apps} fertilizaciones al suelo (${cadaCuanto(per === "ciclo" ? Number(cul.ciclo_meses) || 0 : 12, tot.apps)})` : ""].filter(Boolean).join(" · ");
+    const detalle = tec ? [tot.apps ? `${ets.map((e) => h(e.nombre) + ": " + appsDe(e)).join(" · ")}. El plan aporta N ${L.fmt(tot.n, 0)}${pc(tot.n, RQ.n)} · P₂O₅ ${L.fmt(tot.p, 0)}${pc(tot.p, RQ.p)} · K₂O ${L.fmt(tot.k, 0)}${pc(tot.k, RQ.k)} del requerimiento.` : "",
+      cul.req_fuente ? "Fuente: " + h(cul.req_fuente) : "", cul.fuente_suelo ? "Nivel de suelo: " + h(cul.fuente_suelo) : ""].filter(Boolean) : [];
+    return `<div class="card" style="gap:4px"><span class="etq">Requerimiento del cultivo${tec ? " · suelo " + sueloNivel(cul.id) : ""}${simOn() && SIM.req[cul.id] ? " (simulación)" : ""}</span>
+      <b style="font-size:18px">N ${L.fmt(RQ.n)} · P₂O₅ ${L.fmt(RQ.p)} · K₂O ${L.fmt(RQ.k)}${RQ.s ? " · S " + L.fmt(RQ.s) : ""}</b>
+      <span class="mini">${datos}${porPlanta(cul) && !phaUI() && !(simOn() && SIM.req[cul.id]) ? " (escribe tus plantas por ha para ajustarlo)" : ""}</span>
+      ${detalle.length ? `<details class="rep-det"><summary>Ver reparto por etapa y fuente</summary>${detalle.map((t) => `<span class="mini">${t}</span>`).join("")}</details>` : ""}</div>`; };
+  // técnico: requerimiento de la aplicación de la etapa elegida, según el reparto
+  const cajaReqAplic = (et, cul) => { const R = et ? requiereEtapa(et, cul) : null; if (!R) return ""; const n = appsDe(et);
+    return `<div class="card req-aplic" style="gap:4px"><span class="etq">Requerimiento de esta aplicación · ${h(et.nombre)}</span>
+      <b>N ${L.fmt(R.n, 1)} · P₂O₅ ${L.fmt(R.p, 1)} · K₂O ${L.fmt(R.k, 1)}${R.s ? " · S " + L.fmt(R.s, 1) : ""} kg/ha</b>
+      <span class="mini">${n ? `Según el reparto: ${n} ${n === 1 ? "aplicación" : "aplicaciones"} en esta etapa.` : "Requerimiento fijo por aplicación de la etapa."}</span></div>`; };
   // ---------------- fertilización al suelo: sugerencia de la app y simulación del técnico (solo en memoria: al recargar vuelve la sugerida)
   const SIM = { mezcla: {}, req: {}, apps: {}, reparto: {}, nivel: {}, inicio: {}, nuevo: null };
   // la simulación del técnico solo vale en la calculadora de fertilización (Dosis → Calcular fertilización);
@@ -201,7 +210,7 @@
     lista.forEach((x) => { if (esMgP(x.p)) mg += x.kgHa; else masa += x.kgHa; a.s += x.kgHa * L.azufreDe(x.p) / 100; if (x.npk) { a.n += x.kgHa * x.npk.n / 100; a.p += x.kgHa * x.npk.p / 100; a.k += x.kgHa * x.npk.k / 100; } });
     const sg = sugerenciaEtapa(et), regla = (sg.calc && sg.calc.regla) || L.reglaDeEtapa(et.nombre, et.cultivo_id);
     return { lista, aporte: a, masa, mg, regla, ratio: a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, mayor: ["n", "p", "k"].reduce((m, e) => (a[e] > a[m] ? e : m), "n"),
-      requiere: requiereEtapa(et, cul), etapa: et.nombre, modificado: !!(simOn() && SIM.mezcla[et.id]) };
+      requiere: requiereEtapa(et, cul), etapa: et.nombre, apps: appsDe(et), modificado: !!(simOn() && SIM.mezcla[et.id]) };
   }
   // cuadro resumen de la etapa: sacos para las hectáreas, g por planta, elemento y N:K; el técnico además compara con el requerimiento
   function cajaEtapa(q, ha, pha, cid) {
@@ -218,16 +227,16 @@
       const dif = (ap, rq) => { if (!R) return "—"; const d = ap - rq, ok = rq ? Math.abs(d) <= rq * 0.1 + 0.05 : Math.abs(d) < 0.5; return `<span style="color:${ok ? "var(--verde)" : "#b26a00"}">${d > 0.05 ? "+" : d < -0.05 ? "−" : ""}${f1(Math.abs(d))}</span>`; };
       const fila = (t, e) => `<tr><td><b>${t}</b></td><td>${R ? f1(R[e]) : "—"}</td><td><b>${f1(a[e])}</b></td><td>${dif(a[e], R ? R[e] : 0)}</td></tr>`;
       const sR = R ? R.n + R.p + R.k : 0, sA = a.n + a.p + a.k;
-      tabla = `<table class="tabla-req"><tr><th>Por ha (kg)</th><th>Requiere</th><th>Aporta</th><th>Diferencia</th></tr>${fila("N", "n")}${fila("P₂O₅", "p")}${fila("K₂O", "k")}${(R && R.s) || a.s > 0.05 ? fila("S", "s") : ""}
-        <tr class="suma"><td><b>Suma NPK</b></td><td>${R ? f1(sR) : "—"}</td><td><b>${f1(sA)}</b></td><td>${R && sR ? `<span style="color:${Math.abs(sA / sR - 1) <= 0.1 ? "var(--verde)" : "#b26a00"}">${L.fmt(sA / sR * 100, 0)} %</span>` : "—"}</td></tr></table>`; }
+      tabla = `<table class="tabla-req"><tr><th>Por ha (kg)</th><th>Requiere${R ? "*" : ""}</th><th>Aporta</th><th>Diferencia</th></tr>${fila("N", "n")}${fila("P₂O₅", "p")}${fila("K₂O", "k")}${(R && R.s) || a.s > 0.05 ? fila("S", "s") : ""}
+        <tr class="suma"><td><b>Suma NPK</b></td><td>${R ? f1(sR) : "—"}</td><td><b>${f1(sA)}</b></td><td>${R && sR ? `<span style="color:${Math.abs(sA / sR - 1) <= 0.1 ? "var(--verde)" : "#b26a00"}">${L.fmt(sA / sR * 100, 0)} %</span>` : "—"}</td></tr></table>${R ? `<span class="mini">* Requerimiento de esta aplicación${q.apps ? `, planificado según el reparto: ${q.apps} ${q.apps === 1 ? "aplicación" : "aplicaciones"} en esta etapa` : " (requerimiento fijo de la etapa)"}.</span>` : ""}`; }
     const partes = [q.masa ? sacosTxt(q.masa * haN) + " de mezcla" : "", q.mg ? sacosTxt(q.mg * haN) + " de sulfato de magnesio" : ""].filter(Boolean).join(" + ");
     return `<div class="card caja-etapa">
-      <span class="mini">${h(q.etapa)} · ${ha > 0 ? "para " + L.fmt(ha) + " ha" : "por hectárea"} en cada aplicación</span>
-      <b style="font-size:15px">${partes || "Sin fertilizantes"}</b>
+      ${tec || !q.requiere ? `<span class="mini">${h(q.etapa)} · ${ha > 0 ? "para " + L.fmt(ha) + " ha" : "por hectárea"} en cada aplicación</span>
+      <b style="font-size:15px">${partes || "Sin fertilizantes"}</b>` : `<span class="mini">${h(q.etapa)} · requerimiento por ha en cada aplicación</span>
+      <b style="font-size:15px">N ${L.fmt(q.requiere.n, 1)} · P₂O₅ ${L.fmt(q.requiere.p, 1)} · K₂O ${L.fmt(q.requiere.k, 1)}${q.requiere.s ? " · S " + L.fmt(q.requiere.s, 1) : ""} kg/ha</b>`}
       ${q.masa && q.mg ? `<span>Total: <b>${sacosTxt((q.masa + q.mg) * haN)}</b> de mezcla de fertilizantes</span>` : ""}
       <span>${gPl}</span>
       ${tabla}
-      ${!vacia && cid && propositoDe(cid, q.etapa) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">PARA QUÉ SIRVE ESTA MEZCLA</span><div>${h(propositoDe(cid, q.etapa))}</div></div>` : ""}
       <div class="grid2">${tile("Elemento más presente", vacia ? "—" : NOMBRE_EL[q.mayor], chk(okMayor, "Es el que pide la etapa", (rg && rg.mayor ? "La etapa pide " + NOMBRE_EL[rg.mayor].charAt(0).toLowerCase() + NOMBRE_EL[rg.mayor].slice(1) : "Revisa la regla de la etapa")))}${rg && rg.pkMin ? tile("Relación N:P:K", vacia ? "—" : txtNPK(a), chk(okRatio && okPK, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", vacia ? "—" : txtRatio(q.ratio), chk(okRatio, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>
       ${tec && rg ? `<span class="mini">Regla de la etapa: ${h(rg.texto)}.</span>` : ""}
     </div>`;
@@ -1050,7 +1059,8 @@
             <div class="grid2"><label class="campo">Hectáreas<input id="ha" inputmode="decimal" value="${h(ui.calc.ha)}"></label><label class="campo">Plantas por ha<input id="pha" inputmode="numeric" value="${h(ui.calc.pha)}" placeholder="Ej. 1600"></label></div></div>`; })() : ""}
         <div class="chips" role="group" aria-label="Etapa" ${calc ? "hidden" : ""}>${etapas.map((e) => `<button class="chip ${et && e.id === et.id ? "sel" : ""}" data-e="${e.id}">${h(e.nombre)}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["foliar", "Foliar"], ["enmienda", "Enmiendas"]].filter(([k]) => !(k === "foliar" && simOn())).map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
-        ${tipoSel === "suelo" && !calc ? cajaCultivo(c.id) : ""}
+        ${tipoSel === "suelo" && !calc && et && propositoDe(c.id, et.nombre) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">¿QUÉ BUSCAMOS EN LA MEZCLA?</span><div>${h(propositoDe(c.id, et.nombre))}</div></div>` : ""}
+        ${tipoSel === "suelo" && !calc ? cajaCultivo(c.id) + (esTecnico() ? cajaReqAplic(et, c) : "") : ""}
         ${(calc ? tipoSel === "suelo" : tipoSel !== "foliar") ? `<div class="card"><b class="tit-calc">${ic.calc || ""}${calc ? "Análisis de suelo y requerimiento" : "Calcular cantidad de fertilizante a aplicar"}</b>
           ${calc ? "" : `<div class="grid2"><label class="campo">Hectáreas<input id="ha" inputmode="decimal" value="${h(ui.calc.ha)}"></label><label class="campo">Plantas por ha<input id="pha" inputmode="numeric" value="${h(ui.calc.pha)}" placeholder="Ej. 1600"></label></div>`}
           ${calc && tipoSel === "suelo" && tieneReq(c) ? (() => { const RQ = reqCultivo(c), per = c.req_periodo === "ciclo" ? "ciclo" : "año", nv = sueloNivel(c.id), SG = reqNivel(c, nv, phaUI());
@@ -1073,7 +1083,8 @@
                   <tr class="total"><td><b>Total</b></td><td><b>${tot}</b></td><td>${L.fmt(suma.n)}</td><td>${L.fmt(suma.p)}</td><td>${L.fmt(suma.k)}</td></tr></table>
                   <span class="mini">${tot} por ${per}${tot ? " (" + cadaCuanto(mes, tot) + ")" : ""} · Sugerido: ${sug}${SIM.apps[c.id] ? ` · <button class="enlace" id="apReset">Usar el sugerido</button>` : ""}. ${h(fuente)}. Cada etapa mantiene su parte del requerimiento: con más fertilizaciones, cada una lleva menos.</span></details>`; })()}`; })() : ""}
         </div>` : tipoSel === "foliar" ? segVol() : ""}
-        ${tipoSel === "suelo" && calc ? cajaCultivo(c.id) : ""}
+        ${tipoSel === "suelo" && calc ? cajaCultivo(c.id) + cajaReqAplic(et, c) : ""}
+        ${tipoSel === "suelo" && calc && et && propositoDe(c.id, et.nombre) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">¿QUÉ BUSCAMOS EN LA MEZCLA?</span><div>${h(propositoDe(c.id, et.nombre))}</div></div>` : ""}
         ${calc && tipoSel === "suelo" && et ? editorSim(et, c) : ""}
         ${tipoSel === "suelo" && res ? cajaEtapa(res, haN, phaN, c.id) : ""}
         ${tipoSel === "enmienda" ? `<div class="card">
