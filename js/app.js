@@ -1233,9 +1233,29 @@
           <span class="mini">Para ajustar las dosis con el análisis completo (pH, materia orgánica, N, P, K, Ca, Mg) envíaselo a tu asesor.</span>
           <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola, le envío el análisis de suelo de mi finca de " + c.nombre + " para ajustar la fertilización."))}">${ic.wa}Enviar análisis al asesor</a>
         </details>
-        ${calc ? "" : `<button class="btn sec" id="pdfNutri">${ic.descarga}Descargar plan nutricional completo (PDF)</button>`}
+        ${et && I.req[et.id] && resumenSuelo(et, c).lista.length ? `<button class="btn sec" id="pdfMezcla">${ic.descarga}Descargar PDF de la mezcla de fertilización</button>` : ""}
       </main>`, calc ? "calcular" : "inicio");
     $$("[data-e]").forEach((b) => b.addEventListener("click", () => { ui.etapa[c.id] = b.dataset.e; guardarUI(); vFert(c.id, calc); }));
+    // PDF de la mezcla al suelo de la etapa abierta (la sugerida o la que armó el técnico): fertilizantes, aporte, sacos, g por planta y costo
+    const bm = $("#pdfMezcla"); if (bm) bm.addEventListener("click", () => {
+      const q = resumenSuelo(et, c), haP = haN > 0 ? haN : 1, rq = q.requiere, a = q.aporte, f1 = (v) => L.fmt(v, 1), n = appsDe(et);
+      const cant = (kg, p) => { const kgS = L.kgSacoDe(p), sac = kg / kgS; return sacosN(sac, kgS) + (sac < 1 ? " (" + L.fmt(kg, 1) + " kg)" : ""); };
+      let costo = 0, sinPrecio = false;
+      const lista = q.lista.map((x) => { const np = x.npk || { n: 0, p: 0, k: 0 }, pr = precioSacoDe(x.p), kgS = L.kgSacoDe(x.p);
+        if (pr !== null) costo += x.kgHa * haP / kgS * pr; else sinPrecio = true;
+        return { nombre: x.p.nombre, ia: (x.p.concentracion || "") + ` · aporta N ${f1(x.kgHa * np.n / 100)} · P2O5 ${f1(x.kgHa * np.p / 100)} · K2O ${f1(x.kgHa * np.k / 100)} · S ${f1(x.kgHa * L.azufreDe(x.p) / 100)} kg/ha`,
+          dosis: L.fmt(x.kgHa) + " kg/ha", via: "Al suelo", total: cant(x.kgHa * haP, x.p) }; });
+      const kgTot = (q.masa + q.mg) * haP, g = phaN > 0 ? g10((q.masa + q.mg) * 1000 / phaN) : 0;
+      const recuadro = [rq ? `Requerimiento por aplicación: N ${f1(rq.n)} · P2O5 ${f1(rq.p)} · K2O ${f1(rq.k)}${rq.s ? " · S " + f1(rq.s) : ""} kg/ha` : "",
+        `Aporte de la mezcla: N ${f1(a.n)} · P2O5 ${f1(a.p)} · K2O ${f1(a.k)} · S ${f1(a.s)} kg/ha`,
+        `Total por aplicación: ${kgTot / 50 > 1 ? sacosN(kgTot / 50) + " de mezcla" : sacosN(kgTot / 50) + " (" + L.fmt(kgTot, 1) + " kg) de mezcla"} (${L.fmt(haP)} ha)`,
+        g ? `${q.lista.length > 1 ? "Mezclar todos los fertilizantes y aplicar" : "Aplicar"} ${g} g por planta` : "Escriba las plantas por ha en la app para saber los gramos por planta",
+        !sinPrecio && costo ? `Costo aprox. de la mezcla: ${dinero(costo)} · promedio por saco de 50 kg: ${dinero(costo / (kgTot / 50))}` : ""].filter(Boolean);
+      const sec = { titulo: et.nombre + (n ? ` · ${n} ${n === 1 ? "fertilización" : "fertilizaciones"} al suelo` : ""), colDosis: "Dosis por aplicación", colTotal: "Total a comprar", lista, recuadro,
+        notas: [propositoDe(c.id, et.nombre) ? "Qué buscamos: " + propositoDe(c.id, et.nombre) : "", q.regla ? "Regla de la etapa: " + q.regla.texto + "." : ""].filter(Boolean) };
+      const d = datosPlanPDF("Mezcla de fertilización", c, [L.fmt(haP) + " ha", phaN ? L.fmt(phaN) + " plantas/ha" : "", "Suelo " + sueloNivel(c.id)].filter(Boolean).join(" · "), [sec],
+        ["Dosis calculadas para análisis de suelo " + sueloNivel(c.id) + ". Ajuste con su análisis de suelo y su asesor.", "Aplique al suelo húmedo, en corona alrededor de la planta, y no junte la cal con los fertilizantes: deje de 21 a 30 días entre encalado y fertilización."]);
+      bajarPlanPDF(d, "Mezcla_fertilizacion_" + c.nombre + "_" + et.nombre); });
     const bn = $("#pdfNutri"); if (bn) bn.addEventListener("click", () => {
       const haP = haN > 0 ? haN : 1, R = tieneReq(c) ? reqCultivo(c) : null, per = c.req_periodo === "ciclo" ? "ciclo" : "año";
       const secs = etapas.map((e) => {
