@@ -454,10 +454,11 @@
   const op1 = () => aj("estilo_app", "op1") !== "defecto"; // lo define el administrador en Ajustes de la app
   const secOp = (n, t) => (op1() ? `<section class="card op1-sec"><div class="rec-tit"><i>${n}</i>${t}</div>` : "");
   const finOp = () => (op1() ? "</section>" : "");
+  let mantenerScroll = null; // al cambiar un filtro la pantalla no salta arriba
   function pintar(html, navSel) {
     const app = $("#app");
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
-    window.scrollTo(0, 0);
+    window.scrollTo(0, mantenerScroll === null ? 0 : mantenerScroll); mantenerScroll = null;
   }
   const opcionesProductos = (selId, filtro) => {
     const grupos = {};
@@ -1244,7 +1245,6 @@
                   <span class="mini">${tot} por ${per}${tot ? " (" + cadaCuanto(mes, tot) + ")" : ""} · Sugerido: ${sug}${SIM.apps[c.id] ? ` · <button class="enlace" id="apReset">Usar el sugerido</button>` : ""}. ${h(fuente)}. Cada etapa mantiene su parte del requerimiento: con más fertilizaciones, cada una lleva menos.</span></details>`; })()}`; })() : ""}
         </div>` : tipoSel === "foliar" ? segVol() : ""}
         ${tipoSel === "suelo" && calc ? cajaCultivo(c.id) + cajaReqAplic(et, c) : ""}
-        ${tipoSel === "suelo" && calc && et && propositoDe(c.id, et.nombre) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">¿QUÉ BUSCAMOS EN LA MEZCLA?</span><div>${h(propositoDe(c.id, et.nombre))}</div></div>` : ""}
         ${calc && tipoSel === "suelo" && et ? editorSim(et, c) : ""}
         ${tipoSel === "suelo" && res ? cajaEtapa(res, haN, phaN, c.id) : ""}
         ${tipoSel === "enmienda" ? `<div class="card">
@@ -1697,7 +1697,7 @@
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">¿Qué le pongo esta semana?</b><span class="mini">Asesoría rápida</span></summary>
       <span class="mini">Escribe los datos y te sugerimos qué mezclar, como lo haría tu asesor.</span>
       <div class="grid2">${campo("cultivo", "Cultivo", (cultivo(a.cultivo) || {}).nombre || a.cultivoTxt || "", "Ej. Cacao, brócoli")}${campo("etapa", "Etapa", etapaNom(a.etapa), "Ej. Floración")}</div>
-      ${campo("problema", "¿Qué problemas ves?", "", a.problemas.length ? "Agregar otro problema…" : "Ej. monilia, ácaros… (vacío: solo prevención)")}
+      ${campo("problema", "¿Problema a tratar? <details class=\"info-i\"><summary aria-label=\"Más información\">i</summary><span>Agrega todos los problemas que quieres tratar: plagas, enfermedades, fertilización, etc. Escribe uno y toca la sugerencia; luego agrega otro.</span></details>", "", a.problemas.length ? "Agregar otro problema…" : "Ej. monilia, ácaros… (vacío: solo prevención)")}
       ${a.pendiente && probDe(a.pendiente) ? `<div class="asis-nivel" role="group" aria-label="Nivel de daño"><span>¿Qué nivel de daño tiene <b>${h(probDe(a.pendiente).nombre)}</b>?</span>
         <div class="asis-nivel-bts">${["preventivo", "bajo", "medio", "alto"].map((n) => `<button type="button" class="niv-${n}" data-nv="${n}">${n[0].toUpperCase() + n.slice(1)}</button>`).join("")}<button type="button" class="enlace" data-nv="">Cancelar</button></div></div>` : ""}
       ${a.problemas.length ? `<div class="asis-chips">${a.problemas.map((id) => { const nom = (probDe(id) || {}).nombre || "", nv = nivelDe(a, id);
@@ -2288,7 +2288,7 @@
     try { XLSX.writeFile(wb, nombreArchivo); } catch (e) { toast("Tu navegador no permitió la descarga."); }
   }
 
-  const FILTROS_LOTE = [["todo", "Todo"], ["fum", "Fumigación"], ["fer", "Fertilización"], ["mo", "Mano de obra"], ["otra", "Otra"]];
+  const FILTROS_LOTE = [["todo", "Todo"], ["fum", "Fumigación"], ["fer", "Fertilización"], ["mo", "Mano de obra"], ["maq", "Maquinaria"], ["otra", "Otra"]];
   const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
   function periodos() {
     const t = hoy(), y = t.slice(0, 4), m = t.slice(5, 7);
@@ -2327,7 +2327,7 @@
     const todos = todosLote.filter((r) => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
     const filtro = FILTROS_LOTE.some(([k]) => k === q.f) ? q.f : "todo";
     const g = (r) => L.grupoActividad(r.actividad);
-    const regs = todos.filter((r) => filtro === "todo" ? true : filtro === "fum" ? g(r) === "fumigacion" : filtro === "fer" ? g(r) === "fertilizacion" : filtro === "otra" ? g(r) === "otra" : Number(r.costo_mano_obra) > 0);
+    const regs = todos.filter((r) => filtro === "todo" ? true : filtro === "fum" ? g(r) === "fumigacion" : filtro === "fer" ? g(r) === "fertilizacion" : filtro === "otra" ? g(r) === "otra" : filtro === "maq" ? g(r) === "maquinaria" : Number(r.costo_mano_obra) > 0);
     const url = (cambios) => { const o = Object.assign({ f: filtro === "todo" ? "" : filtro, d: desde, h: hasta }, cambios); return `#/lote/${encodeURIComponent(id)}?` + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"); };
     const per = periodos(), perSel = per.find(([d0, h0]) => d0 === desde && h0 === hasta);
     const rc = L.resumenCostos(todos), et = etLote(l) ? { nombre: etLote(l) } : null, c = cultLote(l) ? { nombre: cultLote(l) } : null, ha = Number(l.hectareas) || 0;
@@ -2392,7 +2392,8 @@
         <details class="card"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
       </main>`, "lotes");
     $("#xls").addEventListener("click", () => exportarExcel(todos, `Costos_y_registros_${l.nombre.replace(/[^\w-]+/g, "_")}${desde || hasta ? "_" + (desde || "inicio") + "_a_" + (hasta || hoy()) : ""}.xlsx`, ha));
-    const cambiarFechas = () => { const d0 = $("#fDesde").value, h0 = $("#fHasta").value; if (d0 && h0 && d0 > h0) { toast("La fecha «Desde» debe ser anterior a «Hasta»."); return; } location.hash = url({ d: d0, h: h0 }); };
+    const cambiarFechas = () => { const d0 = $("#fDesde").value, h0 = $("#fHasta").value; if (d0 && h0 && d0 > h0) { toast("La fecha «Desde» debe ser anterior a «Hasta»."); return; } mantenerScroll = window.scrollY; location.hash = url({ d: d0, h: h0 }); };
+    $$(".chips a.chip").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); mantenerScroll = window.scrollY; setTimeout(() => { mantenerScroll = null; }, 600); location.hash = a.getAttribute("href"); }));
     $("#fDesde").addEventListener("change", cambiarFechas); $("#fHasta").addEventListener("change", cambiarFechas);
     $$("[data-delg]").forEach((b) => b.addEventListener("click", async () => { const ids = b.dataset.delg.split(",");
       if (await UI.confirmar(`¿Eliminar esta actividad con sus ${ids.length} productos?`, { ok: "Eliminar", peligro: true })) { ids.forEach((x) => D.borrarRegistro(x)); vLote(id, q); } }));
@@ -2401,8 +2402,8 @@
   }
 
   // ------------------------------------------------------------ REGISTRAR APLICACIÓN
-  const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Máquinas y equipos", "Otra"];
-  const esMaq = (a) => a === "Máquinas y equipos";
+  const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Maquinaria y equipos", "Otra"];
+  const esMaq = (a) => /^(Máquinas|Maquinas|Maquinaria) y equipos$/i.test(a || "");
   const nuevoId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)));
   // grupo de una actividad registrada: los registros nuevos lo traen; los anteriores se agrupan por lote, fecha, actividad, objetivo, quién y clima
   const grupoReg = (r) => r.grupo || ["v", r.lote_id, r.fecha, r.actividad, r.objetivo || "", r.aplicador || "", r.clima || ""].join("|");
@@ -2454,7 +2455,7 @@
     const ed = eds.find((r) => r.costo_mano_obra || r.proxima_fecha) || eds[0] || null;
     if (q.editar && !ed) { toast("Ese registro ya no existe."); location.hash = q.lote ? "#/lote/" + q.lote : "#/lotes"; return; }
     if (ed) {
-      Object.assign(st, { actividad: ed.actividad || "Otra", clima: ed.clima || "", objetivo: ed.objetivo || "", aplicador: ed.aplicador || "",
+      Object.assign(st, { actividad: esMaq(ed.actividad) ? "Maquinaria y equipos" : ed.actividad || "Otra", clima: ed.clima || "", objetivo: ed.objetivo || "", aplicador: ed.aplicador || "",
         personas: ed.personas !== null && ed.personas !== undefined ? String(ed.personas) : "", pago: ed.pago_diario !== null && ed.pago_diario !== undefined ? String(ed.pago_diario) : "",
         diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "", equipo: esMaq(ed.actividad) ? ed.producto_nombre || "" : "", costoMaq: esMaq(ed.actividad) && ed.costo !== null && ed.costo !== undefined ? String(ed.costo) : "", tipoGasto: esMaq(ed.actividad) ? ed.objetivo || "Mantenimiento" : undefined,
         lineas: eds.map((r) => ({ producto_id: r.producto_id, producto_nombre: r.producto_nombre || "", dosis: r.dosis, unidad: r.unidad || "", costo: r.costo !== null && r.costo !== undefined ? r.costo : "", manual: true })) });
@@ -2757,16 +2758,16 @@
 
   (async function iniciar() {
     router();
-    await D.actualizarCatalogo();
-    if (D.actualizarOtros) D.actualizarOtros();
-    if (!I || I.c !== D.catalogo) { indexar(); router(); }
-    D.sincronizar();
-    setInterval(() => { D.actualizarCatalogo(); D.sincronizar(); }, 5 * 60 * 1000);
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       // cuando se publica una versión nueva, la app se recarga sola para usarla
       const habiaVersion = !!navigator.serviceWorker.controller; let recargado = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (habiaVersion && !recargado) { recargado = true; location.reload(); } });
       navigator.serviceWorker.register("sw.js").then((reg) => { reg.update().catch(() => {}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); }); }).catch(() => {});
     }
+    await D.actualizarCatalogo();
+    if (D.actualizarOtros) D.actualizarOtros();
+    if (!I || I.c !== D.catalogo) { indexar(); router(); }
+    D.sincronizar();
+    setInterval(() => { D.actualizarCatalogo(); D.sincronizar(); }, 5 * 60 * 1000);
   })();
 })();

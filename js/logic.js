@@ -319,6 +319,7 @@
     if (/Fumig|Herbic/i.test(a)) return "fumigacion";
     if (/Fertil|Enmienda/i.test(a)) return "fertilizacion";
     if (/Labor/i.test(a)) return "labor";
+    if (/Maquin|Máquin/i.test(a)) return "maquinaria";
     return "otra";
   }
 

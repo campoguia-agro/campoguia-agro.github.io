@@ -60,8 +60,10 @@
     });
     return sb;
   }
+  // con señal mala la llamada puede quedarse esperando: a los 12 s se da por «sin conexión» y la app sigue con lo guardado
+  const conTiempo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout de red")), ms || 12000))]);
   async function rpc(nombre, args) {
-    const { data, error: e } = await cliente().rpc(nombre, args);
+    const { data, error: e } = await conTiempo(cliente().rpc(nombre, args));
     if (e) throw error(e);
     if (data && typeof data === "object" && !Array.isArray(data) && data.error) throw error(data.error); // errores controlados ({error})
     return data;
@@ -202,7 +204,8 @@
         this.catalogo = c; Store.set("catalogo", c); this.avisar(habia ? "catalogo_actualizado" : "catalogo");
         return true;
       } catch (e) {
-        if (!this.catalogo && MODO_DEMO) { this.catalogo = await catalogoInicial(); Store.set("catalogo", this.catalogo); this.avisar("catalogo"); }
+        // sin catálogo guardado y sin señal: se usa el que viene con la app (así abre y calcula igual)
+        if (!this.catalogo) { try { this.catalogo = Object.assign({}, await catalogoInicial(), { version: 0 }); } catch (er) { return false; } this.avisar("catalogo"); } // version 0 y sin guardar: cuando haya señal se descarga el publicado
         return false;
       }
     },

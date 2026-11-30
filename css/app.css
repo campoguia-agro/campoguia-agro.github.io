@@ -327,3 +327,5 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .pi-leg[open] summary::after{transform:rotate(-135deg);margin-top:4px}
 .pi-leg[open] summary{margin-bottom:6px}
 .act-prods{display:flex;flex-direction:column;gap:2px;border-left:3px solid var(--verde);padding-left:8px}
+
+.info-i{display:inline-block;vertical-align:middle;margin-left:4px}.info-i summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--verde-claro);color:var(--verde);font:italic 700 13px Georgia,serif}.info-i summary::-webkit-details-marker{display:none}.info-i[open]{display:block;margin:4px 0}.info-i span{display:block;font-size:13px;font-weight:400;color:var(--texto);background:var(--verde-claro);border-radius:10px;padding:8px 10px;margin-top:6px;line-height:1.4}
