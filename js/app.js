@@ -2047,6 +2047,8 @@
   // ------------------------------------------------------------ LOTES
   const ETAPAS_LOTE = ["Inicio", "Desarrollo / crecimiento", "Producción"];
   const etLote = (l) => l.etapa_txt || ((etapa(l.etapa_id) || {}).nombre) || "";
+  // en la base se guarda el total de plantas del lote; en pantalla se pide y se muestra por hectárea
+  const phaLote = (l) => { const ha = Number(l.hectareas), pl = Number(l.plantas); return ha > 0 && pl > 0 ? Math.round(pl / ha) : null; };
   const cultLote = (l) => ((cultivo(l.cultivo_id) || {}).nombre) || l.cultivo_texto || "";
   function formLote(l) {
     const lo = l || {}, cTxt = cultLote(lo) || (l ? "" : ((cultivo(ui.cultivo) || {}).nombre || ""));
@@ -2060,7 +2062,7 @@
       <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${(lo.provincia || (l ? "" : per.provincia)) === x ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
       <label class="campo">Sector<input name="sector" value="${h(lo.sector || (l ? "" : per.sector || ""))}" placeholder="Ej. San José"></label></div>
       <div class="grid2"><label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(lo.hectareas !== undefined && lo.hectareas !== null ? lo.hectareas : "")}"></label>
-      <label class="campo">N.º de plantas<input name="plantas" inputmode="numeric" value="${h(lo.plantas || "")}"></label></div>
+      <label class="campo"><span>Plantas por ha <button type="button" class="info-i" data-info="Escribe el número promedio de plantas que tienes en 1 hectárea de este lote, según tu distancia de siembra (ej. pitahaya a 3 × 2 m ≈ 1.600 plantas por ha). Aunque el lote sea más grande o más pequeño, pon siempre lo que habría en 1 ha: con ese dato y las hectáreas, la app calcula el total de plantas del lote y las dosis por planta." aria-label="Ayuda">i</button></span><input name="pha" inputmode="numeric" placeholder="Ej. 1600" value="${h(phaLote(lo) || "")}"></label></div>
       ${bloqueUbicacion(lo.latitud ? lo : null, { titulo: "Ubicación del lote (opcional)", texto: "Párate dentro del lote y toca el botón para guardar su punto GPS. Funciona sin internet; se envía cuando tengas señal.", boton: lo.latitud ? "Estoy en el lote: actualizar ubicación" : "Estoy en el lote: guardar ubicación" })}
       ${lo.latitud ? `<div class="card" style="gap:8px"><button type="button" class="btn sec chico" id="ajMapa">Ajustar el punto en el mapa</button><div id="mapaAj" class="mapa-aj" hidden></div><span class="mini" id="ajTxt" hidden>Mueve el marcador o toca el mapa donde está el lote. Se guarda al tocar «Guardar lote».</span></div>` : ""}
       <div class="acciones"><button class="btn" type="submit">Guardar lote</button>${l ? `<button class="btn peligro" type="button" id="borrarLote">Eliminar lote</button>` : `<button class="btn sec" type="button" id="cancelar">Cancelar</button>`}</div>
@@ -2074,6 +2076,7 @@
       sg.innerHTML = r.map((c) => `<button type="button" data-cn="${h(c.nombre)}"><b>${h(c.nombre)}</b><span>Manual técnico</span></button>`).join(""); sg.hidden = !r.length;
       $$("[data-cn]", sg).forEach((b) => b.addEventListener("click", () => { ic0.value = b.dataset.cn; sg.hidden = true; })); };
     ic0.addEventListener("input", pintarC); ic0.addEventListener("focus", pintarC); sg.addEventListener("mousedown", (e) => e.preventDefault()); ic0.addEventListener("blur", () => setTimeout(() => { sg.hidden = true; }, 150));
+    $$("[data-info]", f).forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(b.dataset.info); }));
     const ub = {}; conectarUbicacion(ub);
     const bm = $("#ajMapa"); if (bm) bm.addEventListener("click", async () => {
       bm.disabled = true; const div = $("#mapaAj"); div.hidden = false; $("#ajTxt").hidden = false;
@@ -2088,12 +2091,14 @@
     });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
+      const haV = f.hectareas.value ? Number(f.hectareas.value.replace(",", ".")) : null, phaV = f.pha.value ? parseInt(f.pha.value.replace(/[.,\s]/g, ""), 10) : null;
+      if (phaV && !(haV > 0)) { toast("Escribe también las hectáreas del lote para usar las plantas por ha"); f.hectareas.focus(); return; }
       const gps = ub.latitud ? { latitud: ub.latitud, longitud: ub.longitud, precision_m: ub.precision_m, ubicacion_fecha: ub.ubicacion_fecha } : {};
       const txt = f.cultivo_txt.value.trim(), cm = cultivos().find((c) => sinTilde(c.nombre) === sinTilde(txt) || sinTilde(c.id) === sinTilde(txt));
       const etx = f.etapa_txt.value, k = ETAPAS_LOTE.indexOf(etx), lst = cm ? I.etapasLote[cm.id] || [] : [];
       const lote = D.guardarLote(Object.assign({}, l || {}, gps, { nombre: f.nombre.value.trim() || "Lote", cultivo_id: cm ? cm.id : null, cultivo_texto: txt || null,
         etapa_txt: etx || null, etapa_id: k >= 0 && lst.length ? Number(lst[Math.min(k, lst.length - 1)].id) : null, provincia: f.provincia.value || null, sector: f.sector.value.trim() || null,
-        hectareas: f.hectareas.value ? Number(f.hectareas.value.replace(",", ".")) : null, plantas: f.plantas.value ? parseInt(f.plantas.value, 10) : null }));
+        hectareas: haV, plantas: phaV && haV ? Math.round(phaV * haV) : null }));
       toast("Lote guardado"); despues(lote);
     });
     const c = $("#cancelar"); if (c) c.addEventListener("click", () => despues(null));
@@ -2121,11 +2126,11 @@
           const enCar = al.some((a) => a.tipo === "carencia" && a.lote_id === l.id);
           const costoLote = L.resumenCostos(regs.filter((r) => r.lote_id === l.id)).total;
           if (op1()) return `<div class="card op1-lote">
-            <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></span></a>
+            <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></a>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div>
             <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar actividad</a><a class="btn sec chico" href="#/lote/${h(l.id)}">Ver costos</a></div></div>`;
           return `<a class="card" href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit">
-            <div class="fila"><b style="font-size:16px">${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></div>
+            <div class="fila"><b style="font-size:16px">${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.latitud ? `<span class="pill gris">GPS ✓</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote || 0)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div></a>`;
         }).join("")}</div>
         ${op1() && !nuevo ? `<a class="op1-agregar" href="#/lotes?nuevo=1">+ Agregar otro lote</a>` : ""}
