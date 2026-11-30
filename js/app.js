@@ -70,13 +70,19 @@
     return modo === "lit" && e.apps_lit !== null && e.apps_lit !== undefined ? Number(e.apps_lit) || 0 : Number(e.aplicaciones) || 0; }
   const tieneLit = (e) => [e.pct_lit_n, e.pct_lit_p2o5, e.pct_lit_k2o].some((v) => v !== null && v !== undefined);
   function pctEtapa(e, modo) { return modo === "lit" && tieneLit(e) ? { n: Number(e.pct_lit_n) || 0, p: Number(e.pct_lit_p2o5) || 0, k: Number(e.pct_lit_k2o) || 0 } : { n: Number(e.pct_n) || 0, p: Number(e.pct_p2o5) || 0, k: Number(e.pct_k2o) || 0 }; }
+  // reparto propio del azufre por etapa (% del requerimiento del ciclo); el resto de cultivos lo divide por igual
+  const S_PCT_CULTIVO = { maiz: [[/siembra|emergencia/, 20], [/vegetativ|crecimiento/, 50], [/prefloraci/, 30]] };
   function requiereEtapaBase(e, cul, modo, R, sm) {
     const apps = appsEtapa(e, modo, sm), pc = pctEtapa(e, modo); R = R || reqNivel(cul, nivelDefecto(cul), null);
-    // azufre: no tiene reparto por etapa, se divide por igual entre las fertilizaciones al suelo del año o ciclo
+    // azufre: requerimiento del año o ciclo dividido por igual entre todas las fertilizaciones al suelo (se recalcula si el
+    // técnico cambia las fertilizaciones). Maíz tiene su propio reparto por etapa (S_PCT_CULTIVO).
     const totApps = R.s ? (((I && I.c) || D.catalogo || {}).etapas || []).filter((x) => x.cultivo_id === e.cultivo_id && x.uso !== "sanitario" && x.uso !== "lote").reduce((t, x) => t + appsEtapa(x, modo, sm), 0) : 0;
-    const s = R.s && totApps && apps > 0 ? R.s / totApps : 0;
+    const sPorApp = R.s && totApps ? R.s / totApps : 0;
+    const pS = (S_PCT_CULTIVO[e.cultivo_id] || []).find(([re]) => re.test(normF(e.nombre)));
+    const s = pS ? (R.s && apps > 0 ? R.s * pS[1] / 100 / apps : 0) : apps > 0 ? sPorApp : 0;
     if (apps > 0 && (pc.n || pc.p || pc.k)) return { n: R.n * pc.n / 100 / apps, p: R.p * pc.p / 100 / apps, k: R.k * pc.k / 100 / apps, s };
-    if (Number(e.req_n) || Number(e.req_p2o5) || Number(e.req_k2o)) return { n: Number(e.req_n) || 0, p: Number(e.req_p2o5) || 0, k: Number(e.req_k2o) || 0 };
+    // etapa con requerimiento fijo (ej. siembra de pitahaya): lleva el azufre de una aplicación normal, sin entrar en la división
+    if (Number(e.req_n) || Number(e.req_p2o5) || Number(e.req_k2o)) return { n: Number(e.req_n) || 0, p: Number(e.req_p2o5) || 0, k: Number(e.req_k2o) || 0, s: pS ? 0 : sPorApp };
     return null;
   }
   let _cand = null, _candDe = null;
