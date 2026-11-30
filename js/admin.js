@@ -153,6 +153,18 @@
         { k: "estado", t: "Estado", tipo: "select", opciones: () => [["pendiente", "Pendiente"], ["completo", "Completo"]], req: true },
       ],
     },
+    ia_propiedades: {
+      tabla: "ia_propiedades", titulo: "Propiedades de ingredientes activos", ayuda: "log Kow (log P / log Pow), Koc y Kfoc (adsorción al suelo, mL/g) y pKa de cada ingrediente activo, de la PPDB (Universidad de Hertfordshire). El técnico los ve en la ficha del producto. Alias: otros nombres con que aparece el I.A. en las etiquetas.",
+      buscar: (r) => [r.ia, r.nombre_en, r.alias].filter(Boolean).join(" "),
+      filtro: { campo: "fuente", etiqueta: "Fuente", opciones: () => [...new Set((DB.ia_propiedades || []).map((r) => r.fuente).filter(Boolean))].map((x) => [x, x]) },
+      columnas: [["Ingrediente activo", (r) => `<b>${h(r.ia)}</b><br><span class="mini">${h(r.nombre_en || "")}</span>`], ["log Kow", (r) => h(r.log_kow ?? "—")], ["Koc", (r) => h(r.koc ?? "—")], ["Kfoc", (r) => h(r.kfoc ?? "—")], ["pKa", (r) => h(r.pka || "—")],
+        ["Fuente", (r) => r.url ? `<a href="${h(r.url)}" target="_blank" rel="noopener">${h(r.fuente || "Ver")}</a>` : h(r.fuente || "")]],
+      campos: [
+        { k: "ia", t: "Ingrediente activo (como en la app)", req: true }, { k: "nombre_en", t: "Nombre en inglés (PPDB)" }, { k: "alias", t: "Otros nombres (separados por coma)" },
+        { k: "log_kow", t: "log Kow (log P / log Pow)", tipo: "num" }, { k: "koc", t: "Koc (mL/g)", tipo: "num" }, { k: "kfoc", t: "Kfoc (mL/g)", tipo: "num" },
+        { k: "pka", t: "pKa (constante de disociación)", ayuda: "Ej. 4,7 (ácido débil) o «sin disociación»" }, { k: "fuente", t: "Fuente" }, { k: "url", t: "Enlace de la fuente" }, { k: "nota", t: "Nota", tipo: "area" },
+      ],
+    },
     cultivos: {
       tabla: "cultivos", titulo: "Requerimiento de los cultivos", sinNuevo: true, ayuda: "Requerimiento total de N, P₂O₅ y K₂O por hectárea, por año (perennes) o por ciclo. En «Cultivos y etapas» indicas cuántas fertilizaciones tiene cada etapa y qué % del requerimiento le toca; la app calcula los sacos por aplicación.",
       buscar: (r) => r.nombre,
@@ -195,7 +207,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -701,7 +713,8 @@
     const ts = ["cultivos", "etapas", "productos", "problemas", "recomendaciones", "plan_sanitario", "plan_fertilizacion", "compatibilidad", "ajustes"];
     const res = await Promise.all(ts.map((t) => A.listar(t)));
     ts.forEach((t, i) => { DB[t] = res[i]; });
-    try { DB.otros_productos = await A.listar("otros_productos"); } catch (e) { DB.otros_productos = []; } // tabla nueva: si aún no existe no bloquea el panel
+    try { DB.otros_productos = await A.listar("otros_productos"); } catch (e) { DB.otros_productos = []; }
+    try { DB.ia_propiedades = await A.listar("ia_propiedades"); } catch (e) { DB.ia_propiedades = []; } // tabla nueva: si aún no existe no bloquea el panel
     version = await A.versionPublicada();
   }
   async function cargarSeguimiento() {

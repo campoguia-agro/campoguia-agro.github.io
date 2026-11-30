@@ -748,6 +748,16 @@
 
   const notaPublica = (p) => String(p.nota || "").replace(/\s*Completar:.*$/, "").trim();
   const esReferencial = (p) => /Internet/.test(p.fuente || "");
+  // propiedades fisicoquímicas de los ingredientes activos (PPDB): log Kow, Koc / Kfoc y pKa — solo para el técnico
+  let _iaIdx = null;
+  const propsIA = (p) => { const lista = (I.c.ia_propiedades || []); if (!lista.length || !p) return [];
+    if (!_iaIdx || _iaIdx.c !== I.c) { _iaIdx = { c: I.c, m: new Map() }; lista.forEach((r) => [r.ia].concat(String(r.alias || "").split(",")).map((x) => sinTilde(x).trim()).filter(Boolean).forEach((k) => _iaIdx.m.set(k, r))); }
+    const toks = String(p.ingrediente_activo || "").split(/\s*\+\s*|,(?!\d)|\s+y\s+/).map((x) => sinTilde(x).trim()).filter(Boolean);
+    return toks.map((t) => _iaIdx.m.get(t) || [..._iaIdx.m.keys()].filter((k) => k.length >= 5 && (t.startsWith(k) || k.startsWith(t))).map((k) => _iaIdx.m.get(k))[0]).filter(Boolean)
+      .filter((r, i, a) => a.indexOf(r) === i); };
+  const fmtProp = (v) => (v === null || v === undefined || v === "" ? "—" : L.fmt(Number(v), Math.abs(Number(v)) >= 100 ? 0 : 2));
+  const cajaPropsIA = (p) => { if (!esTecnico()) return ""; const rs = propsIA(p); if (!rs.length) return "";
+    return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g · pKa ${h(r.pka || "—")}</div>`).join("")}</details>`; };
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   function tarjetaProducto(p, rec, etiqueta) {
@@ -761,6 +771,7 @@
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
       ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
+      ${cajaPropsIA(p)}
       ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
       ${notaPublica(p) ? `<div class="aviso ${/^⚠/.test(notaPublica(p)) ? "rojo" : "verde"}" style="padding:8px 10px">${h(notaPublica(p))}</div>` : ""}
       <div class="grid3" ${esNutri(p) ? 'style="grid-template-columns:1fr"' : ""}>
@@ -1440,7 +1451,7 @@
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
           <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>
           ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
-          ${!esTecR && p.control ? `<span class="mini">Sirve para: <b>${h(p.control)}</b></span>` : ""}</div>`}
+          ${!esTecR && p.control ? `<span class="mini">Sirve para: <b>${h(p.control)}</b></span>` : ""}${cajaPropsIA(p)}</div>`}
         ${esTanque && !esTec ? `<div class="mini">Dosis por hectárea: <b>${dh.min !== null ? h(L.rango(dh.min, dh.max, p.unidad + "/ha")) : "sin dosis cargada"}</b>${dh.derivada ? ` (etiqueta: ${h(L.rango(L.dosisDe(p).min, L.dosisDe(p).max, p.unidad))} por tanque de ${TANQUE()} L)` : ""}</div>` : ""}
         ${esTanque && esTec ? `<label class="campo">Dosis por hectárea<span class="unido"><input id="dha" inputmode="decimal" value="${h(dhaElegida !== null ? L.fmt(dhaElegida / fU, 3) : "")}" placeholder="Escribe la dosis"><span>${h(uG)}/ha</span></span>
           <small>${dhaElegida !== null && fU > 1 ? `<b>${h(L.fmt(dhaElegida / fU, 3))} ${h(uG)}/ha = ${h(L.fmt(dhaElegida))} ${h(p.unidad)}/ha</b>. ` : generico ? "Ej. 0,5 L/ha = 500 cc/ha · 1 kg/ha = 1.000 g/ha. " : ""}${generico ? "" : dh.min !== null ? `Recomendada: <b>${h(L.rango(dh.min / fU, dh.max / fU, uG + "/ha"))}</b>${fU > 1 ? ` (${h(L.rango(dh.min, dh.max, p.unidad + "/ha"))})` : ""}. Puedes cambiarla.` : "Este producto no tiene dosis por hectárea cargada: escríbela según la etiqueta."}${n(cc.dha) !== null && dh.min !== null && (n(cc.dha) < dh.min * 0.999 || n(cc.dha) > dh.max * 1.001) ? ` <span style="color:var(--rojo,#b3261e)">Está fuera del rango recomendado.</span>` : ""}</small></label>` : ""}
