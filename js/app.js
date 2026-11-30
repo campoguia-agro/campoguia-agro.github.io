@@ -32,6 +32,10 @@
       fert: by((c.plan_fertilizacion || []).slice().sort((a, b) => a.orden - b.orden), "etapa_id"),
       req: {},
     };
+    // problemas nutricionales: primero foliares (y bioestimulantes o enmiendas), luego edáficos con prioridad a Soli y Solei
+    const nutri = new Set((c.problemas || []).filter((x) => x.tipo === "nutricion").map((x) => String(x.id)));
+    const rangoNut = (r) => { const p = I.prod[String(r.producto_id)] || {}; if (!/ed[aá]fico/i.test(p.categoria || "")) return 0; return /^(soli|solei)\b/i.test(p.nombre || "") ? 1 : 2; };
+    Object.keys(I.recs).forEach((k) => { if (nutri.has(String(k))) I.recs[k] = I.recs[k].map((r, i) => [r, i]).sort((a, b) => rangoNut(a[0]) - rangoNut(b[0]) || a[1] - b[1]).map((x) => x[0]); });
     // por etapa: la app calcula cuántos kg de fertilizante van en cada aplicación según lo que pide la etapa del
     // requerimiento del cultivo, y arma la mezcla con las reglas del asesor (elemento mayor y N:K), priorizando los Soli
     I.fertBase = {};
@@ -575,6 +579,8 @@
     let tq; const inp = $("#consulta");
     inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); });
     pintarConsulta(inp.value);
+    // al volver desde un tema abierto en la búsqueda, queda la búsqueda con lo que se escribió
+    if (/buscar=1/.test(location.hash)) setTimeout(() => { inp.scrollIntoView({ block: "start" }); try { history.replaceState(null, "", "#/"); } catch (er) {} }, 0);
   }
   // "¿Qué problema tienes?": lleva al manual del problema, al plan de fertilización o a los productos del portafolio;
   // si no está en los manuales, ofrece buscar en internet o preguntar al asesor
@@ -591,7 +597,7 @@
       html += cs.map((id) => item("#/fertilizacion/" + id, "Plan de fertilización · " + nomC(id), "Al suelo, foliar y enmiendas por etapa")).join("");
     }
     if (r.intencion === "plan") html += (r.cultivos.length ? r.cultivos : cultivos().map((c) => c.id)).map((id) => item("#/plan/" + id, "Plan sanitario · " + nomC(id), "Qué aplicar en cada etapa")).join("");
-    html += r.problemas.slice(0, 5).map((pr) => item("#/problema/" + pr.id, pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
+    html += r.problemas.slice(0, 5).map((pr) => item("#/problema/" + pr.id + "?desde=buscar", pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
     if (!html && !r.relacionados.length && r.cultivos.length) html += r.cultivos.map((id) => item("#/cultivo/" + id, "Manual técnico de " + nomC(id), "Plagas, enfermedades, malezas y nutrición")).join("");
     const nomClase = r.clase ? (CLS_NOM[r.clase.clase] || r.clase.clase.toLowerCase()) : "";
     const cult0 = r.cultivos.length ? nomC(r.cultivos[0]) : "";
@@ -603,7 +609,7 @@
     // portafolio por eficiencia; luego lo que hay en los manuales (o lo parecido, si no está documentado)
     if (r.clase && !r.intencion) {
       const ter = q.charAt(0).toUpperCase() + q.slice(1), esEnf = L.CLASES[r.clase.clase].tipo === "enfermedad";
-      const manual = (lista) => lista.map((pr) => item("#/problema/" + pr.id, pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
+      const manual = (lista) => lista.map((pr) => item("#/problema/" + pr.id + "?desde=buscar", pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
       const documentado = r.problemas.length > 0, pr0 = r.problemas[0];
       // documentado: los productos en el orden que el asesor definió en el manual; si no, el orden por eficiencia del grupo químico
       const recs0 = documentado ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id)) : [];
@@ -619,7 +625,7 @@
       return;
     }
     if (r.relacionados.length) html += `<div class="mini" style="margin-top:4px"><b>${r.problemas.length ? "También relacionado" : r.clase ? "Del mismo tipo (" + h(nomClase) + ") en nuestros manuales" : "Relacionado en nuestros manuales"}</b></div>` +
-      r.relacionados.slice(0, 4).map((pr) => item("#/problema/" + pr.id, pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
+      r.relacionados.slice(0, 4).map((pr) => item("#/problema/" + pr.id + "?desde=buscar", pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
     const directo = r.problemas.length || r.intencion;
     html += directo ? "" : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>${html ? "No encontramos exactamente «" + h(q) + "» en los manuales; revisa lo relacionado o consulta." : "Aún no tenemos «" + h(q) + "» documentado en los manuales."}</div></div>${botones()}`;
     box.innerHTML = html;
@@ -722,6 +728,8 @@
 
   const notaPublica = (p) => String(p.nota || "").replace(/\s*Completar:.*$/, "").trim();
   const esReferencial = (p) => /Internet/.test(p.fuente || "");
+  // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
+  const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   function tarjetaProducto(p, rec, etiqueta) {
     const dv = dosisVol(p, rec), d = L.dosisDe(p, rec);
     return `<article class="card">
@@ -729,7 +737,7 @@
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
         <b style="font-size:18px">${h(p.nombre)}</b>
         ${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
-        ${p.grupo ? `<span class="mini">${/^(IRAC|FRAC|HRAC)/.test(p.grupo) ? "Grupo " : ""}${h(p.grupo)}</span>` : ""}</div>
+        ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
       ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
@@ -815,12 +823,12 @@
     let t; c.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(marcar, 60); }, { passive: true });
     botones.forEach((b) => b.addEventListener("click", () => { const s = slides[Number(b.dataset.ir)]; c.scrollTo({ left: s.offsetLeft - (c.clientWidth - s.offsetWidth) / 2, behavior: "smooth" }); }));
   }
-  function vProblema(pid) {
+  function vProblema(pid, q) {
     const pr = (I.c.problemas || []).find((x) => String(x.id) === String(pid)); if (!pr) return vNoEncontrado();
     const c = cultivo(pr.cultivo_id), tipo = (TIPOS.find((t) => t[0] === pr.tipo) || [])[1] || "";
     const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
     const grupos = new Set(recs.map((r) => P(r.producto_id).grupo).filter(Boolean));
-    pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, "#/cultivo/" + pr.cultivo_id)}
+    pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
       <main class="cont">
         ${galeria(pr)}
         ${pr.descripcion ? `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>` : ""}
@@ -877,6 +885,11 @@
 
   // ------------------------------------------------------------ PORTAFOLIO (técnicos): todo el catálogo por categorías, con buscador
   // presentación a la que corresponde el precio mostrado (p. ej. "1 L", "Saco 50 kg")
+  // precio que se muestra en la lista del portafolio: si pasa de $100, la presentación inmediatamente menor (ej. Floramite 25 g)
+  const precioLista = (p) => { const pv = Number(p.pvp);
+    if (pv > 100) { const men = (p.presentaciones || []).filter((x) => Number(x.precio) > 0 && Number(x.precio) < pv).sort((a, b) => Number(b.cantidad) - Number(a.cantidad))[0];
+      if (men) return { precio: Number(men.precio), pres: L.nombrePresentacion({ cantidad: men.cantidad, unidad: men.unidad }) }; }
+    return { precio: p.pvp, pres: presDe(p) }; };
   const presDe = (p) => (p.contenido ? L.nombrePresentacion({ cantidad: p.contenido, unidad: p.contenido_unidad }) : p.presentacion || "");
   const CLS_NOM = { Oomiceto: "Oomicetos", Ascomiceto: "Ascomicetos", Basidiomiceto: "Basidiomicetos", Deuteromiceto: "Deuteromicetos", Bacteria: "Bacterias" };
   // palabras con las que también se encuentra cada clase en el buscador
@@ -893,7 +906,7 @@
     const fila = (p) => `<details class="card port-item" data-cat="${h(p.categoria || "Otros")}" data-cls="${h(clsDe.get(p.id).join("|"))}" data-txt="${h(sinTilde([p.nombre, p.ingrediente_activo, p.concentracion, p.categoria, multi(p) ? String(p.control || "").replace(/\b(oomicet|ascomicet|basidiomicet|deuteromicet)\w*/gi, "") : p.control, p.grupo, L.textoBusquedaGrupo(p.grupo), clsDe.get(p.id).map((k) => CLS_TXT[k]).join(" "), multi(p) ? "multisitio multisitios amplio espectro preventivo preventivos protectante protectantes de contacto" : ""].filter(Boolean).join(" ")))}" style="padding:0">
         <summary style="padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;list-style:none">
           <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(p.nombre)}</b>${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}${L.nombresGrupo(p.grupo).length ? `<span class="mini" style="color:var(--verde)">${h(L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + "))} · ${h(p.grupo)}</span>` : ""}${multi(p) || clsDe.get(p.id).length ? `<span class="mini"><b>Controla:</b> ${h([multi(p) ? "Amplio espectro, multisitio (todos los grupos de hongos)" : ""].concat(clsDe.get(p.id).map((k) => CLS_NOM[k])).filter(Boolean).join(" · "))}</span>` : ""}</span>
-          ${p.pvp !== null && p.pvp !== undefined ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex-shrink:0"><b style="white-space:nowrap;font-size:14px">${dinero(p.pvp)}</b>${presDe(p) ? `<span class="mini" style="white-space:nowrap">${h(presDe(p))}</span>` : ""}${(p.presentaciones || []).length > 1 ? `<span class="mini" style="white-space:nowrap">+${p.presentaciones.length - 1} ${p.presentaciones.length > 2 ? "presentaciones" : "presentación"}</span>` : ""}</span>` : ""}</summary>
+          ${p.pvp !== null && p.pvp !== undefined ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex-shrink:0"><b style="white-space:nowrap;font-size:14px">${dinero(precioLista(p).precio)}</b>${precioLista(p).pres ? `<span class="mini" style="white-space:nowrap">${h(precioLista(p).pres)}</span>` : ""}${(p.presentaciones || []).length > 1 ? `<span class="mini" style="white-space:nowrap">+${p.presentaciones.length - 1} ${p.presentaciones.length > 2 ? "presentaciones" : "presentación"}</span>` : ""}</span>` : ""}</summary>
         <div class="port-ficha" data-id="${p.id}" style="padding:0 6px 6px"></div></details>`;
     pintar(`${barra("Portafolio", prods.length + " productos", "#/")}
       <main class="cont">
@@ -2328,7 +2341,7 @@
       case undefined: return vInicio();
       case "entrar": case "registro": location.hash = "#/"; return vInicio();
       case "cultivo": return vCultivo(seg[1]);
-      case "problema": return vProblema(seg[1]);
+      case "problema": return vProblema(seg[1], q);
       case "plan": return vPlan(seg[1]);
       case "fertilizacion": return vFert(seg[1]);
       case "calcfert": return esTecnico() ? vFert(seg[1] && cultivo(seg[1]) ? seg[1] : ui.cultivo, true) : vFert(seg[1]);
