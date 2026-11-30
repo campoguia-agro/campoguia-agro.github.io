@@ -1309,6 +1309,16 @@
         const ids = planDe(e.id).map((x) => P(x.producto_id)).concat((I.fert[e.id] || []).map((x) => P(x.producto_id)));
         agregar("Etapa " + e.nombre + " · " + nomC(e.cultivo_id), ids, false); });
     }
+    // Dosis: sugerencias separadas por producto, ingrediente activo y grupo químico
+    if (simple) {
+      const orden = (a, b) => (sinTilde(a.nombre).startsWith(q) ? 0 : 1) - (sinTilde(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre);
+      const por = (fn) => prods.filter((p) => !vistos.has(String(p.id)) && coincideBusqueda(q, sinTilde(fn(p) || ""))).sort(orden).slice(0, 10);
+      agregar("Producto", por((p) => p.nombre), false);
+      agregar("Ingrediente activo", por((p) => [p.ingrediente_activo, p.concentracion].filter(Boolean).join(" ")), false);
+      agregar("Grupo químico", por((p) => (p.grupo ? [p.grupo, L.textoBusquedaGrupo(p.grupo), L.nombresGrupo(p.grupo).join(" ")].join(" ") : "")), false);
+      if (!grupos.length) agregar("", por(textoSimple), false);
+      return grupos;
+    }
     const txt = prods.filter((p) => !vistos.has(String(p.id)) && coincideBusqueda(q, simple ? textoSimple(p) : textoBusqueda(p)))
       .sort((a, b) => (sinTilde(a.nombre).startsWith(q) ? 0 : 1) - (sinTilde(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 12);
     agregar(grupos.length ? "Coinciden con «" + qTxt.trim() + "»" : "", txt, false);
@@ -1324,7 +1334,7 @@
       if (!inp.value.trim()) return cerrar();
       const grupos = buscarProductos(inp.value, prods(), opc.simple); hall = grupos.flatMap((g) => g.ps);
       sug.innerHTML = hall.length ? grupos.map((g) => (g.tit ? `<div class="sug-tit">${h(g.tit)}</div>` : "") + g.ps.map((p, i) => { const d = L.dosisDe(p), sin = d.min === null && d.max === null;
-        return `<button type="button" role="option" data-id="${p.id}"><b>${g.numerar ? i + 1 + ". " : ""}${h(p.nombre)}</b>${p.concentracion || p.ingrediente_activo ? `<span>${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}<small>${h(p.categoria || "")}${esTecnico() && L.nombresGrupo(p.grupo).length ? " · " + h(p.grupo) : ""}${sin ? " · Dosis no cargada" : ""}</small></button>`; }).join("")).join("")
+        return `<button type="button" role="option" data-id="${p.id}"><b>${g.numerar ? i + 1 + ". " : ""}${h(p.nombre)}</b>${p.concentracion || p.ingrediente_activo ? `<span>${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}<small>${h(p.categoria || "")}${opc.simple && p.grupo && !esNutri(p) ? " · " + h(grupoTxt(p)) : esTecnico() && L.nombresGrupo(p.grupo).length ? " · " + h(p.grupo) : ""}${sin ? " · Dosis no cargada" : ""}</small></button>`; }).join("")).join("")
         : `<div class="sin">No hay productos con «${h(inp.value)}».</div>`;
       // Dosis: si no está en la lista, se puede usar como otra marca (queda guardado para todos los usuarios)
       if (opc.nuevo && inp.value.trim().length >= 3 && !hall.some((p) => sinTilde(p.nombre) === sinTilde(inp.value.trim()))) sug.insertAdjacentHTML("beforeend", `<button type="button" role="option" data-nuevo="1"><b>Usar «${h(inp.value.trim())}»</b><span>No está en la lista: se guarda como otra marca y escribes la dosis de su etiqueta</span></button>`);
@@ -1357,7 +1367,7 @@
     const esTecR = D.sesion.perfil.rol === "tecnico";
     // sin producto: el agricultor primero busca uno; el técnico puede calcular con su dosis por ha en L/ha o kg/ha
     if (!cc.p && !esTecR) {
-      pintar(`${barra("Calcular para mi finca", "", "#/")}<main class="cont">${segCalc("dosis")}${secOp(1, "Producto")}${cajaBuscaProd("Producto")}
+      pintar(`${barra("Calcular para mi finca", "", "#/")}<main class="cont">${segCalc("dosis")}${secOp(1, "Producto")}${cajaBuscaProd("Producto", "P", "Producto, ingrediente activo o grupo químico…")}
         <div class="vacio" style="padding:18px 8px">Busca el producto por su nombre o su ingrediente activo para calcular la dosis.</div>${finOp()}</main>`, "calcular");
       conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; guardarUI(); try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} vCalcular({}); },
         (x) => !/ed[aá]fico/i.test(x.categoria || "") || /^(soli|solei)\b/i.test(x.nombre) || /enmienda/i.test(x.categoria || ""), "P", { simple: true, nuevo: true, extra: () => otrasMarcas().map(pOtra) });
@@ -1446,7 +1456,7 @@
       <main class="cont">
         ${segCalc("dosis")}
         ${secOp(1, "Producto")}
-        ${cajaBuscaProd("Producto")}
+        ${cajaBuscaProd("Producto", "P", "Producto, ingrediente activo o grupo químico…")}
         ${generico ? `<div class="prod-sel"><span class="mini">Sin producto: escribe tu dosis por hectárea</span><div class="seg seg-chico" role="group" aria-label="Unidad"><button data-ug="l" class="${cc.uGen !== "kg" ? "sel" : ""}">Líquido (L/ha)</button><button data-ug="kg" class="${cc.uGen === "kg" ? "sel" : ""}">Sólido (kg/ha)</button></div></div>` : `<div class="prod-sel"><span class="mini">Producto seleccionado</span><b>${h(p.nombre)}</b>
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
           <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>

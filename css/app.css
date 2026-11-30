@@ -144,7 +144,7 @@ details.card summary{cursor:pointer;font-weight:600;font-size:14px;min-height:28
 [hidden]{display:none!important}
 .busca-prod{position:relative}
 .sugerencias{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:20;background:#fff;border:1px solid var(--borde);border-radius:var(--radio);box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:min(60vh,420px);overflow-y:auto;display:flex;flex-direction:column}
-.sugerencias button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:0;border-bottom:1px solid var(--borde);background:#fff;font:inherit;color:var(--texto);text-align:left;cursor:pointer;min-height:48px}
+.sugerencias button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:0;border-bottom:1px solid var(--borde);background:#fff;font:inherit;color:var(--texto);text-align:left;cursor:pointer;min-height:48px;flex-shrink:0}
 .sugerencias button:last-child{border-bottom:0}
 .sugerencias button:hover,.sugerencias button.act{background:var(--verde-claro)}
 .sugerencias button span{font-size:13px;color:var(--texto)}
@@ -227,7 +227,7 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .tabla-rep tr.cambio td{background:#fff4dc}
 .tabla-rep tr.actual td:first-child{font-weight:600}
 .tabla-rep tr.total td{border-top:1.5px solid var(--suave)}
-.sugerencias .sug-tit{padding:8px 14px 4px;font-size:12px;font-weight:700;color:var(--verde);background:#f5f6f1;border-bottom:1px solid var(--borde);position:sticky;top:0}
+.sugerencias .sug-tit{padding:8px 14px 4px;font-size:12px;font-weight:700;color:var(--verde);background:#f5f6f1;border-bottom:1px solid var(--borde);position:sticky;top:0;z-index:1;flex-shrink:0}
 .rec-sec{gap:10px}
 .rec-sec>.rec-tit{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
 .rec-sec>.rec-tit i{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--verde-claro,#e6f2e9);color:var(--verde);font-style:normal;font-size:13px;align-items:center;justify-content:center}
