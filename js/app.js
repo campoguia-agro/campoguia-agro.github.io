@@ -1519,13 +1519,15 @@
   // Pregunta lo que el asesor preguntaría y arma una mezcla de hasta 4 productos: control del problema (según el manual,
   // rotando el grupo FRAC/IRAC del último producto salvo daño alto), protectante, foliar de la etapa y coadyuvante.
   const asis = () => { ui.asis = ui.asis || {}; const a = ui.asis;
-    if (!a.cultivo || !cultivo(a.cultivo)) a.cultivo = ui.cultivo && cultivo(ui.cultivo) ? ui.cultivo : (cultivos()[0] || {}).id;
-    if (!etapasFert(a.cultivo).some((e) => String(e.id) === String(a.etapa))) a.etapa = (etapaActual(a.cultivo) || {}).id;
+    const libre = !a.cultivo && !!a.cultivoTxt; // cultivo sin manual escrito por el agricultor
+    if (!libre && (!a.cultivo || !cultivo(a.cultivo))) a.cultivo = ui.cultivo && cultivo(ui.cultivo) ? ui.cultivo : (cultivos()[0] || {}).id;
+    if (libre) { if (a.etapa && !ETAPAS_GEN.some((x) => x[0] === a.etapa)) a.etapa = ""; }
+    else if (!etapasFert(a.cultivo).some((e) => String(e.id) === String(a.etapa))) a.etapa = (etapaActual(a.cultivo) || {}).id;
     // varios problemas y varios productos de la última aplicación (se migra el formato anterior de uno solo)
     if (!Array.isArray(a.problemas)) a.problemas = a.problema ? [a.problema] : [];
     if (!Array.isArray(a.ultimos)) a.ultimos = a.ultimo ? [a.ultimo] : [];
     delete a.problema; delete a.ultimo; delete a.problemaTxt; delete a.ultimoTxt;
-    a.problemas = a.problemas.filter((id) => (I.problemas[a.cultivo] || []).some((p) => String(p.id) === String(id)));
+    a.problemas = a.problemas.filter((id) => String(id).startsWith("x:") ? libre && (a.libres || {})[id] : (I.problemas[a.cultivo] || []).some((p) => String(p.id) === String(id)));
     if (!a.otros || typeof a.otros !== "object") a.otros = {};
     a.ultimos = a.ultimos.filter((id) => prodUlt(id, a));
     // nivel de daño por cada plaga o enfermedad (antes era uno solo para todos)
@@ -1543,7 +1545,15 @@
     return ((a || ui.asis || {}).otros || {})[id] || otrasMarcas().find((x) => x.id === id) || null;
   }
   const CAT_PROTEGER = /fungic|insectic|acaric|bacteric|cebo|nematic|herbic|desinfec/i;
-  const probDe = (id) => (I.c.problemas || []).find((p) => String(p.id) === String(id)) || null;
+  const probDe = (id) => String(id).startsWith("x:") ? ((asis().libres || {})[id] || null) : (I.c.problemas || []).find((p) => String(p.id) === String(id)) || null;
+  // cultivo sin manual: etapas generales (las reglas N:K salen del nombre) y problemas escritos por el agricultor
+  const ETAPAS_GEN = [["g:inicio", "Inicio / siembra"], ["g:desarrollo", "Desarrollo / crecimiento"], ["g:floracion", "Floración y cuajado"], ["g:engrose", "Engrose / llenado de fruto"]];
+  const etapaNom = (id) => (etapa(id) || {}).nombre || ((ETAPAS_GEN.find((x) => x[0] === id) || [])[1]) || "";
+  const RX_FERT = /fertiliz|abon|nutri|engros|llenado|desarroll|crecim|inicio|arranque|siembra|floraci|cuaj|amarill|deficien|enraiz/i;
+  const libreDe = (txt) => { const t = String(txt || "").trim(), info = L.claseDeBusqueda(t);
+    if (info && L.CLASES[info.clase]) return { id: "x:" + t.toLowerCase(), nombre: t, tipo: L.CLASES[info.clase].tipo === "plaga" ? "plaga" : "enfermedad", clasificacion: info.clase, cultivo_id: null };
+    if (RX_FERT.test(t)) return { id: "x:" + t.toLowerCase(), nombre: t, tipo: "nutricion", clasificacion: null, cultivo_id: null };
+    return null; };
   function asistenteSemana(abierto) {
     const a = asis();
     const chips = (ids, nom, k) => ids.length ? `<div class="asis-chips">${ids.map((id) => `<span class="asis-chip">${h(nom(id))}<button type="button" data-quitar="${k}" data-id="${h(id)}" aria-label="Quitar ${h(nom(id))}">✕</button></span>`).join("")}</div>` : "";
@@ -1551,16 +1561,18 @@
     return `<details class="card" id="asis" ${abierto || ui.asisAbierto ? "open" : ""} style="gap:10px">
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">¿Qué le pongo esta semana?</b><span class="mini">Asesoría rápida</span></summary>
       <span class="mini">Escribe los datos y te sugerimos qué mezclar, como lo haría tu asesor.</span>
-      <div class="grid2">${campo("cultivo", "Cultivo", (cultivo(a.cultivo) || {}).nombre || "", "Ej. Cacao")}${campo("etapa", "Etapa", (etapa(a.etapa) || {}).nombre || "", "Ej. Floración")}</div>
+      <div class="grid2">${campo("cultivo", "Cultivo", (cultivo(a.cultivo) || {}).nombre || a.cultivoTxt || "", "Ej. Cacao, brócoli")}${campo("etapa", "Etapa", etapaNom(a.etapa), "Ej. Floración")}</div>
       ${campo("problema", "¿Qué problemas ves?", "", a.problemas.length ? "Agregar otro problema…" : "Ej. monilia, ácaros… (vacío: solo prevención)")}
       ${a.pendiente && probDe(a.pendiente) ? `<div class="asis-nivel" role="group" aria-label="Nivel de daño"><span>¿Qué nivel de daño tiene <b>${h(probDe(a.pendiente).nombre)}</b>?</span>
         <div class="asis-nivel-bts">${["preventivo", "bajo", "medio", "alto"].map((n) => `<button type="button" class="niv-${n}" data-nv="${n}">${n[0].toUpperCase() + n.slice(1)}</button>`).join("")}<button type="button" class="enlace" data-nv="">Cancelar</button></div></div>` : ""}
       ${a.problemas.length ? `<div class="asis-chips">${a.problemas.map((id) => { const nom = (probDe(id) || {}).nombre || "", nv = nivelDe(a, id);
+        if ((probDe(id) || {}).tipo === "nutricion") return `<span class="asis-chip"><span style="padding:0 4px">${h(nom)} <i class="niv-txt">(fertilización)</i></span><button type="button" data-quitar="problema" data-id="${h(id)}" aria-label="Quitar ${h(nom)}">✕</button></span>`;
         return `<span class="asis-chip"><button type="button" class="asis-renivel" data-renivel="${h(id)}" aria-label="Cambiar el nivel de daño de ${h(nom)}">${h(nom)} <i class="niv-txt niv-${nv}">(${nv})</i></button><button type="button" data-quitar="problema" data-id="${h(id)}" aria-label="Quitar ${h(nom)}">✕</button></span>`; }).join("")}</div>` : ""}
       ${(() => { const haA = Number(String(a.ha || "").replace(",", ".")), menos = haA > 0 && haA < 1;
         return `<div class="grid2"><label class="campo">Hectáreas a aplicar (ha)<input data-a="ha" inputmode="decimal" value="${h(a.ha || "")}" placeholder="Ej. 0,5">${menos ? `<small class="conv-m2">${h(L.fmt(haA, 4))} ha = ${h(L.fmt(haA * 10000, 0))} m²</small>` : ""}</label>
         ${menos ? `<label class="campo"><span>Bombas de ${BOMBA()} L usadas <button type="button" class="info-i" data-info="Escribe cuántas bombas de ${BOMBA()} L gastas para fumigar bien toda la superficie (ej. 10 bombas). Con eso la app calcula la dosis de cada producto por bomba y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="bombas" inputmode="decimal" value="${h(a.bombas || "")}" placeholder="Ej. 10"></label>`
-          : `<label class="campo"><span>Tanques de ${TANQUE()} L por ha <button type="button" class="info-i" data-info="Escribe cuántos tanques de ${TANQUE()} L gastas para fumigar bien una hectárea (ej. 2 tanques = 400 L por ha). Con eso la app calcula la dosis de cada producto por tanque y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="porHa" inputmode="decimal" value="${h(a.porHa || "")}" placeholder="Ej. 2"></label>`}</div>`; })()}
+          : `<label class="campo"><span>Tanques de ${TANQUE()} L por ha <button type="button" class="info-i" data-info="Escribe cuántos tanques de ${TANQUE()} L gastas para fumigar bien una hectárea (ej. 2 tanques = 400 L por ha). Con eso la app calcula la dosis de cada producto por tanque y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="porHa" inputmode="decimal" value="${h(a.porHa || "")}" placeholder="Ej. 2"></label>`}</div>
+        ${menos ? `<label class="campo">Total de plantas <input data-a="plantas" inputmode="numeric" value="${h(a.plantas || "")}" placeholder="Ej. 800"></label>` : `<label class="campo">Plantas por ha <input data-a="pha" inputmode="numeric" value="${h(a.pha || "")}" placeholder="Ej. 1600"></label>`}`; })()}
       ${campo("ultimo", "Productos de la última aplicación", "", a.ultimos.length ? "Agregar otro producto…" : "Ej. Score, Engeo (vacío si no recuerdas)")}
       ${chips(a.ultimos, (id) => { const x = prodUlt(id, a) || {}; return (x.nombre || "") + (x.otra_marca ? (x.grupo ? " · " + x.grupo : " · otra marca") : ""); }, "ultimo")}
       <label class="campo">Fecha de esa aplicación<input data-a="fecha" type="date" value="${h(a.fecha || "")}"></label>
@@ -1575,8 +1587,12 @@
     const filtrar = (lista, nom, sub) => { const ws = t.split(" ").filter(Boolean);
       return lista.filter((x) => !t || ws.every((w) => { const tx = norm(nom(x) + " " + (sub ? sub(x) : "")); return tx.split(" ").some((v) => v.startsWith(w) || v.includes(w)) || tokCoincide(w, tx); }))
         .sort((x, y) => (norm(nom(y)).startsWith(t) ? 1 : 0) - (norm(nom(x)).startsWith(t) ? 1 : 0)); };
-    if (k === "cultivo") return filtrar(cultivos(), (c) => c.nombre).map((c) => ({ v: c.id, t: c.nombre }));
-    if (k === "etapa") return filtrar(etapasFert(a.cultivo), (e) => e.nombre).map((e) => ({ v: e.id, t: e.nombre }));
+    if (k === "cultivo") { const r = filtrar(cultivos(), (c) => c.nombre).map((c) => ({ v: c.id, t: c.nombre, s: "Manual técnico" }));
+      return r.concat(txt.trim().length >= 3 && !r.some((o) => norm(o.t) === t) ? [{ v: "txt:" + txt.trim(), t: `Usar «${txt.trim()}»`, s: "Cultivo sin manual: control del problema y fertilización con la línea Soli" }] : []); }
+    if (k === "etapa") return a.cultivo ? filtrar(etapasFert(a.cultivo), (e) => e.nombre).map((e) => ({ v: e.id, t: e.nombre })) : filtrar(ETAPAS_GEN, (e) => e[1]).map((e) => ({ v: e[0], t: e[1] }));
+    if (k === "problema" && !a.cultivo) { // cultivo sin manual: se clasifica lo escrito (plaga, hongo o fertilización)
+      if (!t) return []; const x = libreDe(txt);
+      return x ? [{ v: x.id + "|" + txt.trim(), t: txt.trim(), s: x.tipo === "nutricion" ? "Fertilización" : (CLS_NOM[x.clasificacion] || x.clasificacion) }] : []; }
     if (k === "problema") {
       const lista = (I.problemas[a.cultivo] || []).filter((p) => (p.tipo === "plaga" || p.tipo === "enfermedad") && !a.problemas.map(String).includes(String(p.id)));
       let r = filtrar(lista, (p) => p.nombre, (p) => p.clasificacion || "");
@@ -1593,6 +1609,8 @@
     }
     return [];
   }
+  // plantas por ha de la asesoría: con menos de 1 ha se escribe el total de plantas
+  const phaAsis = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); return ha > 0 && ha < 1 ? (Number(a.plantas) > 0 ? Number(a.plantas) / ha : 0) : Number(a.pha) || 0; };
   function recomendarSemana() {
     const a = asis(), prs = a.problemas.map(probDe).filter(Boolean);
     const ults = a.ultimos.map((id) => prodUlt(id, a)).filter(Boolean), avisos = [], items = [];
@@ -1630,7 +1648,8 @@
       return rs[0] || (/flor|cuaj/i.test(e.nombre) ? "alto" : null); };
     const prevs = prs.filter((pr) => nivelDe(a, pr.id) === "preventivo");
     if (prevs.length) avisos.push(`Sin daño visible en ${h(prevs.map((p) => p.nombre).join(", "))}: recomendación <b>preventiva</b>. Si aparece el problema, vuelve a consultar con el nivel de daño.`);
-    prs.forEach((pr) => {
+    const prsC = prs.filter((pr) => pr.tipo === "plaga" || pr.tipo === "enfermedad");
+    prsC.forEach((pr) => {
       const nv = nivelDe(a, pr.id), enf = pr.tipo === "enfermedad", ops = opcionesDe(pr).filter(especifico);
       // preventivo: plagas solo monitoreo; enfermedades un multisitio y, si la etapa es de riesgo alto de hongos, un sistémico que rote el grupo
       if (nv === "preventivo") {
@@ -1650,7 +1669,7 @@
         // daño medio o bajo: se prioriza la rotación: el más eficiente que no repite el grupo de la última fumigación
         main = ops.find((x) => !repite(x.p) && !ya(x.p)) || ops.find((x) => !repite(x.p));
         if (main && ops[0] !== main && repite(ops[0].p)) codigos(ops[0].p).filter((c) => ultCod.includes(c)).forEach((c) => evitados.add(c));
-        if (main && !main.manual) avisos.push(`Para ${h(pr.nombre)} las opciones del manual repiten el grupo de la última fumigación; se eligió <b>${h(main.p.nombre)}</b> (${h(codigos(main.p).join(" + "))}) del portafolio para rotar.`);
+        if (main && !main.manual && pr.cultivo_id) avisos.push(`Para ${h(pr.nombre)} las opciones del manual repiten el grupo de la última fumigación; se eligió <b>${h(main.p.nombre)}</b> (${h(codigos(main.p).join(" + "))}) del portafolio para rotar.`);
         if (!main) { main = ops[0]; avisos.push(`Para ${h(pr.nombre)} no hay otro grupo disponible: <b>${h(main.p.nombre)}</b> repite el grupo de la última fumigación. Consulta con tu asesor para rotar.`); }
       }
       poner(main.p, main.dosis, `${enf ? "Fungicida específico" : "Control"} para ${pr.nombre} (daño ${nv})`);
@@ -1660,7 +1679,7 @@
     if (evitados.size) avisos.push(`Se evitó repetir el grupo ${h([...evitados].join(", "))} de la última fumigación para prevenir resistencia.`);
     const prev = (I.problemas[a.cultivo] || []).find((p) => /amplio espectro|multisitio/i.test(p.clasificacion || ""));
     const protect = (prev ? (I.recs[prev.id] || []).map((r) => P(r.producto_id)) : []).concat([(I.c.productos || []).find((p) => /daconil/i.test(p.nombre))]).filter((p) => p && multisitio(p));
-    if (!prs.length) {
+    if (!prsC.length && a.cultivo) {
       const plan = planDe(a.etapa).map((x) => ({ x, p: P(x.producto_id) })).filter((y) => y.p && !/coadyuv|fertiliz|bioestim/i.test(y.p.categoria || ""));
       const elegidos = plan.filter((y) => !repite(y.p)).slice(0, 2);
       elegidos.forEach((y) => poner(y.p, y.x.dosis_tanque, "Plan sanitario de la etapa"));
@@ -1670,15 +1689,31 @@
     if (fol) poner(P(fol.producto_id), fol.dosis_tanque, "Nutrición foliar de la etapa");
     const coad = ((planDe(a.etapa) || []).map((x) => ({ x, p: P(x.producto_id) })).find((y) => y.p && /coadyuv/i.test(y.p.categoria || ""))) || null;
     const coadP = coad ? coad.p : (I.c.productos || []).find((p) => /silwet/i.test(p.nombre) && p.activo !== false);
-    if (coadP) poner(coadP, coad ? coad.x.dosis_tanque : null, "Coadyuvante: mejora la cobertura");
+    if (coadP && items.length) poner(coadP, coad ? coad.x.dosis_tanque : null, "Coadyuvante: mejora la cobertura");
     if (prs.length > 2 && items.length >= 4) avisos.push("La mezcla llegó al máximo de 4 productos; si falta controlar algún problema, consúltalo con tu asesor.");
     if (a.fecha) { const hoy = new Date(), dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(a.fecha + "T00:00:00")) / 864e5); // días calendario
       if (dias >= 0 && dias < 7) avisos.push(prs.some((pr) => nivelDe(a, pr.id) === "alto") ? `Aplicaste hace ${dias} día(s); con daño alto puedes aplicar, pero respeta el máximo de aplicaciones de la etiqueta.` : `Aplicaste hace ${dias} día(s): espera al menos 7 días entre aplicaciones, salvo que el daño sea alto.`); }
     // plan de fertilización de la etapa fenológica: lo que va al suelo (y enmiendas) se recomienda aparte de la mezcla
     const fert = (I.fert[a.etapa] || []).filter((f) => P(f.producto_id) && (f.tipo === "suelo" || f.tipo === "enmienda" || (f.tipo === "foliar" && !ya(P(f.producto_id))))).sort((x, y) => (x.orden || 0) - (y.orden || 0));
-    return { items, avisos, prs, fert };
+    // cultivo sin manual: fertilización solo si escribió algo de fertilización; mezcla de la línea Soli con la dosis de etiqueta por aplicación
+    let fertLibre = null;
+    const nut = prs.filter((pr) => pr.tipo === "nutricion");
+    if (!a.cultivo && nut.length) {
+      const nomEt = etapaNom(a.etapa) || nut.map((x) => x.nombre).join(" "), regla = L.reglaDeEtapa(nomEt, null) || L.reglaDeEtapa("desarrollo", null);
+      const solis = candidatosFert(I.c).filter((x) => x.soli), masa = Number(aj("dosis_soli_kg_ha", 150)) || 150;
+      const mz = L.mezclaPorRegla(regla, masa, solis, null);
+      if (mz) fertLibre = { regla, etapa: nomEt, masa, items: mz.items.map((x) => ({ p: P(x.id), kgHa: x.kgHa })).filter((x) => x.p), aporte: mz.aporte, ratio: mz.ratio };
+    }
+    return { items, avisos, prs, fert, fertLibre };
   }
   function fertAsis(r, a) {
+    if (!a.cultivo) { const fl = r.fertLibre; if (!fl) return "";
+      const ha = Number(String(a.ha || "").replace(",", ".")), pha = phaAsis(a), tot = fl.items.reduce((s0, x) => s0 + x.kgHa, 0), g = pha > 0 ? g10(tot * 1000 / pha) : 0;
+      return `<div class="etq">Fertilización al suelo · ${h(fl.etapa)}</div>
+        ${fl.items.map((x) => `<div class="item" style="cursor:default"><div class="tx"><b>${h(x.p.nombre)} <span class="pill verde" style="font-size:11px">Al suelo</span></b><span>${L.fmt(x.kgHa)} kg/ha por aplicación${ha > 0 ? " · Para " + L.fmt(ha, 2) + " ha: <b>" + h(sacosTxt(x.kgHa * ha)) + "</b>" : ""} · ${h(x.p.concentracion || "")}</span></div></div>`).join("")}
+        <div class="aviso verde" style="flex-direction:column;align-items:flex-start;gap:4px"><b>Mezcla de ${L.fmt(tot)} kg/ha por aplicación${ha > 0 ? " · total " + h(sacosTxt(tot * ha)) : ""}</b>
+          <span>${g ? `Mezclar los fertilizantes y aplicar <b>${g} g por planta</b>.` : "Escribe las plantas para saber los gramos por planta."} Aporta N ${L.fmt(fl.aporte.n, 1)} · P₂O₅ ${L.fmt(fl.aporte.p, 1)} · K₂O ${L.fmt(fl.aporte.k, 1)} kg/ha.</span>
+          <span class="mini">Cultivo sin manual: dosis de etiqueta de la línea Soli (${L.fmt(fl.masa)} kg/ha por aplicación), repartida según la regla de la etapa (${h(fl.regla.texto || "")}). Ajústala con un análisis de suelo y tu asesor.</span></div>`; }
     const et = etapa(a.etapa), ha = Number(String(a.ha || "").replace(",", "."));
     if (!et) return `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Escribe la <b>etapa</b> del cultivo para recomendarte también la fertilización.</div></div>`;
     if (!r.fert.length) return "";
@@ -1721,9 +1756,12 @@
         re("ultimo");
       };
       const elegir = (v) => {
-        if (k === "cultivo" && v !== a.cultivo) { a.cultivo = v; a.etapa = ""; a.problemas = []; }
+        if (k === "cultivo") { const libre = String(v).startsWith("txt:"), nv = libre ? null : v;
+          if (nv !== a.cultivo || (libre && a.cultivoTxt !== String(v).slice(4))) { a.cultivo = nv; a.cultivoTxt = libre ? String(v).slice(4) : ""; a.etapa = ""; a.problemas = []; a.libres = {}; } }
         if (k === "etapa") a.etapa = v;
-        if (k === "problema") a.pendiente = Number(v); // primero se pregunta el nivel de daño; luego se agrega
+        if (k === "problema" && String(v).startsWith("x:")) { const x = libreDe(String(v).split("|").slice(1).join("|")); if (x) { a.libres = a.libres || {}; a.libres[x.id] = x;
+          if (x.tipo === "nutricion") { if (!a.problemas.includes(x.id)) a.problemas.push(x.id); } else a.pendiente = x.id; } }
+        else if (k === "problema") a.pendiente = Number(v); // primero se pregunta el nivel de daño; luego se agrega
         if (k === "ultimo" && String(v).startsWith("nuevo:")) { agregarOtra(String(v).slice(6)); return; }
         if (k === "ultimo" && !a.ultimos.map(String).includes(String(v))) a.ultimos.push(String(v).startsWith("o:") ? String(v) : Number(v));
         re(k === "problema" || k === "ultimo" ? k : null);
@@ -1742,22 +1780,23 @@
     $$("[data-nv]", box).forEach((b) => b.addEventListener("click", () => { const id = a.pendiente; delete a.pendiente;
       if (b.dataset.nv && id) { a.niveles[id] = b.dataset.nv; if (!a.problemas.map(String).includes(String(id))) a.problemas.push(id); }
       re("problema"); }));
-    $$("[data-renivel]", box).forEach((b) => b.addEventListener("click", () => { a.pendiente = Number(b.dataset.renivel); re(); }));
+    $$("[data-renivel]", box).forEach((b) => b.addEventListener("click", () => { a.pendiente = String(b.dataset.renivel).startsWith("x:") ? b.dataset.renivel : Number(b.dataset.renivel); re(); }));
     $$("[data-avol]", box).forEach((b) => b.addEventListener("click", () => { ui.vol = b.dataset.avol; re(); }));
     // vaciar: borra todo lo escrito en la asesoría rápida (queda el cultivo elegido en el inicio)
     $("#asisVaciar").addEventListener("click", () => { ui.asis = {}; ui.asisAbierto = true; re(); toast("Datos borrados"); });
     $("#asisBtn").addEventListener("click", () => {
       if (a.cultivo && a.etapa) { ui.etapa[a.cultivo] = a.etapa; guardarUI(); } // el plan completo abre en la misma etapa
+      if (phaAsis(a) > 0) { ui.calc.pha = String(Math.round(phaAsis(a))); guardarUI(); }
       const r = recomendarSemana(), res = $("#asisRes"), ha = Number(String(a.ha || "").replace(",", ".")), por = Number(String(a.porHa || "").replace(",", "."));
       if (ha > 0) ui.vol = ha < 1 ? "bomba" : "tanque";
       const nBombas = Number(String(a.bombas || "").replace(",", ".")), cargas = ha > 0 && ha < 1 ? (nBombas > 0 ? nBombas : null) : ha > 0 && por > 0 ? ha * por : null, eq = ui.vol === "tanque" ? "tanque" : "bomba", f = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
-      if (!r.items.length) { res.innerHTML = `<div class="aviso ambar">${ic.alerta}<div>No encontramos una recomendación con estos datos. Consulta a tu asesor.</div></div>`; return; }
-      res.innerHTML = `<div class="etq">Recomendación para esta semana</div>
+      if (!r.items.length && !r.fertLibre && !(a.cultivo && (r.fert || []).length)) { res.innerHTML = `<div class="aviso ambar">${ic.alerta}<div>${!a.cultivo && !r.prs.length ? "Escribe el problema que ves (plaga, enfermedad) o la fertilización que necesitas (inicio, desarrollo, engrose…)." : "No encontramos una recomendación con estos datos. Consulta a tu asesor."}</div></div>`; return; }
+      res.innerHTML = !r.items.length ? `${fertAsis(r, a)}<div class="acciones"><button class="btn" type="button" id="asisUsar">${ic.descarga}${esTecnico() ? "Recetar PDF" : "Descargar receta PDF"}</button></div>` : `<div class="etq">Recomendación para esta semana</div>
         ${r.items.map((x, i) => `<div class="item" style="cursor:default"><div class="tx"><b>${h(x.p.nombre)}</b><span>${x.dosis !== null && !isNaN(x.dosis) ? h(L.cantidad(x.dosis * f, x.p.unidad)) + " por " + eq : "Dosis: ver etiqueta"} · ${h(x.motivo)}</span></div></div>`).join("")}
         ${cargas ? `<span class="mini">${eq === "bomba" ? `Para ${L.fmt(ha, 2)} ha (${L.fmt(ha * 10000, 0)} m²)` : `Para ${L.fmt(ha, 2)} ha a ${L.fmt(por)} tanques por ha`}: <b>${L.fmt(cargas, 1)} ${eq}s</b> en total.</span>` : `<span class="mini">Escribe las hectáreas y ${ha > 0 && ha < 1 ? "las bombas usadas" : "los tanques por hectárea"} para calcular cuánto comprar.</span>`}
         ${r.avisos.map((t) => `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>${t}</div></div>`).join("")}
         ${fertAsis(r, a)}
-        <div class="acciones"><button class="btn" type="button" id="asisUsar">Enviar a la receta</button>
+        <div class="acciones"><button class="btn" type="button" id="asisUsar">${ic.descarga}${esTecnico() ? "Recetar PDF" : "Descargar receta PDF"}</button>
         <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", la app me sugiere para " + ((cultivo(a.cultivo) || {}).nombre || "") + (r.prs.length ? " (" + r.prs.map((p) => p.nombre + " daño " + nivelDe(a, p.id)).join(", ") + ")" : "") + ": " + r.items.map((x) => x.p.nombre).join(", ") + ". ¿Está bien?"))}">${ic.wa}Confirmar con mi asesor</a></div>`;
       $("#asisUsar").addEventListener("click", () => { ui.recOrigen = "asesoria";
         // agroquímicos de la recomendación + fertilización de la etapa (al suelo y enmiendas por ha; foliares que no cupieron, por tanque)
@@ -1767,13 +1806,17 @@
           const kgHa = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : x.dosis_g_planta && pha > 0 ? Number(x.dosis_g_planta) * pha / 1000 : null;
           if (kgHa === null) { sinPha.push(p.nombre); return; }
           mz.push({ producto_id: Number(p.id), suelo: true, dosis_ha: Math.round(kgHa * 10) / 10 }); });
-        S.set("mezcla", mz);
+        (r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
+        S.set("mezcla", mz); S.set("recFert", a.cultivo && etapa(a.etapa) ? { cultivo: (cultivo(a.cultivo) || {}).nombre || "", cid: a.cultivo, etapa: etapaNom(a.etapa), appsEt: appsDe(etapa(a.etapa)), siguiente: "", proposito: propositoDe(a.cultivo, etapaNom(a.etapa)), frec: (frecPlan(a.cultivo) || {}).txt || "", apps: (frecPlan(a.cultivo) || {}).apps || 0, per: (frecPlan(a.cultivo) || {}).per || "" } : null);
+        if (phaAsis(a) > 0) ui.recPha = String(Math.round(phaAsis(a)));
+        if (!a.cultivo && a.cultivoTxt) ui.recCult = a.cultivoTxt;
+        ui.autoPDF = true;
         if (sinPha.length) setTimeout(() => toast(sinPha.join(", ") + " va por planta: agrégalo desde el plan de fertilización con tus plantas por ha"), 1800);
         if (cargas) ui.mezclaCargas = String(Math.round(cargas * 10) / 10).replace(".", ",");
         if (ha > 0) ui.mezclaHa = String(ha).replace(".", ",");
         ui.asisAbierto = false; ui.recModo = "propia"; guardarUI(); vistaAsis = null;
         if (location.hash.startsWith("#/receta")) vMezcla(); else location.hash = "#/receta";
-        window.scrollTo(0, 0); toast("Receta lista: revisa compatibilidad y orden");
+        window.scrollTo(0, 0);
       });
     });
   }
@@ -1967,6 +2010,8 @@
       catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
       bRec.disabled = false;
     });
+    // desde la asesoría rápida: la receta se arma y se descarga (agricultor) o se comparte (técnico) de una vez
+    if (ui.autoPDF) { delete ui.autoPDF; guardarUI(); setTimeout(() => { const b = $(tec ? "#recetar" : "#recBajar"); if (b) b.click(); }, 300); }
     const bBaj = $("#recBajar");
     if (bBaj) bBaj.addEventListener("click", () => {
       const d = armar();
