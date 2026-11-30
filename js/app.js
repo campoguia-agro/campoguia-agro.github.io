@@ -1170,6 +1170,16 @@
   // grupo químico (IRAC/FRAC/HRAC) y por grupo de hongos
   const multiProd = (p) => /fungic|bacteric|desinfec/i.test(p.categoria || "") && (L.esMultisitio(p) || /preventiv/i.test(p.categoria || ""));
   const _txtB = new Map();
+  // coincide una palabra buscada con un texto: contiene, sin espacios («soliplex» → Soli Plex) o con un error de escritura
+  const tokCoincide = (w, txt) => { if (!w) return true; if (txt.includes(w)) return true;
+    const comp = txt.replace(/[\s\-\.]+/g, ""); if (w.length >= 4 && comp.includes(w.replace(/[\s\-\.]+/g, ""))) return true;
+    if (w.length < 4) return false; const tol = w.length >= 8 ? 2 : 1;
+    return txt.split(/[^a-z0-9ñ]+/).concat([comp]).some((v) => v.length >= w.length - 1 && L.distancia(w, v.slice(0, w.length)) <= tol); };
+  const coincideBusqueda = (q, txt) => sinTilde(q).trim().split(/\s+/).every((w) => tokCoincide(w, txt));
+  // texto de búsqueda «simple» (Dosis y últimos productos): nombre, ingrediente activo y grupo químico
+  const _txtS = new Map();
+  const textoSimple = (p) => { const k = String(p.id); if (_txtS.has(k)) return _txtS.get(k);
+    const t = sinTilde([p.nombre, p.ingrediente_activo, p.concentracion, p.grupo, p.grupo ? L.textoBusquedaGrupo(p.grupo) : ""].filter(Boolean).join(" ")); _txtS.set(k, t); return t; };
   const textoBusqueda = (p) => { const k = p.id + (esTecnico() ? "t" : "a"); if (_txtB.has(k)) return _txtB.get(k);
     const base = [p.nombre, p.ingrediente_activo, p.concentracion, p.categoria, multiProd(p) ? String(p.control || "").replace(/\b(oomicet|ascomicet|basidiomicet|deuteromicet)\w*/gi, "") : p.control];
     const tec = esTecnico() ? [p.grupo, L.textoBusquedaGrupo(p.grupo), L.clasesFuncionales(p).map((x) => CLS_TXT[x] || "").join(" "), multiProd(p) ? "multisitio multisitios amplio espectro preventivo preventivos protectante protectantes de contacto" : ""] : [];
@@ -1182,13 +1192,13 @@
   // resultados del buscador, como en «¿Qué problema tienes?» y el portafolio:
   // 1) problema de los manuales → productos recomendados en su orden; 2) clase de plaga u hongo → por eficiencia del grupo;
   // 3) etapa fenológica → productos del plan sanitario y de fertilización de esa etapa; 4) coincidencia por texto
-  function buscarProductos(qTxt, prods) {
+  function buscarProductos(qTxt, prods, simple) {
     const q = sinTilde(qTxt).trim(); if (!q) return [];
     const ok = new Map(prods.map((p) => [String(p.id), p])), vistos = new Set(), grupos = [];
     const agregar = (tit, lista, numerar) => { const ps = lista.map((p) => p && ok.get(String(p.id))).filter((p) => p && !vistos.has(String(p.id)));
       if (!ps.length) return; ps.forEach((p) => vistos.add(String(p.id))); grupos.push({ tit, ps, numerar }); };
     const nomC = (id) => (cultivo(id) || {}).nombre || "";
-    if (q.length >= 3) {
+    if (q.length >= 3 && !simple) {
       const r = L.interpretarConsulta(qTxt, I.c);
       r.problemas.slice(0, 3).forEach((pr) => agregar(pr.nombre + " · manual de " + nomC(pr.cultivo_id), (I.recs[pr.id] || []).map((x) => P(x.producto_id)), true));
       const info = L.claseDeBusqueda(qTxt);
@@ -1198,21 +1208,20 @@
         const ids = planDe(e.id).map((x) => P(x.producto_id)).concat((I.fert[e.id] || []).map((x) => P(x.producto_id)));
         agregar("Etapa " + e.nombre + " · " + nomC(e.cultivo_id), ids, false); });
     }
-    const t = q.split(/\s+/);
-    const txt = prods.filter((p) => !vistos.has(String(p.id)) && t.every((x) => textoBusqueda(p).includes(x)))
+    const txt = prods.filter((p) => !vistos.has(String(p.id)) && coincideBusqueda(q, simple ? textoSimple(p) : textoBusqueda(p)))
       .sort((a, b) => (sinTilde(a.nombre).startsWith(q) ? 0 : 1) - (sinTilde(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 12);
     agregar(grupos.length ? "Coinciden con «" + qTxt.trim() + "»" : "", txt, false);
     return grupos;
   }
-  function conectarBuscaProd(elegir, filtro, suf) {
-    suf = suf || "P"; const inp = $("#busca" + suf), sug = $("#sug" + suf); if (!inp) return;
-    const prods = () => (I.c.productos || []).filter((p) => p.activo !== false && !SIN_DOSIS.includes(p.categoria)).filter(filtro || (() => true));
+  function conectarBuscaProd(elegir, filtro, suf, opc) {
+    suf = suf || "P"; opc = opc || {}; const inp = $("#busca" + suf), sug = $("#sug" + suf); if (!inp) return;
+    const prods = () => (I.c.productos || []).filter((p) => p.activo !== false && !SIN_DOSIS.includes(p.categoria)).filter(filtro || (() => true)).concat(opc.extra ? opc.extra() : []);
     let sel = -1, hall = [];
     const cerrar = () => { sug.hidden = true; inp.setAttribute("aria-expanded", "false"); sel = -1; };
     const marcar = () => $$("[data-id]", sug).forEach((b, i) => b.classList.toggle("act", i === sel));
     const pintarSug = () => {
       if (!inp.value.trim()) return cerrar();
-      const grupos = buscarProductos(inp.value, prods()); hall = grupos.flatMap((g) => g.ps);
+      const grupos = buscarProductos(inp.value, prods(), opc.simple); hall = grupos.flatMap((g) => g.ps);
       sug.innerHTML = hall.length ? grupos.map((g) => (g.tit ? `<div class="sug-tit">${h(g.tit)}</div>` : "") + g.ps.map((p, i) => { const d = L.dosisDe(p), sin = d.min === null && d.max === null;
         return `<button type="button" role="option" data-id="${p.id}"><b>${g.numerar ? i + 1 + ". " : ""}${h(p.nombre)}</b>${p.concentracion || p.ingrediente_activo ? `<span>${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}<small>${h(p.categoria || "")}${esTecnico() && L.nombresGrupo(p.grupo).length ? " · " + h(p.grupo) : ""}${sin ? " · Dosis no cargada" : ""}</small></button>`; }).join("")).join("")
         : `<div class="sin">No hay productos con «${h(inp.value)}».</div>`;
@@ -1239,8 +1248,9 @@
   function vCalcular(q) {
     const cc = ui.calc;
     if (q.p) { cc.p = q.p; cc.d = q.d || null; cc.dha = null; }
-    if (!cc.p || !P(cc.p)) cc.p = ((I.c.productos || [])[0] || {}).id;
-    const p = P(cc.p); if (!p) return pintar(`${barra("Calcular dosis", "", "#/")}<main class="cont"><div class="vacio">No hay productos cargados.</div></main>`, "calcular");
+    const pDe = (id) => P(id) || (String(id || "").startsWith("o:") ? (otrasMarcas().map(pOtra).find((x) => x.id === id) || null) : null);
+    if (!cc.p || !pDe(cc.p)) cc.p = ((I.c.productos || [])[0] || {}).id;
+    const p = pDe(cc.p); if (!p) return pintar(`${barra("Calcular dosis", "", "#/")}<main class="cont"><div class="vacio">No hay productos cargados.</div></main>`, "calcular");
     cc.modo = cc.modo || "ha"; cc.ha = cc.ha !== undefined ? cc.ha : D.sesion.perfil.hectareas || ""; cc.uSup = cc.uSup || "ha"; cc.m2 = cc.m2 !== undefined ? cc.m2 : ""; cc.aguaM2 = cc.aguaM2 !== undefined ? cc.aguaM2 : "";
     cc.lha = cc.lha || lhaCultivo(D.sesion.perfil.cultivo_id); cc.ppb = cc.ppb || aj("plantas_por_bomba", 60);
     // litros de la bomba o tanque que usa cada uno (antes botones 20 L / 200 L / Otro)
@@ -1262,7 +1272,7 @@
     // técnico: dosis por hectárea editable también por número de plantas (se reparte con las plantas por ha)
     // por hectáreas todos calculan con la fórmula: producto por bomba = dosis por ha × litros de la bomba ÷ litros de agua por ha
     // (el técnico puede editar la dosis por ha; el agricultor usa la recomendada). Por plantas, solo el técnico usa dosis por ha.
-    const esTec = D.sesion.perfil.rol === "tecnico";
+    const esTec = D.sesion.perfil.rol === "tecnico" || !!p.otra_marca; // otra marca: no tenemos su dosis, se escribe la de la etiqueta por ha
     const esTanque = d.modo === "tanque" && (esTec || (cc.modo || "ha") === "ha");
     const dh = esTanque ? L.dosisHaDe(p, lhaRef, TANQUE()) : null;
     if (esTanque && cc.d !== null && cc.d !== undefined && cc.d !== "" && !isNaN(Number(cc.d))) { cc.dha = Math.round(Number(cc.d) * lhaRef / TANQUE() * 10) / 10; cc.d = null; }
@@ -1357,7 +1367,9 @@
         ${res ? `<a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(msgAsesor()))}">${ic.wa}Verificar dosis con mi asesor</a>` : ""}
       </main>`, "calcular");
     const re = () => { const y = window.scrollY; vCalcular({}); window.scrollTo(0, y); }; // al cambiar botones o datos, la vista se queda donde estaba
-    conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; try { history.replaceState(null, "", "#/calcular?p=" + id); } catch (er) {} re(); });
+    conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} re(); },
+      (p) => !/ed[aá]fico/i.test(p.categoria || "") || /^(soli|solei)\b/i.test(p.nombre) || /enmienda/i.test(p.categoria || ""), "P",
+      { simple: true, extra: () => otrasMarcas().map(pOtra) });
     $$("[data-m]").forEach((b) => b.addEventListener("click", () => { cc.modo = b.dataset.m; re(); }));
     $$("[data-us]").forEach((b) => b.addEventListener("click", () => {
       // al cambiar de unidad se convierte el valor escrito (ha ↔ m²)
@@ -1416,6 +1428,7 @@
   const otrasMarcas = () => { const vistos = new Set(), out = [];
     OM.lista.concat((D.otros || []).filter((x) => x.tipo !== "fertilizante").map((x) => { const grupo = x.grupo || OM.grupoDeIA(x.ingrediente_activo); return { id: "o:" + OM.norm(x.nombre), nombre: x.nombre, ingrediente_activo: x.ingrediente_activo, grupo, categoria: x.categoria || OM.catDeGrupo(grupo), otra_marca: true }; }))
       .forEach((x) => { if (!vistos.has(x.id)) { vistos.add(x.id); out.push(x); } }); return out; };
+  const pOtra = (x) => Object.assign({ modo_aplicacion: "tanque", unidad: "cc", activo: true }, x, { otra_marca: true });
   function prodUlt(id, a) {
     if (!String(id).startsWith("o:")) return P(id);
     return ((a || ui.asis || {}).otros || {})[id] || otrasMarcas().find((x) => x.id === id) || null;
@@ -1450,7 +1463,7 @@
   function opcionesAsis(k, txt) {
     const a = asis(), norm = (t) => L.fonetica(t), t = norm(txt);
     const filtrar = (lista, nom, sub) => { const ws = t.split(" ").filter(Boolean);
-      return lista.filter((x) => !t || ws.every((w) => norm(nom(x) + " " + (sub ? sub(x) : "")).split(" ").some((v) => v.startsWith(w) || v.includes(w))))
+      return lista.filter((x) => !t || ws.every((w) => { const tx = norm(nom(x) + " " + (sub ? sub(x) : "")); return tx.split(" ").some((v) => v.startsWith(w) || v.includes(w)) || tokCoincide(w, tx); }))
         .sort((x, y) => (norm(nom(y)).startsWith(t) ? 1 : 0) - (norm(nom(x)).startsWith(t) ? 1 : 0)); };
     if (k === "cultivo") return filtrar(cultivos(), (c) => c.nombre).map((c) => ({ v: c.id, t: c.nombre }));
     if (k === "etapa") return filtrar(etapasFert(a.cultivo), (e) => e.nombre).map((e) => ({ v: e.id, t: e.nombre }));
@@ -1462,8 +1475,8 @@
     }
     if (k === "ultimo") {
       if (!t) return [];
-      const lista = (I.c.productos || []).filter((p) => p.activo !== false && CAT_PROTEGER.test(p.categoria || "") && !/herbic/i.test(p.categoria || "") && !a.ultimos.map(String).includes(String(p.id)));
-      const propios = filtrar(lista, (p) => p.nombre, (p) => p.ingrediente_activo || "").map((p) => ({ v: p.id, t: p.nombre, s: [p.categoria, p.grupo].filter(Boolean).join(" · ") }));
+      const lista = (I.c.productos || []).filter((p) => p.activo !== false && !a.ultimos.map(String).includes(String(p.id)));
+      const propios = filtrar(lista, (p) => p.nombre, (p) => [p.ingrediente_activo, p.grupo].filter(Boolean).join(" ")).map((p) => ({ v: p.id, t: p.nombre, s: [p.categoria, p.grupo].filter(Boolean).join(" · ") }));
       const otras = filtrar(otrasMarcas().filter((x) => !a.ultimos.includes(x.id)), (x) => x.nombre, (x) => x.ingrediente_activo || "").map((x) => ({ v: x.id, t: x.nombre, s: "Otra marca · " + ([x.ingrediente_activo, x.grupo].filter(Boolean).join(" · ") || "ingrediente activo por confirmar") }));
       const exacto = propios.concat(otras).some((o) => norm(o.t) === t);
       return propios.slice(0, 4).concat(otras.slice(0, 4)).slice(0, 5).concat(!exacto && txt.trim().length >= 3 ? [{ v: "nuevo:" + txt.trim(), t: `Agregar «${txt.trim()}»`, s: "Producto de otra marca que no está en la lista" }] : []);
