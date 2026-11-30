@@ -598,6 +598,8 @@
     const propia = (REGLAS_CULTIVO[cultivoId] || []).find((x) => x.re.test(t)); if (propia) return Object.assign({}, propia);
     const k = ORDEN_REGLAS.find((x) => REGLAS_FERT[x].re.test(t)); return k ? Object.assign({ clave: k }, REGLAS_FERT[k]) : null; };
   let CRITICAS = ["desarrollo", "engrose", "llenado_maiz", "recuperacion_pitahaya"], MG_KG = 25;
+  // regla del costo: promedio máximo por saco de 50 kg de la mezcla al suelo y holgura permitida en N:K / P:K para cumplirlo
+  let COSTO_TOPE = 50, COSTO_MARGEN = 0.1;
   const etapaCritica = (regla) => !!regla && CRITICAS.includes(regla.clave);
   // ---- reglas editables desde el admin (ajuste «reglas_fert»): se guardan como lista y aquí se rearman
   const NOM_EL = { n: "nitrógeno", p: "fósforo", k: "potasio" };
@@ -608,7 +610,7 @@
   const reRe = (palabras) => new RegExp(String(palabras || "").split(",").map((w) => quitarTildes(w).trim()).filter(Boolean).map((w) => w.replace(/[.*+(){}^$\\|]/g, "")).join("|") || "^$");
   function reglasConfig() {
     const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
-    return { mg_kg: MG_KG, reglas: Object.entries(REGLAS_CULTIVO).flatMap(([c, l]) => l.map((x) => fila(x.clave, x, c))).concat(ORDEN_REGLAS.map((k) => fila(k, REGLAS_FERT[k]))) };
+    return { mg_kg: MG_KG, costo_tope: COSTO_TOPE, costo_margen: COSTO_MARGEN, reglas: Object.entries(REGLAS_CULTIVO).flatMap(([c, l]) => l.map((x) => fila(x.clave, x, c))).concat(ORDEN_REGLAS.map((k) => fila(k, REGLAS_FERT[k]))) };
   }
   function configurarReglas(cfg) {
     if (!cfg || !Array.isArray(cfg.reglas) || !cfg.reglas.length) return false;
@@ -621,16 +623,24 @@
     lista.forEach((x) => { const r = arma(x); if (x.cultivo) (REGLAS_CULTIVO[x.cultivo] = REGLAS_CULTIVO[x.cultivo] || []).push(Object.assign({ clave: x.clave }, r)); else { REGLAS_FERT[x.clave] = r; ORDEN_REGLAS.push(x.clave); } });
     CRITICAS = lista.filter((x) => x.magnesio).map((x) => x.clave);
     if (isFinite(Number(cfg.mg_kg)) && Number(cfg.mg_kg) >= 0) MG_KG = Number(cfg.mg_kg);
+    if (cfg.costo_tope !== undefined) COSTO_TOPE = Number(cfg.costo_tope) > 0 ? Number(cfg.costo_tope) : 0;   // 0 = sin regla de costo
+    if (isFinite(Number(cfg.costo_margen)) && Number(cfg.costo_margen) >= 0) COSTO_MARGEN = Number(cfg.costo_margen);
     return true;
   }
   // mezcla de hasta 3 fertilizantes que suma «masa» kg/ha (en partes de 25 kg), con al menos 1 saco (50 kg) de un Soli;
   // busca que el elemento de la regla sea el mayor y que N:K quede en el rango (lo más cerca del ideal), con la menor
   // cantidad posible de productos que no son Soli
-  function mezclaPorRegla(regla, masa, productos, req) {
+  // opts.costo (regla del costo promedio por saco): { tope ($ por saco de 50 kg), margen (0,1 = 10 % de holgura en N:K y P:K),
+  // extraKg / extraCosto (sulfato de magnesio que también entra en el promedio) }. Cada producto trae «precioKg».
+  // Entre las mezclas que quedan dentro de la regla con holgura y no pasan el tope, gana la técnicamente mejor;
+  // si ninguna baja del tope, la más barata dentro de la holgura (marcada «excede»).
+  function mezclaPorRegla(regla, masa, productos, req, opts) {
+    const co = opts && opts.costo;
     const sReq = req ? (num(req.n) || 0) + (num(req.p) || 0) + (num(req.k) || 0) : 0;
-    const lista = productos.filter((x) => x.npk), partes = Math.round(masa / 25);
+    const lista = productos.filter((x) => x.npk && (!co || x.precioKg > 0)), partes = Math.round(masa / 25);
     if (!regla || !lista.length || partes < 2) return null;
-    const ln = Math.log; let mejor = null;
+    const ln = Math.log; let mejor = null, barata = null;
+    const mg = co ? 1 + (Number(co.margen) || 0) : 1, kgExtra = co ? Number(co.extraKg) || 0 : 0, cExtra = co ? Number(co.extraCosto) || 0 : 0;
     const evaluar = (grupo, q) => {
       if (!grupo.some((x, i) => x.soli && q[i] >= 2)) return;
       const a = { n: 0, p: 0, k: 0 }; let kgNo = 0;
@@ -645,13 +655,29 @@
       pen += (kgNo / masa) * 1.2 + (grupo.length - 1) * 0.05;
       // con requerimiento de la etapa: que cada elemento se acerque a lo que se pide (evita sobrar fósforo, por ejemplo)
       if (sReq > 0) pen += ["n", "p", "k"].reduce((s, e) => s + Math.abs(a[e] - (num(req[e]) || 0)), 0) / sReq * 1.5;
-      if (!mejor || pen < mejor.pen - 1e-9) mejor = { pen, aporte: a, ratio: r, items: grupo.map((x, i) => ({ id: x.id, kgHa: q[i] * 25 })).filter((x) => x.kgHa > 0) };
+      const arma = () => ({ pen, aporte: a, ratio: r, items: grupo.map((x, i) => ({ id: x.id, kgHa: q[i] * 25 })).filter((x) => x.kgHa > 0) });
+      if (co) {
+        // dentro de la regla con la holgura permitida (N:K y, si la hay, P:K)
+        if (!(r >= regla.min / mg - 1e-9 && r <= regla.max * mg + 1e-9)) return;
+        if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0; if (!(pk >= regla.pkMin / mg - 1e-9 && pk <= regla.pkMax * mg + 1e-9)) return; }
+        const costo = grupo.reduce((s, x, i) => s + q[i] * 25 * x.precioKg, 0) + cExtra, prom = costo / ((masa + kgExtra) / 50);
+        if (prom <= co.tope + 1e-6) { if (!mejor || pen < mejor.pen - 1e-9 || (Math.abs(pen - mejor.pen) < 1e-9 && prom < mejor.prom)) mejor = Object.assign(arma(), { costo, prom }); }
+        else if (!barata || prom < barata.prom - 1e-9) barata = Object.assign(arma(), { costo, prom, excede: true });
+        return;
+      }
+      if (!mejor || pen < mejor.pen - 1e-9) mejor = arma();
     };
     const reparto = (n, k, pref, cb) => { if (k === 1) return cb(pref.concat([n])); for (let i = 1; i <= n - (k - 1); i++) reparto(n - i, k - 1, pref.concat([i]), cb); };
     for (let i = 0; i < lista.length; i++) { reparto(partes, 1, [], (q) => evaluar([lista[i]], q));
-      for (let j = i + 1; j < lista.length; j++) { reparto(partes, 2, [], (q) => evaluar([lista[i], lista[j]], q));
-        for (let k = j + 1; k < lista.length; k++) reparto(partes, 3, [], (q) => evaluar([lista[i], lista[j], lista[k]], q)); } }
-    return mejor;
+      for (let j = i + 1; j < lista.length; j++) { if (!co || lista[i].soli || lista[j].soli) reparto(partes, 2, [], (q) => evaluar([lista[i], lista[j]], q));
+        for (let k = j + 1; k < lista.length; k++) { if (co && !lista[i].soli && !lista[j].soli && !lista[k].soli) continue; reparto(partes, 3, [], (q) => evaluar([lista[i], lista[j], lista[k]], q)); } } }
+    return mejor || barata;
+  }
+  // costo promedio por saco de 50 kg de una mezcla (kg/ha por producto) + extra (magnesio): null si falta algún precio
+  function promedioSaco(items, precioKg, extraKg, extraCosto) {
+    let kg = Number(extraKg) || 0, c = Number(extraCosto) || 0;
+    for (const x of items) { const pk = precioKg(x.id); if (!(pk > 0)) return null; kg += x.kgHa; c += x.kgHa * pk; }
+    return kg > 0 ? { costo: c, kg, prom: c / (kg / 50) } : null;
   }
   // ¿lo escrito aparece en el texto? sin tildes, con errores de escritura (acaros = ácaros, monilla = monilia) y palabras a medias
   function coincideTexto(q, texto) {
@@ -816,6 +842,6 @@
   }
   const api = { fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, promedioSaco, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);

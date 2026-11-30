@@ -96,10 +96,30 @@
     // sin requerimiento de la etapa: si con esos kg no se cumplen las reglas (N:K y, si la hay, P:K), se prueba con 25 kg más (hasta +100)
     const cumple = (x) => { const a = x.aporte, pk = a.k > 0 ? a.p / a.k : 99; return x.ratio >= regla.min - 1e-6 && x.ratio <= regla.max + 1e-6 && (!regla.pkMin || (pk >= regla.pkMin - 1e-6 && pk <= regla.pkMax + 1e-6)); };
     if (!(R && R.n + R.p + R.k > 0)) for (let m = masa + 25; !cumple(r) && m <= masa + 100; m += 25) { const r2 = L.mezclaPorRegla(regla, m, cand); if (r2 && cumple(r2)) { r = r2; masa = m; } }
-    return { regla, masa, mg: crit ? L.mgKg() : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R || null };
+    const ajuste = ajustarCosto(regla, masa, r, crit ? L.mgKg() : 0, R && R.n + R.p + R.k > 0 ? R : null, c || I.c); if (ajuste) r = ajuste.mezcla;
+    return { regla, masa, mg: crit ? L.mgKg() : 0, aporte: r.aporte, ratio: r.ratio, items: r.items, requiere: R || null, costo: ajuste ? ajuste.info : null };
+  }
+  // ---- regla del costo: si el promedio por saco (50 kg) de la mezcla al suelo, contando el sulfato de magnesio, pasa el tope
+  // (ajuste en el panel, $50 por defecto), se rearma con los mismos kg usando todos los fertilizantes edáficos con precio
+  // (Ecuaquímica y otras marcas), siempre con al menos 1 saco de Soli y con la regla de la etapa con una holgura (10 %)
+  const precioKgFert = (p) => { if (!p) return null; const pr = precioSacoDe(p), kg = L.kgSacoDe(p); return pr !== null && pr > 0 && kg > 0 ? pr / kg : null; };
+  let _candCosto = null, _candCostoDe = null;
+  function candidatosCosto(c) { const k = (D.otros || []).length; if (_candCostoDe === c && _candCosto && _candCosto.k === k) return _candCosto.l; _candCostoDe = c;
+    const l = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "")).concat(fertOtros())
+      .map((p) => ({ id: p.id, npk: L.npkDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p) })).filter((x) => x.npk && x.precioKg > 0);
+    _candCosto = { k, l }; return l; }
+  function ajustarCosto(regla, masa, r, mgKg, req, c) {
+    const tope = L.costoTope(); if (!(tope > 0) || !r || !r.items || !r.items.length) return null;
+    const cat = c || I.c, pid = (id) => (String(id).startsWith("f:") ? fertOtros().find((x) => x.id === id) : (cat.productos || []).find((p) => String(p.id) === String(id)));
+    const kies = mgKg ? (cat.productos || []).find((p) => p.activo !== false && /sulfato de magnesio/i.test(p.nombre)) : null, cMg = kies && precioKgFert(kies) ? mgKg * precioKgFert(kies) : 0;
+    const antes = L.promedioSaco(r.items, (id) => precioKgFert(pid(id)), mgKg, cMg);
+    if (!antes || antes.prom <= tope + 1e-6) return null;
+    const nueva = L.mezclaPorRegla(regla, masa, candidatosCosto(cat), req, { costo: { tope, margen: L.costoMargen(), extraKg: mgKg, extraCosto: cMg } });
+    if (!nueva || nueva.prom >= antes.prom - 1e-6) return { mezcla: r, info: { tope, antes: antes.prom, despues: antes.prom, excede: true, cambio: false } };
+    return { mezcla: nueva, info: { tope, antes: antes.prom, despues: nueva.prom, excede: !!nueva.excede, cambio: true } };
   }
   function armarItemsEtapa(e, lista, calc, c) {
-    const cat = c || I.c, prod = (id) => (cat.productos || []).find((p) => String(p.id) === String(id));
+    const cat = c || I.c, prod = (id) => (String(id).startsWith("f:") ? fertOtros().find((x) => x.id === id) : (cat.productos || []).find((p) => String(p.id) === String(id)));
     const kieserite = (cat.productos || []).find((p) => p.activo !== false && /sulfato de magnesio/i.test(p.nombre));
     const esNPK = (x) => x.tipo === "suelo" && prod(x.producto_id) && L.npkDe(prod(x.producto_id));
     const esMg = (x) => x.tipo === "suelo" && kieserite && String(x.producto_id) === String(kieserite.id);
@@ -205,7 +225,7 @@
     return pres && pres.precio !== null && pres.precio !== undefined ? Number(pres.precio) : p.pvp !== null && p.pvp !== undefined ? Number(p.pvp) : null; };
   const reqCultivo = (cul) => (simOn() && SIM.req[cul.id]) || reqNivel(cul, sueloNivel(cul.id), phaUI());
   function requiereEtapa(e, cul) { if (!cul) return null; return requiereEtapaBase(e, cul, modoDe(cul.id), reqCultivo(cul), simOn() ? SIM.apps[cul.id] : null); }
-  const mezclaSugerida = (eid) => (etapa(eid) ? sugerenciaEtapa(etapa(eid)).items : []).filter((x) => x.tipo === "suelo" && Number(x.dosis_kg_ha) && P(x.producto_id)).map((x) => ({ ref: x.producto_id, kgHa: Number(x.dosis_kg_ha), item: x }))
+  const mezclaSugerida = (eid) => (etapa(eid) ? sugerenciaEtapa(etapa(eid)).items : []).filter((x) => x.tipo === "suelo" && Number(x.dosis_kg_ha) && prodFert(x.producto_id)).map((x) => ({ ref: x.producto_id, kgHa: Number(x.dosis_kg_ha), item: x }))
     .sort((a, b) => (esMgP(P(a.ref)) ? 1 : 0) - (esMgP(P(b.ref)) ? 1 : 0)); // el sulfato de magnesio al final
   // filas del editor del técnico: las de su simulación o, si no ha cambiado nada, las de la sugerencia en sacos
   const filasSim = (eid) => SIM.mezcla[eid] || mezclaSugerida(eid).map((x) => { const p = prodFert(x.ref); return { ref: x.ref, nombre: p.nombre, sacos: Math.max(0.5, Math.round(x.kgHa / L.kgSacoDe(p) * 2) / 2) }; });
@@ -216,7 +236,7 @@
     lista.forEach((x) => { if (esMgP(x.p)) mg += x.kgHa; else masa += x.kgHa; a.s += x.kgHa * L.azufreDe(x.p) / 100; if (x.npk) { a.n += x.kgHa * x.npk.n / 100; a.p += x.kgHa * x.npk.p / 100; a.k += x.kgHa * x.npk.k / 100; } });
     const sg = sugerenciaEtapa(et), regla = (sg.calc && sg.calc.regla) || L.reglaDeEtapa(et.nombre, et.cultivo_id);
     return { lista, aporte: a, masa, mg, regla, ratio: a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, mayor: ["n", "p", "k"].reduce((m, e) => (a[e] > a[m] ? e : m), "n"),
-      requiere: requiereEtapa(et, cul), etapa: et.nombre, apps: appsDe(et), modificado: !!(simOn() && SIM.mezcla[et.id]) };
+      requiere: requiereEtapa(et, cul), etapa: et.nombre, apps: appsDe(et), modificado: !!(simOn() && SIM.mezcla[et.id]), costoInfo: (sg.calc && sg.calc.costo) || null };
   }
   // cuadro resumen de la etapa: sacos para las hectáreas, g por planta, elemento y N:K; el técnico además compara con el requerimiento
   function cajaEtapa(q, ha, pha, cid) {
@@ -256,6 +276,9 @@
       return `<div class="fila"><span>${h(x.p.nombre)} · ${sacosN(sacos, kgS)}</span><span class="mini">${pr !== null ? dinero(pr) + " c/u · " + dinero(c) : "sin precio"}</span></div>`; }).join("");
     return `<div class="card costo-lista">${filas}</div>
       <div class="costo-total"><span>Costo total aprox. de la mezcla · ${ha > 0 ? L.fmt(ha) + " ha" : "1 ha"} (${sacosTxt(totSacos * 50)})</span><b>${dinero(total)}</b></div>
+      ${!sinPrecio.length && totSacos > 0 ? `<span class="mini">Costo promedio por saco de 50 kg: <b>${dinero(total / totSacos)}</b>${L.costoTope() > 0 ? ` (máximo ${dinero(L.costoTope())})` : ""}</span>` : ""}
+      ${q.costoInfo && !q.modificado && q.costoInfo.cambio && !q.costoInfo.excede ? `<span class="mini">Mezcla ajustada para que el saco promedio no pase de ${dinero(q.costoInfo.tope)} (antes ${dinero(q.costoInfo.antes)}).</span>` : ""}
+      ${q.costoInfo && !q.modificado && q.costoInfo.excede ? `<div class="aviso ambar">${ic.alerta}<div>Con los precios actuales no hay una mezcla que cumpla la regla de la etapa con un saco promedio de ${dinero(q.costoInfo.tope)} o menos. Esta es la más económica que la cumple.</div></div>` : ""}
       ${sinPrecio.length ? `<span class="mini">Sin el precio de ${h(sinPrecio.join(", "))}.</span>` : ""}`;
   }
   // «cada 2 meses», «cada 5 semanas aprox.»
@@ -1717,15 +1740,15 @@
     if (a.fecha) { const hoy = new Date(), dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(a.fecha + "T00:00:00")) / 864e5); // días calendario
       if (dias >= 0 && dias < 7) avisos.push(prs.some((pr) => nivelDe(a, pr.id) === "alto") ? `Aplicaste hace ${dias} día(s); con daño alto puedes aplicar, pero respeta el máximo de aplicaciones de la etiqueta.` : `Aplicaste hace ${dias} día(s): espera al menos 7 días entre aplicaciones, salvo que el daño sea alto.`); }
     // plan de fertilización de la etapa fenológica: lo que va al suelo (y enmiendas) se recomienda aparte de la mezcla
-    const fert = (I.fert[a.etapa] || []).filter((f) => P(f.producto_id) && (f.tipo === "suelo" || f.tipo === "enmienda" || (f.tipo === "foliar" && !ya(P(f.producto_id))))).sort((x, y) => (x.orden || 0) - (y.orden || 0));
+    const fert = (I.fert[a.etapa] || []).filter((f) => prodFert(f.producto_id) && (f.tipo === "suelo" || f.tipo === "enmienda" || (f.tipo === "foliar" && !ya(P(f.producto_id))))).sort((x, y) => (x.orden || 0) - (y.orden || 0));
     // cultivo sin manual: fertilización solo si escribió algo de fertilización; mezcla de la línea Soli con la dosis de etiqueta por aplicación
     let fertLibre = null;
     const nut = prs.filter((pr) => pr.tipo === "nutricion");
     if (!a.cultivo && nut.length) {
       const nomEt = etapaNom(a.etapa) || nut.map((x) => x.nombre).join(" "), regla = L.reglaDeEtapa(nomEt, null) || L.reglaDeEtapa("desarrollo", null);
       const solis = candidatosFert(I.c).filter((x) => x.soli), masa = Number(aj("dosis_soli_kg_ha", 150)) || 150;
-      const mz = L.mezclaPorRegla(regla, masa, solis, null);
-      if (mz) fertLibre = { regla, etapa: nomEt, masa, items: mz.items.map((x) => ({ p: P(x.id), kgHa: x.kgHa })).filter((x) => x.p), aporte: mz.aporte, ratio: mz.ratio };
+      let mz = L.mezclaPorRegla(regla, masa, solis, null); const ajC = mz ? ajustarCosto(regla, masa, mz, 0, null, I.c) : null; if (ajC) mz = ajC.mezcla;
+      if (mz) fertLibre = { regla, etapa: nomEt, masa, items: mz.items.map((x) => ({ p: prodFert(x.id), kgHa: x.kgHa })).filter((x) => x.p), aporte: mz.aporte, ratio: mz.ratio, costo: ajC ? ajC.info : null };
     }
     return { items, avisos, prs, fert, fertLibre };
   }
@@ -1742,7 +1765,7 @@
     if (!r.fert.length) return "";
     const eq = ui.vol === "tanque" ? "tanque" : "bomba", fv = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
     return `<div class="etq">Fertilización para la etapa ${h(et.nombre)}</div>${cajaReq(et.id, a.ha)}
-      ${r.fert.map((x) => { const p = P(x.producto_id), dz = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : null;
+      ${r.fert.map((x) => { const p = prodFert(x.producto_id), dz = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : null;
         const fs = dz && ha > 0 ? L.fraccionSacos(dz * ha * 1000, p) : null;
         const fol = x.tipo === "foliar", dt = x.dosis_tanque !== null && x.dosis_tanque !== undefined ? Number(x.dosis_tanque) : L.dosisDe(p).min;
         const dosis = fol ? (dt !== null && !isNaN(dt) ? L.cantidad(dt * fv, p.unidad) + " por " + eq : "Dosis: ver etiqueta") + (r.items.length >= 4 ? " · no cupo en la mezcla de 4: aplícalo en la próxima" : "") : dz ? L.fmt(dz) + " kg/ha por aplicación" : x.dosis_g_planta ? L.fmt(Number(x.dosis_g_planta)) + " g por planta" : "Dosis: ver plan";
@@ -1824,12 +1847,12 @@
       $("#asisUsar").addEventListener("click", () => { ui.recOrigen = "asesoria";
         // agroquímicos de la recomendación + fertilización de la etapa (al suelo y enmiendas por ha; foliares que no cupieron, por tanque)
         const mz = r.items.map((x) => itemMezcla(x.p, isNaN(x.dosis) ? null : x.dosis)), pha = Number(String(ui.calc.pha || "").replace(",", ".")), sinPha = [];
-        (r.fert || []).forEach((x) => { const p = P(x.producto_id); if (!p || mz.some((y) => String(y.producto_id) === String(p.id))) return;
+        (r.fert || []).forEach((x) => { const p = prodFert(x.producto_id); if (!p || mz.some((y) => String(y.producto_id) === String(p.id))) return;
           if (x.tipo === "foliar") { mz.push({ producto_id: Number(p.id), dosis_tanque: x.dosis_tanque !== null && x.dosis_tanque !== undefined ? Number(x.dosis_tanque) : L.dosisDe(p).min }); return; }
           const kgHa = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : x.dosis_g_planta && pha > 0 ? Number(x.dosis_g_planta) * pha / 1000 : null;
           if (kgHa === null) { sinPha.push(p.nombre); return; }
-          mz.push({ producto_id: Number(p.id), suelo: true, dosis_ha: Math.round(kgHa * 10) / 10 }); });
-        (r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
+          mz.push({ producto_id: String(p.id).startsWith("f:") ? p.id : Number(p.id), suelo: true, dosis_ha: Math.round(kgHa * 10) / 10 }); });
+        (r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: String(x.p.id).startsWith("f:") ? x.p.id : Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
         S.set("mezcla", mz); S.set("recFert", a.cultivo && etapa(a.etapa) ? { cultivo: (cultivo(a.cultivo) || {}).nombre || "", cid: a.cultivo, etapa: etapaNom(a.etapa), appsEt: appsDe(etapa(a.etapa)), siguiente: "", proposito: propositoDe(a.cultivo, etapaNom(a.etapa)), frec: (frecPlan(a.cultivo) || {}).txt || "", apps: (frecPlan(a.cultivo) || {}).apps || 0, per: (frecPlan(a.cultivo) || {}).per || "" } : null);
         if (phaAsis(a) > 0) ui.recPha = String(Math.round(phaAsis(a)));
         if (!a.cultivo && a.cultivoTxt) ui.recCult = a.cultivoTxt;

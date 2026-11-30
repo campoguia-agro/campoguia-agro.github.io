@@ -597,13 +597,18 @@
     marco("reglas", `<div class="adm-cab"><div><h2>Reglas de fertilización</h2><div class="mini" style="margin-top:4px">Con estas reglas la app arma la mezcla al suelo de cada etapa: el elemento que debe ser mayor y la relación N:K (y P:K si se indica). Las reglas de un cultivo mandan sobre las generales; entre generales, gana la primera que coincide con el nombre de la etapa.</div></div><div class="botones">${botonPublicar}</div></div>${estadoPub()}
       <div style="max-width:760px">
         <label class="campo" style="max-width:320px">Sulfato de magnesio en etapas marcadas (kg/ha por aplicación)<input id="mgKg" inputmode="decimal" value="${h(reglasEd.mg_kg)}"></label>
+        <div class="card" style="gap:8px;margin-bottom:10px"><b>Regla del costo de la mezcla al suelo</b>
+          <div class="grid2"><label class="campo">Costo promedio máximo por saco de 50 kg ($)<input id="cTope" inputmode="decimal" value="${h(String(reglasEd.costo_tope !== undefined ? reglasEd.costo_tope : L.costoTope()).replace(".", ","))}"></label>
+          <label class="campo">Holgura en N:K y P:K para cumplirlo (%)<input id="cMargen" inputmode="decimal" value="${h(String(Math.round((reglasEd.costo_margen !== undefined ? reglasEd.costo_margen : L.costoMargen()) * 100)))}"></label></div>
+          <span class="mini">Si la mezcla calculada de una etapa pasa de este promedio (contando el sulfato de magnesio), la app la rearma con los mismos kilos usando todos los fertilizantes edáficos con precio (Ecuaquímica y otras marcas), siempre con al menos 1 saco de Soli y dejando la relación N:K (y P:K) con esta holgura. Pon 0 en el costo para desactivar la regla.</span></div>
         <div id="listaReglas">${reglasEd.reglas.map(fila).join("")}</div>
         <div class="acciones"><button class="btn sec" id="rgNueva">+ Nueva regla</button><button class="btn" id="rgGuardar">Guardar reglas</button><button class="btn sec" id="rgReset">Volver a las reglas originales</button></div>
         <p class="mini" id="rgErr" style="color:#b3261e"></p></div>`);
     const leer = () => { $$(".regla").forEach((card) => { const x = reglasEd.reglas[Number(card.dataset.i)];
       $$("[data-k]", card).forEach((el) => { const k = el.dataset.k;
         if (k === "magnesio") x.magnesio = el.checked; else if (["min", "max", "ideal", "pkMin", "pkMax"].includes(k)) x[k] = el.value.trim() ? parse(el.value) : null; else x[k] = el.value; });
-      x.texto = ""; }); reglasEd.mg_kg = Number(String($("#mgKg").value).replace(",", ".")) || 0; };
+      x.texto = ""; }); reglasEd.mg_kg = Number(String($("#mgKg").value).replace(",", ".")) || 0;
+      reglasEd.costo_tope = Number(String($("#cTope").value).replace(",", ".")) || 0; reglasEd.costo_margen = (Number(String($("#cMargen").value).replace(",", ".")) || 0) / 100; };
     $$(".regla [data-k]").forEach((el) => el.addEventListener("change", () => { leer(); vReglas(); }));
     $$("[data-borrar]").forEach((b) => b.addEventListener("click", () => { leer(); reglasEd.reglas.splice(Number(b.dataset.borrar), 1); vReglas(); }));
     $("#rgNueva").addEventListener("click", () => { leer(); reglasEd.reglas.push({ clave: "regla_" + Date.now().toString(36), cultivo: "", palabras: "", mayor: "n", min: 1, max: 2, ideal: 1.5, pkMin: null, pkMax: null, magnesio: false, texto: "" }); vReglas(); });
