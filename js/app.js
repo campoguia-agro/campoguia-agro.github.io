@@ -822,8 +822,34 @@
     return toks.map((t) => _iaIdx.m.get(t) || [..._iaIdx.m.keys()].filter((k) => k.length >= 5 && (t.startsWith(k) || k.startsWith(t))).map((k) => _iaIdx.m.get(k))[0]).filter(Boolean)
       .filter((r, i, a) => a.indexOf(r) === i); };
   const fmtProp = (v) => (v === null || v === undefined || v === "" ? "—" : L.fmt(Number(v), Math.abs(Number(v)) >= 100 ? 0 : 2));
+  // interpretación para el técnico: solubilidad (log Kow), movimiento (pKa) y adsorción en suelo (Koc; si no hay, Kfoc)
+  const interpIA = (r) => {
+    const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
+    const sol = kow === null ? null : kow < 0 ? ["verde", "Sistémico", "Muy soluble en agua: le cuesta atravesar la cera de la hoja (usar coadyuvante); dentro viaja muy bien en la savia."]
+      : kow < 1 ? ["verde", "Soluble", "Entra con algo de dificultad y se mueve bien por el xilema."]
+      : kow <= 3 ? ["verde", "Equilibrio ideal", "Atraviesa bien la hoja y sube rápido por el xilema."]
+      : kow <= 4 ? ["azul", "Translaminar", "Log Kow 3 a 4: penetra en la hoja y se mueve poco (sistémico local)."]
+      : ["claro-ambar", "Contacto", "Muy afín a las grasas: queda atrapado en la cera de la hoja y no se mueve."];
+    const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
+    const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable: se mueve solo por xilema."]
+      : /base/.test(t) ? ["azul", "Solo xilema", "Base: no hace trampa iónica hacia el floema."]
+      : n < 2.5 ? ["azul", "Xilema + floema moderado", "pKa menor de 2,5: floema moderado si se acidifica el pH de la mezcla."]
+      : n <= 6 ? ["verde", "Floema · trampa iónica", "pKa 2,5 a 6: se mueve por floema y entra a flores y frutos."]
+      : ["azul", "Solo xilema", "pKa mayor de 6: casi no se disocia al pH de la planta; se comporta como no disociable."];
+    const kv = r.koc !== null && r.koc !== undefined && r.koc !== "" ? Number(r.koc) : r.kfoc !== null && r.kfoc !== undefined && r.kfoc !== "" ? Number(r.kfoc) : null;
+    const sue = kv === null ? null : kv < 50 ? ["claro-ambar", "Muy móvil", "Koc menor de 50: no se retiene; riesgo de lavado fuera del bulbo de raíces."]
+      : kv <= 150 ? ["verde", "Ideal para drench", "Koc 50 a 150: queda disponible en el bulbo húmedo de raíces para su absorción."]
+      : kv <= 500 ? ["claro-ambar", "Moderado", "Koc 150 a 500: viable en suelo arenoso o limoso; pierde eficiencia en suelos ricos en materia orgánica."]
+      : ["claro-rojo", "Muy retenido", "Koc mayor de 500: se pega al suelo y la materia orgánica; no recomendado para drench."];
+    return [["Solubilidad", sol], ["Movimiento", mov], ["Suelo (drench)", sue]].filter((x) => x[1]);
+  };
+  const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
+    <b>Solubilidad (log Kow)</b><br>Menor de 0: sistémico; muy soluble en agua, necesita coadyuvante para atravesar la cera, dentro viaja muy bien en la savia<br>0 a 1: soluble; entra con algo de dificultad y se mueve bien por el xilema<br>1 a 3: equilibrio ideal; atraviesa bien la hoja y sube rápido por el xilema<br>3 a 4: penetra en la hoja y se mueve poco (translaminar, sistémico local)<br>Mayor de 4: muy afín a las grasas; queda en la cera de la hoja (contacto)
+    <br><b>Movimiento (pKa)</b><br>Ácido con pKa 2,5 a 6: trampa iónica, se mueve por floema (entra a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
+    <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; riesgo de lavado fuera del bulbo de raíces<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: moderada; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido; no recomendado para drench</details>`;
   const cajaPropsIA = (p) => { if (!esTecnico()) return ""; const rs = propsIA(p); if (!rs.length) return "";
-    return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g · pKa ${h(r.pka || "—")}</div>`).join("")}</details>`; };
+    return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="pi-ia"><div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g · pKa ${h(r.pka || "—")}</div>
+      ${interpIA(r).map(([t, [c, et, tx]]) => `<div class="pi-fila"><span class="pi-lab">${t}</span><span><span class="pill ${c}">${et}</span><br><span class="mini">${tx}</span></span></div>`).join("")}</div>`).join("")}${LEYENDA_IA}</details>`; };
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   function tarjetaProducto(p, rec, etiqueta) {

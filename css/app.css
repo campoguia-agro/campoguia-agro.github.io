@@ -316,4 +316,13 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .seg a{border-radius:9px;padding:10px 6px;font-size:14px;color:var(--suave);min-height:44px;display:flex;align-items:center;justify-content:center;flex:1}.seg a.sel{background:#fff;color:var(--texto);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .info-general p{margin:0;font-size:14.5px;line-height:1.55}.info-general p.punto{padding-left:14px;position:relative}.info-general p.punto:before{content:"•";position:absolute;left:2px;color:var(--verde);font-weight:700}.chips.temas .chip{font-size:14px}
 .props-ia summary{cursor:pointer;color:var(--verde);font-weight:600}.props-ia div{margin-top:3px}
+.pi-ia{border-top:1px solid var(--borde,#e2e6e0);padding-top:8px;margin-top:8px}
+.pi-fila{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;align-items:start;margin-top:6px}
+.pi-lab{font-size:12px;color:var(--suave)}
+.pi-leg{background:#F3F5F0;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:12px;line-height:1.55}
+.pi-leg summary{list-style:none;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.pi-leg summary::-webkit-details-marker{display:none}
+.pi-leg summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 8px;transition:transform .15s}
+.pi-leg[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.pi-leg[open] summary{margin-bottom:6px}
 .act-prods{display:flex;flex-direction:column;gap:2px;border-left:3px solid var(--verde);padding-left:8px}
