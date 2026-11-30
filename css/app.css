@@ -354,3 +354,11 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
   .carrusel>.slide{flex-basis:46%;max-width:520px}
 }
 @media (min-width:1500px){ .lista,.port-grupo{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* Dosis: qué es y para qué sirve (agricultor) y qué controla (técnico) */
+.que-es{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--borde);border-left:4px solid var(--verde);border-radius:10px;padding:10px 12px}
+.que-es b{font-size:15px;color:var(--verde)}
+.que-es p{margin:2px 0 0;font-size:15px;line-height:1.4}
+.que-es ul{margin:4px 0 0;padding-left:20px;font-size:15px;line-height:1.4}
+.que-es li{margin:2px 0}
+.controla{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:3px}
+.pill.blanca{background:#fff;color:var(--verde);border:1px solid var(--verde);white-space:normal}

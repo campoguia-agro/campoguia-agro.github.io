@@ -851,6 +851,101 @@
   const cajaPropsIA = (p) => { if (!esTecnico()) return ""; const rs = propsIA(p); if (!rs.length) return "";
     return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="pi-ia"><div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g · pKa ${h(r.pka || "—")}</div>
       ${interpIA(r).map(([t, [c, et, tx]]) => `<div class="pi-fila"><span class="pi-lab">${t}</span><span><span class="pill ${c}">${et}</span><br><span class="mini">${tx}</span></span></div>`).join("")}</div>`).join("")}${LEYENDA_IA}</details>`; };
+  // ---------------- qué controla cada producto (se calcula con su grupo IRAC/FRAC/HRAC, su categoría y su ficha)
+  // técnico: clase del hongo, aparato bucal de la plaga o tipo de maleza; agricultor: nombres comunes del campo
+  const PLAGA_TEC = { "Masticador": "Masticadores", "Masticador-lamedor": "Masticadores-lamedores", "Picador-chupador": "Picadores-chupadores",
+    "Picador-chupador (quelíceros)": "Ácaros (quelíceros)", "Picador-chupador (estilete)": "Nematodos (estilete)", "Raspador (rádula)": "Moluscos (rádula)" };
+  const PLAGA_AGR = { "Masticador": "gusanos, hormigas, escarabajos y otros insectos que comen las hojas", "Masticador-lamedor": "avispas y murujas que raspan botones, flores y frutos",
+    "Picador-chupador": "chinches, pulgones, cochinillas, queresas y moscas blancas que chupan la savia", "Picador-chupador (quelíceros)": "ácaros (arañitas)",
+    "Picador-chupador (estilete)": "nematodos de la raíz", "Raspador (rádula)": "babosas y caracoles" };
+  const HONGO_TEC = { Oomiceto: "Oomicetos", Ascomiceto: "Ascomicetos", Deuteromiceto: "Deuteromicetos", Basidiomiceto: "Basidiomicetos", Bacteria: "Bacterias" };
+  // similitudes del asesor: ascomicetos = oídios y sarnas; oomicetos = lanchas; deuteromicetos = manchas foliares; basidiomicetos = royas
+  const HONGO_AGR = { Oomiceto: "lanchas", Ascomiceto: "oídios y sarnas", Deuteromiceto: "manchas de las hojas", Basidiomiceto: "royas", Bacteria: "bacterias" };
+  const MALEZA_TEC = { "No selectivo (control total)": "No selectivo (control total)", "Hoja ancha": "Hoja ancha", "Gramíneas": "Gramíneas" };
+  const MALEZA_AGR = { "No selectivo (control total)": "toda la hierba que toca: se aplica dirigido, sin mojar el cultivo", "Hoja ancha": "malezas de hoja ancha", "Gramíneas": "pastos y gramas (hoja angosta)" };
+  const QUE_ES = [
+    [/fungicida preventivo/i, "Es un fungicida preventivo: forma una capa que protege a la planta antes de que entre el hongo. Aplícalo antes de que aparezca la enfermedad."],
+    [/fungic/i, "Es un fungicida: protege y cura a la planta de las enfermedades causadas por hongos."],
+    [/desinfec/i, "Es un desinfectante de suelo y semilla: elimina hongos y bacterias que dañan la raíz y la semilla."],
+    [/acaric/i, "Es un acaricida: controla los ácaros, arañitas muy pequeñas que dejan las hojas amarillas, plateadas o secas."],
+    [/insectic/i, "Es un insecticida: controla los insectos que dañan el cultivo."],
+    [/cebo/i, "Es un cebo: se coloca en el suelo para que la plaga lo coma."],
+    [/herbic/i, "Es un herbicida: elimina las malezas (el monte) que le quitan agua y alimento al cultivo."],
+    [/bioestim/i, "Es un bioestimulante: ayuda a la planta a enraizar, crecer, florecer o recuperarse del estrés."],
+    [/foliar/i, "Es un fertilizante foliar: alimento que se aplica a las hojas para que la planta lo aproveche rápido."],
+    [/ed[aá]fico/i, "Es un fertilizante al suelo: alimento para la planta que se aplica en la tierra, alrededor de la planta."],
+    [/enmienda/i, "Es una enmienda: mejora el suelo, corrige la acidez y aporta calcio y magnesio."],
+    [/coadyuv/i, "Es un coadyuvante: se mezcla en la bomba con los otros productos para que mojen mejor, se peguen a la hoja o el agua quede en buen estado."],
+  ];
+  // la ficha (campo «control») a palabras del agricultor
+  const ficha = (t) => String(t || "").trim()
+    .replace(/\boomicetos?\b/gi, "lanchas").replace(/\bascomicetos?\b/gi, "oídios y sarnas").replace(/\bdeuteromicetos?\b/gi, "manchas de las hojas").replace(/\bbasidiomicetos?\b/gi, "royas").replace(/\blepid[oó]pteros\b/gi, "mariposas y polillas")
+    .replace(/(^|[^\p{L}])(los|las) grupos? de hongos? (de )?/giu, "$1").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+  function controlaDe(p) {
+    const cat = (p && p.categoria) || "", txt = sinTilde([p && p.control, cat, p && p.ingrediente_activo].join(" "));
+    const r = { hongos: [], plagas: [], malezas: [], multi: false, mixto: false };
+    if (!p) return r;
+    if (/fungic|bacteric|desinfec/i.test(cat)) {
+      r.multi = L.esMultisitio(p) || /preventiv/i.test(cat); r.mixto = !r.multi && L.tieneMultisitio(p);
+      r.hongos = L.clasesFuncionales(p);
+      // azufre y otros fungicidas con acción acaricida
+      if (L.coincideGrupos(p, L.CLASES["Picador-chupador (quelíceros)"].grupos).length) r.plagas.push("Picador-chupador (quelíceros)");
+    }
+    if (/insectic|acaric|cebo|nematic|molusc/i.test(cat)) {
+      r.plagas = L.OPC_CLASE.plaga.filter((k) => {
+        if (!L.coincideGrupos(p, L.CLASES[k].grupos).length) return false;
+        // nematodos: solo nematicidas de verdad o productos cuya ficha lo diga (la abamectina foliar no se cuenta)
+        if (k === "Picador-chupador (estilete)") return /nemat/.test(txt) || /oxamil|oxamyl|carbofur|etoprof|ethoprop|fenamif|cadusaf|terbuf|fostiaz|fluopyr|paecilom|purpureoc/.test(txt);
+        // ácaros: acaricidas, o insecticidas cuya ficha menciona ácaros
+        if (k === "Picador-chupador (quelíceros)") return /acaric/i.test(cat) || /acaro/.test(txt);
+        // babosas y caracoles: cebos o productos cuya ficha menciona moluscos
+        if (k === "Raspador (rádula)") return /cebo|molusc/i.test(cat) || /babosa|caracol|molusc/.test(txt);
+        return true; });
+      if (/acaric/i.test(cat) && !r.plagas.includes("Picador-chupador (quelíceros)")) r.plagas.unshift("Picador-chupador (quelíceros)");
+      if (/babosa|caracol|molusc|metaldeh/.test(txt) && !r.plagas.includes("Raspador (rádula)")) r.plagas.push("Raspador (rádula)");
+    }
+    if (/herbic/i.test(cat)) {
+      r.malezas = L.OPC_CLASE.maleza.filter((k) => L.coincideGrupos(p, L.CLASES[k].grupos).length);
+      if (!r.malezas.length) { if (/no\s+selectiv/.test(txt)) r.malezas.push("No selectivo (control total)");
+        else { if (/hoja ancha|hojas anchas/.test(txt)) r.malezas.push("Hoja ancha"); if (/gramine|pasto/.test(txt)) r.malezas.push("Gramíneas"); } }
+    }
+    return r;
+  }
+  const listaY = (xs) => xs.length <= 1 ? xs.join("") : xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1];
+  // panel del agricultor: qué es y para qué sirve, en palabras sencillas (lo que controla va en lista para leerlo rápido)
+  const PLAGA_AGR_CORTO = { "Masticador": "Gusanos, hormigas y escarabajos que comen las hojas", "Masticador-lamedor": "Avispas y murujas que raspan botones, flores y frutos",
+    "Picador-chupador": "Chinches, pulgones, cochinillas y moscas blancas que chupan la savia", "Picador-chupador (quelíceros)": "Ácaros (arañitas)",
+    "Picador-chupador (estilete)": "Nematodos de la raíz", "Raspador (rádula)": "Babosas y caracoles" };
+  const may = (t) => String(t || "").replace(/^\p{Ll}/u, (x) => x.toUpperCase());
+  function cajaQueEs(p) {
+    if (!p || p.id === "_gen") return "";
+    const cat = p.categoria || "", c = controlaDe(p), que = (QUE_ES.find(([re]) => re.test(cat)) || [])[1] || "";
+    const items = [];
+    if (c.multi) items.push("Previene casi todos los hongos: lanchas, oídios, sarnas, manchas de las hojas y royas");
+    else { c.hongos.filter((k) => k !== "Bacteria").forEach((k) => items.push(may(HONGO_AGR[k])));
+      if (c.mixto) items.push("Su parte preventiva protege contra casi todos los hongos"); }
+    if (c.hongos.includes("Bacteria")) items.push(c.multi ? "También ayuda contra las bacterias" : "Bacterias");
+    c.plagas.forEach((k) => items.push(PLAGA_AGR_CORTO[k]));
+    c.malezas.forEach((k) => items.push(k === "No selectivo (control total)" ? "Toda la hierba que toca (aplícalo dirigido, sin mojar el cultivo)" : may(MALEZA_AGR[k])));
+    const plaga = /fungic|bacteric|desinfec|insectic|acaric|cebo|nematic|molusc|herbic/i.test(cat);
+    // sin grupo químico conocido: se usa la ficha del producto, traducida a palabras del campo
+    const sirve = items.length ? `<p>${c.multi ? "" : c.malezas.length && !c.hongos.length && !c.plagas.length ? "Elimina:" : "Controla:"}</p><ul>${items.map((x) => `<li>${h(x)}</li>`).join("")}</ul>`
+      : p.control ? `<p>${h(ficha(p.control) + (/[.!?]$/.test(String(p.control).trim()) ? "" : "."))}</p>` : "";
+    if (!que && !sirve) return "";
+    return `<div class="que-es">${que ? `<div><b>¿Qué es?</b><p>${h(que)}</p></div>` : ""}${sirve ? `<div><b>¿Para qué sirve?</b>${sirve.replace("<p></p>", "")}</div>` : ""}${plaga && items.length ? `<p class="mini" style="margin:0">Confirma en la etiqueta que el producto está registrado para tu cultivo.</p>` : ""}</div>`;
+  }
+  // panel técnico: plagas, hongos o malezas que controla (clase técnica)
+  function cajaControla(p) {
+    if (!p || p.id === "_gen") return "";
+    const c = controlaDe(p), pills = [];
+    if (c.multi) pills.push("Multisitio: todas las clases de hongos");
+    c.hongos.forEach((k) => pills.push(HONGO_TEC[k]));
+    if (c.mixto) pills.push("Multisitio: todas las clases");
+    c.plagas.forEach((k) => pills.push(PLAGA_TEC[k]));
+    c.malezas.forEach((k) => pills.push(MALEZA_TEC[k]));
+    if (!pills.length) return p.control ? `<span class="mini">${/fungic|bacteric|desinfec|insectic|acaric|cebo|nematic|molusc|herbic/i.test(p.categoria || "") ? "Controla" : "Uso"}: <b>${h(String(p.control).replace(/^control (de|para)\s+/i, ""))}</b></span>` : "";
+    return `<div class="controla"><span class="mini">Controla:</span>${pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join("")}</div>`;
+  }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   function tarjetaProducto(p, rec, etiqueta) {
@@ -1573,7 +1668,7 @@
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
           <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>
           ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
-          ${!esTecR && p.control ? `<span class="mini">Sirve para: <b>${h(p.control)}</b></span>` : ""}${cajaPropsIA(p)}</div>`}
+          ${esTecR ? cajaControla(p) : ""}${cajaPropsIA(p)}</div>${esTecR ? "" : cajaQueEs(p)}`}
         ${esTanque && !esTec ? `<div class="mini">Dosis por hectárea: <b>${dh.min !== null ? h(L.rango(dh.min, dh.max, p.unidad + "/ha")) : "sin dosis cargada"}</b>${dh.derivada ? ` (etiqueta: ${h(L.rango(L.dosisDe(p).min, L.dosisDe(p).max, p.unidad))} por tanque de ${TANQUE()} L)` : ""}</div>` : ""}
         ${esTanque && esTec ? `<label class="campo">Dosis por hectárea<span class="unido"><input id="dha" inputmode="decimal" value="${h(dhaElegida !== null ? L.fmt(dhaElegida / fU, 3) : "")}" placeholder="Escribe la dosis"><span>${h(uG)}/ha</span></span>
           <small>${dhaElegida !== null && fU > 1 ? `<b>${h(L.fmt(dhaElegida / fU, 3))} ${h(uG)}/ha = ${h(L.fmt(dhaElegida))} ${h(p.unidad)}/ha</b>. ` : generico ? "Ej. 0,5 L/ha = 500 cc/ha · 1 kg/ha = 1.000 g/ha. " : ""}${generico ? "" : dh.min !== null ? `Recomendada: <b>${h(L.rango(dh.min / fU, dh.max / fU, uG + "/ha"))}</b>${fU > 1 ? ` (${h(L.rango(dh.min, dh.max, p.unidad + "/ha"))})` : ""}. Puedes cambiarla.` : "Este producto no tiene dosis por hectárea cargada: escríbela según la etiqueta."}${n(cc.dha) !== null && dh.min !== null && (n(cc.dha) < dh.min * 0.999 || n(cc.dha) > dh.max * 1.001) ? ` <span style="color:var(--rojo,#b3261e)">Está fuera del rango recomendado.</span>` : ""}</small></label>` : ""}
