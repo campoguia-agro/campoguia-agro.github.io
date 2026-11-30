@@ -275,7 +275,7 @@
   const TANQUE = () => Number(aj("volumen_tanque_l", 200)), BOMBA = () => Number(aj("volumen_bomba_l", 20));
   const volL = () => (ui.vol === "tanque" ? TANQUE() : BOMBA());
   const volTxt = () => (ui.vol === "tanque" ? `tanque de ${TANQUE()} L` : `bomba de ${BOMBA()} L`);
-  const TIPOS = [["plaga", "Plagas"], ["enfermedad", "Enfermedades"], ["maleza", "Malezas"], ["nutricion", "Nutrición"]];
+  const TIPOS = [["general", "General"], ["plaga", "Plagas"], ["enfermedad", "Enfermedades"], ["maleza", "Malezas"], ["nutricion", "Nutrición"]];
   const RIESGO = { bajo: ["riesgo-bajo", "Riesgo bajo de sarna/hongos"], medio: ["riesgo-medio", "Riesgo medio de sarna/hongos"], ligero: ["riesgo-medio", "Riesgo medio de sarna/hongos"], alto: ["riesgo-alto", "Riesgo alto de sarna/hongos"] };
 
   // ------------------------------------------------------------ íconos
@@ -661,8 +661,8 @@
           ${boton("#/plan/" + h(cid), ic.escudo, "Plan sanitario", "Qué aplicar en cada fase", tienePlan)}
           ${boton("#/fertilizacion/" + h(cid), ic.gota, "Plan de fertilización", "Suelo, foliar y enmiendas", tieneFert)}
         </div>
-        <div class="etq" style="margin-top:4px">Problemas del cultivo y su manejo</div>
-        <div class="seg" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="${ui.tipo === k ? "sel" : ""}">${t}</button>`).join("")}</div>
+        <div class="etq" style="margin-top:4px">Información del cultivo, problemas y su manejo</div>
+        <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${t}</button>`).join("")}</div>
         <label class="campo"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar en el manual…"></label>
         <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
       </main>`, "inicio");
@@ -844,6 +844,11 @@
     const c = cultivo(pr.cultivo_id), tipo = (TIPOS.find((t) => t[0] === pr.tipo) || [])[1] || "";
     const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
     const grupos = new Set(recs.map((r) => P(r.producto_id).grupo).filter(Boolean));
+    if (pr.tipo === "general") { // tema informativo del cultivo: texto, sin productos
+      pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · General", q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}<main class="cont">${galeria(pr)}
+        <div class="card info-general">${String(pr.descripcion || "").split(/\n+/).filter((x) => x.trim()).map((x) => /^[-•]\s*/.test(x) ? `<p class="punto">${h(x.replace(/^[-•]\s*/, ""))}</p>` : `<p>${h(x)}</p>`).join("")}${pr.fuente ? `<span class="mini">${/^fuentes?:/i.test(pr.fuente) ? "" : "Fuente: "}${h(pr.fuente)}</span>` : ""}</div>
+        <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(`Hola, tengo una consulta sobre ${pr.nombre.toLowerCase()} en mi cultivo de ${c ? c.nombre : ""}.`))}">${ic.wa}Consultar por WhatsApp</a></main>`, "inicio");
+      conectarGaleria(pr); return; }
     pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
       <main class="cont">
         ${galeria(pr)}
