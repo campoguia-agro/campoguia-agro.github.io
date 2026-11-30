@@ -425,13 +425,29 @@
     "Los Ríos", "Manabí", "Morona Santiago", "Napo", "Orellana", "Pastaza", "Pichincha", "Santa Elena", "Santo Domingo de los Tsáchilas", "Sucumbíos",
     "Tungurahua", "Zamora Chinchipe"];
   const mapaURL = (lat, lon) => `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`;
-  function obtenerUbicacion() {
+  // GPS: escucha la señal unos segundos y se queda con la lectura más precisa (para en cuanto baja de 5 m)
+  function obtenerUbicacion(progreso) {
     return new Promise((ok, mal) => {
       if (!navigator.geolocation) return mal(new Error("Este teléfono no permite obtener la ubicación."));
-      navigator.geolocation.getCurrentPosition(
-        (pos) => ok({ latitud: pos.coords.latitude, longitud: pos.coords.longitude, precision_m: Math.round(pos.coords.accuracy), ubicacion_fecha: new Date().toISOString() }),
-        (e) => mal(new Error(e.code === 1 ? "No diste permiso de ubicación. Actívalo en tu navegador y vuelve a intentar." : "No se pudo obtener la ubicación. Sal a un lugar abierto y vuelve a intentar.")),
-        { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+      let mejor = null, fin = false;
+      const listo = () => { if (fin) return; fin = true; navigator.geolocation.clearWatch(w); clearTimeout(t);
+        mejor ? ok({ latitud: mejor.latitude, longitud: mejor.longitude, precision_m: Math.round(mejor.accuracy), ubicacion_fecha: new Date().toISOString() }) : mal(new Error("No se pudo obtener la ubicación. Sal a un lugar abierto y vuelve a intentar.")); };
+      const w = navigator.geolocation.watchPosition((pos) => {
+        if (!mejor || pos.coords.accuracy < mejor.accuracy) mejor = pos.coords;
+        if (progreso) progreso(Math.round(mejor.accuracy));
+        if (mejor.accuracy <= 5) listo();
+      }, (e) => { if (e.code === 1) { fin = true; navigator.geolocation.clearWatch(w); clearTimeout(t); mal(new Error("No diste permiso de ubicación. Actívalo en tu navegador y vuelve a intentar.")); } },
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+      const t = setTimeout(listo, 20000);
+    });
+  }
+  // mapa satelital para ajustar a mano el punto del lote (Leaflet se carga solo cuando se usa)
+  function cargarLeaflet() {
+    if (window.L_ && window.L_.map) return Promise.resolve(window.L_);
+    return new Promise((ok, mal) => {
+      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "css/leaflet.css"; document.head.appendChild(css);
+      const sc = document.createElement("script"); sc.src = "js/vendor/leaflet.js";
+      sc.onload = () => { window.L_ = window.L; ok(window.L_); }; sc.onerror = () => mal(new Error("Necesitas internet para abrir el mapa.")); document.head.appendChild(sc);
     });
   }
   // bloque reutilizable: botón para guardar la ubicación de la finca
@@ -449,7 +465,7 @@
     b.addEventListener("click", async () => {
       b.disabled = true; $("#ubicEstado").textContent = "Buscando señal GPS…";
       try {
-        const u = await obtenerUbicacion(); Object.assign(destino, u);
+        const u = await obtenerUbicacion((m) => { $("#ubicEstado").textContent = `Mejorando la precisión: ±${m} m… quédate quieto unos segundos.`; }); Object.assign(destino, u);
         $("#ubicEstado").innerHTML = `Guardada: ${u.latitud.toFixed(5)}, ${u.longitud.toFixed(5)} (±${u.precision_m} m) · <a href="${h(mapaURL(u.latitud, u.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a>`;
         if (destino.alGuardar) destino.alGuardar(u);
       } catch (e) { $("#ubicEstado").textContent = e.message; }
@@ -1913,39 +1929,64 @@
   }
 
   // ------------------------------------------------------------ LOTES
+  const ETAPAS_LOTE = ["Inicio", "Desarrollo / crecimiento", "Producción"];
+  const etLote = (l) => l.etapa_txt || ((etapa(l.etapa_id) || {}).nombre) || "";
+  const cultLote = (l) => ((cultivo(l.cultivo_id) || {}).nombre) || l.cultivo_texto || "";
   function formLote(l) {
-    const lo = l || {};
-    const cid = lo.cultivo_id || ui.cultivo || (cultivos()[0] || {}).id;
+    const lo = l || {}, cTxt = cultLote(lo) || (l ? "" : ((cultivo(ui.cultivo) || {}).nombre || ""));
+    const etTxt = lo.etapa_txt || (() => { const e = etapa(lo.etapa_id); if (!e) return ""; const lst = I.etapasLote[lo.cultivo_id] || []; const k = lst.findIndex((x) => x.id === e.id); return k >= 0 ? ETAPAS_LOTE[Math.min(k, 2)] : ""; })();
+    const per = D.sesion.perfil || {};
     return `<form class="card" id="fl">
       <b>${l ? "Editar lote" : "Nuevo lote"}</b>
       <label class="campo">Nombre del lote<input name="nombre" required value="${h(lo.nombre || "Lote " + (D.lotes().length + 1))}"></label>
-      <div class="grid2"><label class="campo">Cultivo<select name="cultivo_id">${cultivos().map((c) => `<option value="${h(c.id)}" ${c.id === cid ? "selected" : ""}>${h(c.nombre)}</option>`).join("")}</select></label>
-      <label class="campo">Etapa actual<select name="etapa_id"><option value="">—</option>${Object.values(I.etapasLote).flat().map((e) => `<option value="${e.id}" data-c="${h(e.cultivo_id)}" ${String(lo.etapa_id) === String(e.id) ? "selected" : ""}>${h(e.nombre)}</option>`).join("")}</select></label></div>
+      <div class="grid2"><div class="campo busca-prod"><label for="loteCult">Cultivo</label><input id="loteCult" name="cultivo_txt" autocomplete="off" placeholder="Escribe el cultivo" value="${h(cTxt)}"><div id="sugLoteC" class="sugerencias" hidden></div></div>
+      <label class="campo">Etapa actual<select name="etapa_txt"><option value="">—</option>${ETAPAS_LOTE.map((e) => `<option ${etTxt === e ? "selected" : ""}>${e}</option>`).join("")}</select></label></div>
+      <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${(lo.provincia || (l ? "" : per.provincia)) === x ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
+      <label class="campo">Sector<input name="sector" value="${h(lo.sector || (l ? "" : per.sector || ""))}" placeholder="Ej. San José"></label></div>
       <div class="grid2"><label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(lo.hectareas !== undefined && lo.hectareas !== null ? lo.hectareas : "")}"></label>
       <label class="campo">N.º de plantas<input name="plantas" inputmode="numeric" value="${h(lo.plantas || "")}"></label></div>
       ${bloqueUbicacion(lo.latitud ? lo : null, { titulo: "Ubicación del lote (opcional)", texto: "Párate dentro del lote y toca el botón para guardar su punto GPS. Funciona sin internet; se envía cuando tengas señal.", boton: lo.latitud ? "Estoy en el lote: actualizar ubicación" : "Estoy en el lote: guardar ubicación" })}
+      ${lo.latitud ? `<div class="card" style="gap:8px"><button type="button" class="btn sec chico" id="ajMapa">Ajustar el punto en el mapa</button><div id="mapaAj" class="mapa-aj" hidden></div><span class="mini" id="ajTxt" hidden>Mueve el marcador o toca el mapa donde está el lote. Se guarda al tocar «Guardar lote».</span></div>` : ""}
       <div class="acciones"><button class="btn" type="submit">Guardar lote</button>${l ? `<button class="btn peligro" type="button" id="borrarLote">Eliminar lote</button>` : `<button class="btn sec" type="button" id="cancelar">Cancelar</button>`}</div>
     </form>`;
   }
   function conectarFormLote(l, despues) {
     const f = $("#fl"); if (!f) return;
-    // solo las etapas del cultivo elegido (en iPhone las opciones ocultas igual se ven, por eso se rehace la lista)
-    const selEt = f.elements.namedItem("etapa_id"), selCu = f.elements.namedItem("cultivo_id");
-    const filtrar = () => { const actual = selEt.value, lista = I.etapasLote[selCu.value] || [];
-      selEt.innerHTML = `<option value="">—</option>` + lista.map((e) => `<option value="${e.id}">${h(e.nombre)}</option>`).join("");
-      selEt.value = lista.some((e) => String(e.id) === String(actual)) ? actual : ""; };
-    filtrar(); selCu.addEventListener("change", filtrar);
+    // cultivo: escribir o elegir uno de los manuales
+    const ic0 = $("#loteCult"), sg = $("#sugLoteC");
+    const pintarC = () => { const t = ic0.value.trim(), r = cultivos().filter((c) => !t || coincideBusqueda(t, sinTilde(c.nombre)));
+      sg.innerHTML = r.map((c) => `<button type="button" data-cn="${h(c.nombre)}"><b>${h(c.nombre)}</b><span>Manual técnico</span></button>`).join(""); sg.hidden = !r.length;
+      $$("[data-cn]", sg).forEach((b) => b.addEventListener("click", () => { ic0.value = b.dataset.cn; sg.hidden = true; })); };
+    ic0.addEventListener("input", pintarC); ic0.addEventListener("focus", pintarC); sg.addEventListener("mousedown", (e) => e.preventDefault()); ic0.addEventListener("blur", () => setTimeout(() => { sg.hidden = true; }, 150));
     const ub = {}; conectarUbicacion(ub);
+    const bm = $("#ajMapa"); if (bm) bm.addEventListener("click", async () => {
+      bm.disabled = true; const div = $("#mapaAj"); div.hidden = false; $("#ajTxt").hidden = false;
+      try { const LF = await cargarLeaflet(), lat = Number(ub.latitud || l.latitud), lon = Number(ub.longitud || l.longitud);
+        const mapa = LF.map(div, { attributionControl: true }).setView([lat, lon], 18);
+        LF.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri" }).addTo(mapa);
+        const mk = LF.marker([lat, lon], { draggable: true, icon: LF.icon({ iconUrl: "css/images/marker-icon.png", iconRetinaUrl: "css/images/marker-icon-2x.png", shadowUrl: "css/images/marker-shadow.png", iconSize: [25, 41], iconAnchor: [12, 41] }) }).addTo(mapa);
+        const fijar = (ll) => { mk.setLatLng(ll); Object.assign(ub, { latitud: ll.lat, longitud: ll.lng, precision_m: Number(ub.precision_m || l.precision_m) || null, ubicacion_fecha: new Date().toISOString() });
+          $("#ubicEstado").textContent = `Ajustada en el mapa: ${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`; };
+        mk.on("dragend", () => fijar(mk.getLatLng())); mapa.on("click", (e) => fijar(e.latlng));
+      } catch (er) { div.hidden = true; toast(er.message); bm.disabled = false; }
+    });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       const gps = ub.latitud ? { latitud: ub.latitud, longitud: ub.longitud, precision_m: ub.precision_m, ubicacion_fecha: ub.ubicacion_fecha } : {};
-      const lote = D.guardarLote(Object.assign({}, l || {}, gps, { nombre: f.nombre.value.trim() || "Lote", cultivo_id: f.cultivo_id.value, etapa_id: f.etapa_id.value ? Number(f.etapa_id.value) : null,
+      const txt = f.cultivo_txt.value.trim(), cm = cultivos().find((c) => sinTilde(c.nombre) === sinTilde(txt) || sinTilde(c.id) === sinTilde(txt));
+      const etx = f.etapa_txt.value, k = ETAPAS_LOTE.indexOf(etx), lst = cm ? I.etapasLote[cm.id] || [] : [];
+      const lote = D.guardarLote(Object.assign({}, l || {}, gps, { nombre: f.nombre.value.trim() || "Lote", cultivo_id: cm ? cm.id : null, cultivo_texto: txt || null,
+        etapa_txt: etx || null, etapa_id: k >= 0 && lst.length ? Number(lst[Math.min(k, lst.length - 1)].id) : null, provincia: f.provincia.value || null, sector: f.sector.value.trim() || null,
         hectareas: f.hectareas.value ? Number(f.hectareas.value.replace(",", ".")) : null, plantas: f.plantas.value ? parseInt(f.plantas.value, 10) : null }));
       toast("Lote guardado"); despues(lote);
     });
     const c = $("#cancelar"); if (c) c.addEventListener("click", () => despues(null));
     const b = $("#borrarLote"); if (b) b.addEventListener("click", async () => { if (await UI.confirmar("¿Eliminar este lote? Sus registros dejarán de verse.", { ok: "Eliminar", peligro: true })) { D.borrarLote(l.id); location.hash = "#/lotes"; } });
   }
+  // costo por ha: perennes en los últimos 12 meses (por año); cíclicos, todo lo registrado del ciclo
+  function costoHaLote(l, regs) { const ha = Number(l.hectareas) || 0; if (!ha) return null; const c = cultivo(l.cultivo_id), ciclo = c && c.req_periodo === "ciclo";
+    const desde = ciclo ? "" : L.sumarDias(hoy(), -365), rs = regs.filter((r) => r.lote_id === l.id && !r.borrado && (!desde || r.fecha >= desde));
+    const t = L.resumenCostos(rs).total; return t ? { v: t / ha, per: ciclo ? "por ciclo" : "por año" } : null; }
   function vLotes(q) {
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
     const nuevo = q.nuevo === "1" || !lotes.length;
@@ -1959,16 +2000,17 @@
         ${op1() && lotes.length ? `<div class="op1-resumen-lotes"><div><b>${lotes.length}</b><span>lote${lotes.length === 1 ? "" : "s"}</span></div><div><b>${L.fmt(totalHa)} ha</b><span>sembradas</span></div><div><b>${dinero(L.resumenCostos(regs).total)}</b><span>costo</span></div></div>` : ""}
         <div class="fila" ${op1() ? "hidden" : ""}><div class="etq">${lotes.length} lote${lotes.length === 1 ? "" : "s"}${totalHa ? " · " + L.fmt(totalHa) + " ha" : ""}</div>${!nuevo ? `<a class="btn sec chico" href="#/lotes?nuevo=1">+ Nuevo lote</a>` : ""}</div>
         <div class="lista">${lotes.map((l) => {
-          const ult = regs.find((r) => r.lote_id === l.id), et = etapa(l.etapa_id), c = cultivo(l.cultivo_id);
+          const ult = regs.find((r) => r.lote_id === l.id), et = etLote(l) ? { nombre: etLote(l) } : null, c = cultivo(l.cultivo_id) || (l.cultivo_texto ? { id: "", nombre: l.cultivo_texto } : null);
+          const cHa = costoHaLote(l, regs);
           const enCar = al.some((a) => a.tipo === "carencia" && a.lote_id === l.id);
           const costoLote = L.resumenCostos(regs.filter((r) => r.lote_id === l.id)).total;
           if (op1()) return `<div class="card op1-lote">
             <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></span></a>
-            <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote)}</span></div>
+            <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div>
             <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar actividad</a><a class="btn sec chico" href="#/lote/${h(l.id)}">Ver costos</a></div></div>`;
           return `<a class="card" href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit">
             <div class="fila"><b style="font-size:16px">${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${l.plantas ? " · " + L.fmt(l.plantas, 0) + " pl" : ""}</span></div>
-            <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.latitud ? `<span class="pill gris">GPS ✓</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote || 0)}</span></div></a>`;
+            <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.latitud ? `<span class="pill gris">GPS ✓</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote || 0)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div></a>`;
         }).join("")}</div>
         ${op1() && !nuevo ? `<a class="op1-agregar" href="#/lotes?nuevo=1">+ Agregar otro lote</a>` : ""}
         ${lotes.length && !op1() ? `<a class="btn" href="#/registrar">+ Registrar aplicación</a>` : ""}
@@ -2018,8 +2060,28 @@
     const d = Number(r.dias_trabajo) || 1;
     return `Mano de obra: ${dinero(r.costo_mano_obra)} (${L.fmt(Number(r.personas) || 0)} persona${Number(r.personas) === 1 ? "" : "s"} × ${dinero(r.pago_diario)} × ${L.fmt(d)} día${d === 1 ? "" : "s"})`;
   }
+  const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">Registros</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">Próximas actividades</a></div>`;
+  // próximas actividades del lote: la última fecha «próxima» que se puso al registrar cada actividad (y producto o labor)
+  function vLoteProx(l) {
+    const rs = D.registros().filter((r) => r.lote_id === l.id && !r.borrado).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    const vistos = new Set(), items = [];
+    rs.forEach((r) => { const k = r.actividad + "|" + (L.grupoActividad(r.actividad) === "labor" ? r.producto_nombre || "" : ""); if (vistos.has(k)) return; vistos.add(k);
+      if (r.proxima_fecha) items.push({ r, dias: L.diasEntre(hoy(), r.proxima_fecha), cada: L.diasEntre(r.fecha, r.proxima_fecha) }); });
+    items.sort((a, b) => a.dias - b.dias);
+    const ico = (a) => (/Fumig|Herbic/.test(a) ? ic.gota : /Fertil|Enmienda/.test(a) ? ic.hoja : ic.calc);
+    pintar(`${barra(l.nombre, [cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", etLote(l)].filter(Boolean).join(" · "), "#/lotes")}
+      <main class="cont">${tabsLote(l, "prox")}
+        <div class="lista">${items.map(({ r, dias, cada }) => `<div class="card" style="gap:4px;flex-direction:row;align-items:center;justify-content:space-between">
+          <div style="display:flex;gap:10px;align-items:center;min-width:0"><span style="color:var(--verde)">${ico(r.actividad)}</span><div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14.5px">${h(r.actividad)}${r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b>
+          <span class="mini">${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""} · última: ${h(fechaCorta(r.fecha))}</span></div></div>
+          <span class="pill ${dias < 0 ? "claro-ambar" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></div>`).join("")
+          || `<div class="vacio">No hay actividades programadas. Al registrar una actividad marca «Recordarme la próxima» y pon en cuántos días.</div>`}</div>
+        <a class="btn" href="#/registrar?lote=${h(encodeURIComponent(l.id))}">+ Registrar actividad</a>
+      </main>`, "lotes");
+  }
   function vLote(id, q) {
     const l = D.lotes().find((x) => x.id === id); if (!l) return vNoEncontrado();
+    if (q.v === "prox") return vLoteProx(l);
     const desde = esFecha(q.d) ? q.d : "", hasta = esFecha(q.h) ? q.h : "";
     const todosLote = D.registros().filter((r) => r.lote_id === id && !r.borrado);
     const todos = todosLote.filter((r) => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
@@ -2028,7 +2090,7 @@
     const regs = todos.filter((r) => filtro === "todo" ? true : filtro === "fum" ? g(r) === "fumigacion" : filtro === "fer" ? g(r) === "fertilizacion" : filtro === "otra" ? g(r) === "otra" : Number(r.costo_mano_obra) > 0);
     const url = (cambios) => { const o = Object.assign({ f: filtro === "todo" ? "" : filtro, d: desde, h: hasta }, cambios); return `#/lote/${encodeURIComponent(id)}?` + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"); };
     const per = periodos(), perSel = per.find(([d0, h0]) => d0 === desde && h0 === hasta);
-    const rc = L.resumenCostos(todos), et = etapa(l.etapa_id), c = cultivo(l.cultivo_id), ha = Number(l.hectareas) || 0;
+    const rc = L.resumenCostos(todos), et = etLote(l) ? { nombre: etLote(l) } : null, c = cultLote(l) ? { nombre: cultLote(l) } : null, ha = Number(l.hectareas) || 0;
     const colores = ["#1F5E3B", "#7FB08F", "#C9A574", "#163C5C", "#B0306A", "#4A5650", "#8A6D3B", "#5B7FA6"];
     const acts = Object.entries(rc.por).filter(([, v]) => v.costo > 0).sort((a, b) => b[1].costo - a[1].costo);
     const fechas = todos.map((r) => r.fecha).sort();
@@ -2048,7 +2110,7 @@
       </div>`;
     };
     pintar(`${barra(l.nombre, [c && c.nombre, ha ? L.fmt(ha) + " ha" : "", et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
-      <main class="cont">
+      <main class="cont">${tabsLote(l, "reg")}
         <section class="card" style="gap:8px">
           <div class="etq">Periodo</div>
           <div class="chips">${per.map(([d0, h0, t]) => `<a class="chip ${perSel && perSel[2] === t ? "sel" : ""}" href="${h(url({ d: d0, h: h0 }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
@@ -2064,7 +2126,7 @@
           ${rc.total > 0 ? `<div class="barra-costos" aria-hidden="true">${acts.map(([k, v], i) => `<span style="width:${(v.costo / rc.total) * 100}%;background:${colores[i % colores.length]}"></span>`).join("")}</div>` : ""}
           ${acts.map(([k, v], i) => `<div class="fila" style="font-size:13.5px"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${colores[i % colores.length]};flex-shrink:0"></span>${h(k)}</span><b>${dinero(v.costo)}</b></div>`).join("") || `<span class="mini">${desde || hasta ? "No hay registros con costos en este periodo." : "Aún no hay registros con costos en este lote."}</span>`}
         </section>
-        <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
+        <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
         <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
         <div class="chips">${FILTROS_LOTE.map(([k, t]) => `<a class="chip ${filtro === k ? "sel" : ""}" href="${h(url({ f: k === "todo" ? "" : k }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${regs.length} registro${regs.length === 1 ? "" : "s"}</span><span>${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b></span></div>` : ""}
@@ -2079,7 +2141,23 @@
   }
 
   // ------------------------------------------------------------ REGISTRAR APLICACIÓN
-  const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Otra"];
+  const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Máquinas y equipos", "Otra"];
+  const esMaq = (a) => a === "Máquinas y equipos";
+  const esSacos = (a) => a === "Fertilización al suelo" || a === "Enmienda"; // se registra la cantidad (sacos o kg), no la dosis
+  // lista propia de sugerencias bajo un cuadro de texto (no la del teclado): portafolio + otras marcas
+  function sugerirProducto(inp, fert, alElegir) {
+    const caja = document.createElement("div"); caja.className = "sugerencias"; caja.hidden = true; inp.parentNode.style.position = "relative"; inp.parentNode.appendChild(caja);
+    inp.setAttribute("autocomplete", "off");
+    const lista = () => (I.c.productos || []).filter((p) => p.activo !== false && (!fert || /fertiliz|enmienda|bioestim/i.test(p.categoria || ""))).map((p) => ({ nombre: p.nombre, sub: [p.categoria, p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · ") }))
+      .concat((fert ? fertOtros() : otrasMarcas()).map((x) => ({ nombre: x.nombre, sub: "Otra marca" + (x.concentracion || x.ingrediente_activo ? " · " + (x.concentracion || x.ingrediente_activo) : "") })));
+    const pintarS = () => { const t = inp.value.trim(); if (t.length < 2) { caja.hidden = true; return; }
+      const r = lista().filter((x) => coincideBusqueda(t, sinTilde(x.nombre + " " + x.sub))).slice(0, 7);
+      const exacto = r.some((x) => sinTilde(x.nombre) === sinTilde(t));
+      caja.innerHTML = r.map((x) => `<button type="button" data-n="${h(x.nombre)}"><b>${h(x.nombre)}</b><span>${h(x.sub)}</span></button>`).join("") + (exacto ? "" : `<button type="button" data-n="${h(t)}" data-nuevo="1"><b>Usar «${h(t)}»</b><span>No está en la lista: se guarda como otra marca</span></button>`);
+      caja.hidden = false;
+      $$("button", caja).forEach((b) => b.addEventListener("click", () => { inp.value = b.dataset.n; caja.hidden = true; inp.dispatchEvent(new Event("change")); if (alElegir) alElegir(b.dataset.n, !!b.dataset.nuevo); })); };
+    inp.addEventListener("input", pintarS); caja.addEventListener("mousedown", (e) => e.preventDefault()); inp.addEventListener("blur", () => setTimeout(() => { caja.hidden = true; }, 150));
+  }
   const CLIMAS = ["Despejado", "Nublado", "Soleado", "Llovizna"];
   const LABORES = ["Poda", "Deshierbe manual", "Limpieza de plantas", "Polinización", "Amarre y tutoreo", "Raleo de frutos", "Embolsado de frutos", "Cosecha", "Riego", "Siembra", "Mantenimiento de postes"];
   const esLabor = (a) => a === "Labor cultural";
@@ -2112,7 +2190,7 @@
     if (ed) {
       Object.assign(st, { actividad: ed.actividad || "Otra", clima: ed.clima || "", objetivo: ed.objetivo || "", aplicador: ed.aplicador || "",
         personas: ed.personas !== null && ed.personas !== undefined ? String(ed.personas) : "", pago: ed.pago_diario !== null && ed.pago_diario !== undefined ? String(ed.pago_diario) : "",
-        diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "",
+        diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "", equipo: esMaq(ed.actividad) ? ed.producto_nombre || "" : "", costoMaq: esMaq(ed.actividad) && ed.costo !== null && ed.costo !== undefined ? String(ed.costo) : "", tipoGasto: esMaq(ed.actividad) ? ed.objetivo || "Mantenimiento" : undefined,
         lineas: [{ producto_id: ed.producto_id, producto_nombre: ed.producto_nombre || "", dosis: ed.dosis, unidad: ed.unidad || "", costo: ed.costo !== null && ed.costo !== undefined ? ed.costo : "", manual: true }] });
     }
     const loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
@@ -2121,16 +2199,19 @@
       const p = P(x.producto_id);
       return `<div class="card" data-l="${i}" style="gap:8px;background:#FAFBF8">
         <div class="fila"><b style="font-size:13.5px">${ed ? "Producto" : "Producto " + (i + 1)}</b>${st.lineas.length > 1 && !ed ? `<button type="button" class="icono-btn" data-quitar="${i}" aria-label="Quitar producto ${i + 1}">✕</button>` : ""}</div>
-        <label class="campo"><span class="sr">Producto</span><input data-k="producto_nombre" list="lista-productos" autocomplete="off" placeholder="Escribe el nombre del producto" value="${h(x.producto_nombre || (p ? p.nombre : ""))}"></label>
-        <div class="grid2"><label class="campo">Dosis<input data-k="dosis" inputmode="decimal" value="${h(x.dosis !== undefined && x.dosis !== null ? Math.round(x.dosis * 100) / 100 : "")}"></label>
+        <div class="campo busca-prod"><span class="sr">Producto</span><input data-k="producto_nombre" autocomplete="off" placeholder="${esSacos(st.actividad) ? "¿Qué fertilizante aplicaste?" : "Escribe el nombre del producto"}" value="${h(x.producto_nombre || (p ? p.nombre : ""))}"></div>
+        ${esSacos(st.actividad) ? `<div class="grid2"><label class="campo">Cantidad aplicada<input data-k="dosis" inputmode="decimal" value="${h(x.dosis !== undefined && x.dosis !== null ? x.dosis : "")}" placeholder="Ej. 3"></label>
+        <label class="campo">Unidad<select data-k="unidad">${["sacos de 50 kg", "kg"].map((u) => `<option ${(x.unidad || "sacos de 50 kg") === u ? "selected" : ""}>${u}</option>`).join("")}</select></label></div>
+        <label class="campo">Costo total $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label>` : `<div class="grid2"><label class="campo">Dosis<input data-k="dosis" inputmode="decimal" value="${h(x.dosis !== undefined && x.dosis !== null ? Math.round(x.dosis * 100) / 100 : "")}"></label>
         <label class="campo">Unidad<input data-k="unidad" list="unidades" value="${h(x.unidad || (p ? (p.modo_aplicacion === "suelo_ha" ? "g/planta" : (p.unidad || "cc") + "/bomba") : ""))}"></label></div>
         <div class="grid2"><label class="campo">Total usado<span class="unido"><input data-k="total" inputmode="decimal" value="${h(x.total !== undefined && x.total !== null ? Math.round(x.total) : "")}"><span>${p ? (p.modo_aplicacion === "tanque" ? h(p.unidad || "cc") : "g") : ""}</span></span></label>
-        <label class="campo">Costo $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label></div>
+        <label class="campo">Costo $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label></div>`}
         ${p && p.carencia_dias ? `<span class="mini">Carencia: ${h(p.carencia_dias)} días</span>` : ""}
       </div>`;
     }
+    let primera = true;
     function pintarForm() {
-      const lab = esLabor(st.actividad);
+      const y0 = window.scrollY, lab = esLabor(st.actividad) || esMaq(st.actividad);
       pintar(`${barra(ed ? "Editar registro" : "Nuevo registro", "Actividades y costos de la finca", volver)}
         <form class="cont" id="fr" novalidate>
           <datalist id="lista-productos">${(I.c.productos || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${h(p.nombre)}">`).join("")}</datalist>
@@ -2141,8 +2222,10 @@
           <div class="campo">Actividad<div class="chips" role="group" aria-label="Actividad">${ACTIVIDADES.concat(ACTIVIDADES.includes(st.actividad) ? [] : [st.actividad]).map((a) => `<button type="button" class="chip ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${h(a)}</button>`).join("")}</div></div>
           <label class="campo">Objetivo de la ${lab ? "labor" : "aplicación"}<input name="objetivo" list="objetivos" autocomplete="off" value="${h(st.objetivo || "")}" placeholder="${lab ? "Ej. Sanidad del cultivo" : L.grupoActividad(st.actividad) === "fertilizacion" ? "Ej. Floración" : "Ej. Control de avispas"}"><small>Opcional. Escribe para qué la hiciste.</small></label>
           <datalist id="objetivos">${objetivosPara(st.actividad, loteSel).map((x) => `<option value="${h(x)}">`).join("")}</datalist>
-          ${lab ? `<label class="campo">¿Qué labor hiciste?<input name="labor" list="labores" autocomplete="off" placeholder="Ej. Poda, deshierbe, cosecha" value="${h(st.labor || "")}"></label>` : `
-          <label class="campo">¿Cuántas bombas o tanques aplicaste?<span class="unido"><input name="cargas" inputmode="decimal" value="${h(st.cargas || "")}" placeholder="Ej. 10"><span>cargas</span></span><small>${ed ? "Llénalo solo si quieres recalcular el total y el costo." : "Con esto se calcula el total usado y el costo de cada producto."}</small></label>
+          ${esMaq(st.actividad) ? `<label class="campo">¿Qué máquina o equipo?<input name="equipo" autocomplete="off" placeholder="Ej. Motoguadaña, bomba de mochila, motofumigadora" value="${h(st.equipo || "")}"></label>
+          <div class="campo">Tipo de gasto<div class="chips">${["Compra", "Mantenimiento", "Reparación", "Combustible", "Repuestos"].map((t) => `<button type="button" class="chip ${(st.tipoGasto || "Mantenimiento") === t ? "sel" : ""}" data-tg="${t}">${t}</button>`).join("")}</div></div>
+          <label class="campo">Costo $<input name="costoMaq" inputmode="decimal" value="${h(st.costoMaq || "")}" placeholder="0,00"></label>` : lab ? `<label class="campo">¿Qué labor hiciste?<input name="labor" list="labores" autocomplete="off" placeholder="Ej. Poda, deshierbe, cosecha" value="${h(st.labor || "")}"></label>` : `
+          ${esSacos(st.actividad) ? "" : `<label class="campo">¿Cuántas bombas o tanques aplicaste?<span class="unido"><input name="cargas" inputmode="decimal" value="${h(st.cargas || "")}" placeholder="Ej. 10"><span>cargas</span></span><small>${ed ? "Llénalo solo si quieres recalcular el total y el costo." : "Con esto se calcula el total usado y el costo de cada producto."}</small></label>`}
           <div class="etq">Productos aplicados</div>
           <div class="lista" id="lineas">${st.lineas.map(linea).join("")}</div>
           ${ed ? "" : `<button type="button" class="btn sec chico" id="masLinea">+ Agregar otro producto de la mezcla</button>`}`}
@@ -2164,6 +2247,7 @@
           <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
           <button class="btn" type="submit">${ed ? "Guardar cambios" : "Guardar registro"}</button>
         </form>`, "lotes");
+      if (!primera) window.scrollTo(0, y0); primera = false; // al agregar o quitar productos la pantalla no salta
       conectarForm();
     }
     function leerLineas() {
@@ -2171,9 +2255,12 @@
     }
     function conectarForm() {
       const f = $("#fr");
+      $$("[data-tg]").forEach((b) => b.addEventListener("click", () => { st.tipoGasto = b.dataset.tg; $$("[data-tg]").forEach((x) => x.classList.toggle("sel", x === b)); }));
+      $$("#lineas [data-l]").forEach((card) => { const inp = $('[data-k="producto_nombre"]', card), i = Number(card.dataset.l);
+        sugerirProducto(inp, esSacos(st.actividad), (nom, nuevo) => { st.lineas[i].nuevaMarca = nuevo; }); });
       $$("[data-act]").forEach((b) => b.addEventListener("click", () => {
-        leerLineas(); const antes = esLabor(st.actividad); st.actividad = b.dataset.act;
-        if (antes !== esLabor(st.actividad)) { guardarCampos(); pintarForm(); restaurarCampos(); return; }
+        leerLineas(); const forma = (a) => (esMaq(a) ? "m" : esLabor(a) ? "l" : esSacos(a) ? "s" : "p"), antes = forma(st.actividad); st.actividad = b.dataset.act;
+        if (antes !== forma(st.actividad)) { guardarCampos(); pintarForm(); restaurarCampos(); return; }
         $$("[data-act]").forEach((x) => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); });
         refrescarObjetivos();
       }));
@@ -2200,7 +2287,7 @@
       $$("[data-quitar]").forEach((b) => b.addEventListener("click", () => { leerLineas(); st.lineas.splice(Number(b.dataset.quitar), 1); guardarCampos(); pintarForm(); restaurarCampos(); }));
       $$("#lineas [data-l]").forEach((card) => {
         const i = Number(card.dataset.l);
-        $('[data-k="producto_nombre"]', card).addEventListener("change", (e) => { leerLineas(); const p = porNombre(e.target.value); st.lineas[i].producto_id = p ? p.id : null; if (p && !st.lineas[i].dosis) { const d = L.dosisDe(p); st.lineas[i].dosis = d.modo === "tanque" && d.min !== null ? d.min * BOMBA() / TANQUE() : d.min; st.lineas[i].unidad = d.modo === "tanque" ? p.unidad + "/bomba" : d.modo === "sitio" ? "g/planta" : "kg/ha"; } st.lineas[i].costo = costoAuto(st.lineas[i].producto_id, st.lineas[i].total); guardarCampos(); pintarForm(); restaurarCampos(); });
+        $('[data-k="producto_nombre"]', card).addEventListener("change", (e) => { leerLineas(); const p = porNombre(e.target.value); st.lineas[i].producto_id = p ? p.id : null; if (p && !st.lineas[i].dosis && !esSacos(st.actividad)) { const d = L.dosisDe(p); st.lineas[i].dosis = d.modo === "tanque" && d.min !== null ? d.min * BOMBA() / TANQUE() : d.min; st.lineas[i].unidad = d.modo === "tanque" ? p.unidad + "/bomba" : d.modo === "sitio" ? "g/planta" : "kg/ha"; } st.lineas[i].costo = costoAuto(st.lineas[i].producto_id, st.lineas[i].total); guardarCampos(); pintarForm(); restaurarCampos(); });
         $('[data-k="total"]', card).addEventListener("input", (e) => { const x = st.lineas[i]; x.total = e.target.value; if (!x.manual) { x.costo = costoAuto(x.producto_id, String(e.target.value).replace(",", ".")); $('[data-k="costo"]', card).value = x.costo; } });
         $('[data-k="costo"]', card).addEventListener("input", () => { st.lineas[i].manual = true; });
       });
@@ -2209,9 +2296,17 @@
         const err = $("#err");
         if (!f.lote.value) { err.textContent = "Elige el lote."; return; }
         st.lineas.forEach((x) => { const p = porNombre(x.producto_nombre); x.producto_id = p ? p.id : null; });
-        const lab = esLabor(st.actividad);
+        const maq = esMaq(st.actividad), lab = esLabor(st.actividad) || maq;
         const lineas = lab ? [] : st.lineas.filter((x) => String(x.producto_nombre || "").trim());
-        if (lab && !f.labor.value.trim()) { err.textContent = "Escribe qué labor hiciste."; return; }
+        if (maq && !f.equipo.value.trim()) { err.textContent = "Escribe qué máquina o equipo."; return; }
+        if (!maq && lab && !f.labor.value.trim()) { err.textContent = "Escribe qué labor hiciste."; return; }
+        // productos que no están en la lista: quedan como otras marcas para todos los usuarios
+        lineas.forEach((x) => { const nom = String(x.producto_nombre || "").trim(); if (!nom || porNombre(nom)) return;
+          const fert = esSacos(st.actividad), ya = (fert ? fertOtros() : otrasMarcas()).some((o) => sinTilde(o.nombre) === sinTilde(nom));
+          if (!ya && D.reportarProducto) { try { D.reportarProducto(fert ? { nombre: nom, tipo: "fertilizante" } : { nombre: nom }); } catch (er) {} } });
+        // fertilización al suelo: costo por sacos si no se escribió
+        if (esSacos(st.actividad)) lineas.forEach((x) => { if (String(x.costo || "").trim()) return; const p = porNombre(x.producto_nombre), c = Number(String(x.dosis || "").replace(",", "."));
+          if (p && p.pvp && c > 0) x.costo = (Math.round((/kg/.test(x.unidad || "") && !/sacos/.test(x.unidad || "") ? c / 50 : c) * Number(p.pvp) * 100) / 100).toFixed(2); });
         if (!lab && !lineas.length && st.actividad !== "Otra") { err.textContent = "Escribe al menos un producto."; return; }
         const mo = L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value);
         if (f.personas.value.trim() && mo === null) { err.textContent = "Para la mano de obra llena personas, pago diario y días con números."; return; }
@@ -2220,7 +2315,8 @@
         S.set("ultimo_aplicador", f.aplicador.value); if (dias) S.set("ultimos_dias", dias); if (f.pago.value.trim()) S.set("ultimo_pago", f.pago.value.trim());
         const base = { lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: st.actividad, objetivo: f.objetivo.value.trim() || null, aplicador: f.aplicador.value.trim() || null, clima: st.clima, observaciones: f.obs.value.trim() || null };
         const manoObra = mo !== null ? { personas: n(f.personas.value), pago_diario: n(f.pago.value), dias_trabajo: n(f.diasT.value) || 1, costo_mano_obra: mo } : {};
-        const lista = (lineas.length ? lineas : [lab ? { producto_nombre: f.labor.value.trim() } : {}]).map((x, i) => {
+        if (maq) { base.objetivo = st.tipoGasto || "Mantenimiento"; }
+        const lista = (lineas.length ? lineas : [maq ? { producto_nombre: f.equipo.value.trim(), costo: f.costoMaq.value } : lab ? { producto_nombre: f.labor.value.trim() } : {}]).map((x, i) => {
           const p = lab ? null : P(x.producto_id);
           return Object.assign({}, base, { producto_id: p ? Number(p.id) : null, producto_nombre: p ? p.nombre : (String(x.producto_nombre || "").trim() || null), dosis: n(x.dosis), unidad: x.unidad || null, costo: n(x.costo),
             carencia_hasta: p && p.carencia_dias ? L.sumarDias(base.fecha, p.carencia_dias) : null, proxima_fecha: i === 0 && dias ? L.sumarDias(base.fecha, dias) : null }, i === 0 ? manoObra : {});
@@ -2240,7 +2336,7 @@
     let campos = {};
     function guardarCampos() {
       const f = $("#fr"); if (!f) return;
-      if (f.cargas) st.cargas = f.cargas.value; if (f.labor) st.labor = f.labor.value;
+      if (f.cargas) st.cargas = f.cargas.value; if (f.labor) st.labor = f.labor.value; if (f.equipo) { st.equipo = f.equipo.value; st.costoMaq = f.costoMaq.value; }
       st.objetivo = f.objetivo.value; st.aplicador = f.aplicador.value; st.personas = f.personas.value; st.pago = f.pago.value; st.diasT = f.diasT.value;
       campos = { lote: f.lote.value, fecha: f.fecha.value, obs: f.obs.value, rec: f.rec.checked, dias: f.dias.value };
     }
