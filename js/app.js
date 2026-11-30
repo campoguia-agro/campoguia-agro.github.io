@@ -1879,6 +1879,9 @@
     const cargas = num(ui.mezclaCargas || "1");
     const haSuelo = num(ui.mezclaHa || D.sesion.perfil.hectareas || "1");
     const pha = num(ui.recPha);
+    // con tanque se pide cuántos tanques se usan en 1 ha; internamente se guarda el total (tanques/ha × hectáreas)
+    const esTq = ui.vol === "tanque", tqHa = haSuelo > 0 ? cargas / haSuelo : cargas;
+    const coma = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
     const haySuelo = sueloM.length > 0, hayTanque = tanqueM.length > 0;
     // vía de aplicación de cada producto (técnico): follaje, drench al suelo o al suelo
     const VIAS = ["Foliar", "Drench al suelo", "Al suelo (voleo / corona)"];
@@ -1928,7 +1931,7 @@
     pintar(`${barra(tec ? "Recetar" : "Mi receta", tec ? "Asesoría propia" : "Compatibilidad, orden y costos", "#/")}
       <main class="cont">
         ${segRec}
-        ${!tec && op1() && !ui.recEditar ? sec(1, "Mis datos", `<div class="op1-resumen"><span>${h([lote ? lote.nombre : "", (cultivo(cultSel) || {}).nombre || "", L.fmt(haSuelo, 2) + " ha", pha ? L.fmt(pha, 0) + " pl/ha" : "", (ui.vol === "tanque" ? "Tanque " + TANQUE() : "Bomba " + BOMBA()) + " L × " + L.fmt(cargas, 1)].filter(Boolean).join(" · "))}</span><button type="button" class="btn sec chico" id="recEdit">Editar</button></div>`) :
+        ${!tec && op1() && !ui.recEditar ? sec(1, "Mis datos", `<div class="op1-resumen"><span>${h([lote ? lote.nombre : "", (cultivo(cultSel) || {}).nombre || "", L.fmt(haSuelo, 2) + " ha", pha ? L.fmt(pha, 0) + " pl/ha" : "", esTq ? L.fmt(tqHa, 1) + " tanques de " + TANQUE() + " L por ha" : "Bomba " + BOMBA() + " L × " + L.fmt(cargas, 1)].filter(Boolean).join(" · "))}</span><button type="button" class="btn sec chico" id="recEdit">Editar</button></div>`) :
         sec(1, tec ? "Datos del agricultor" : "Mis datos", `
           ${tec ? `<div class="grid2"><label class="campo">Agricultor<input id="recAgr" value="${h(ui.recAgr || "")}" placeholder="Nombre"></label>
             <label class="campo">Cultivo / lote<input id="recCult" value="${h(ui.recCult || "")}" placeholder="Ej. Pitahaya, lote 2"></label></div>`
@@ -1937,7 +1940,8 @@
           <div class="grid2"><label class="campo">Hectáreas<input id="haSuelo" inputmode="decimal" value="${h(ui.mezclaHa || D.sesion.perfil.hectareas || "1")}"></label>
           <label class="campo">Plantas por ha<input id="recPha" inputmode="numeric" value="${h(ui.recPha || "")}" placeholder="Ej. 1600"></label></div>
           ${segVol()}
-          <label class="campo">${ui.vol === "tanque" ? "Tanques de " + TANQUE() : "Bombas de " + BOMBA()} L a aplicar<span class="unido"><input id="cargas" inputmode="decimal" value="${h(ui.mezclaCargas || "1")}"><span>${ui.vol === "tanque" ? "tanques" : "bombas"}</span></span></label>
+          ${esTq ? `<label class="campo"><span>Tanques de ${TANQUE()} L usados en 1 ha <button type="button" class="info-i" data-info="Escribe cuántos tanques de ${TANQUE()} L gastas para fumigar bien 1 hectárea de tu cultivo, mojando todas las plantas sin que escurra (ej. 2 tanques = ${L.fmt(TANQUE() * 2)} L por ha). Depende del tamaño de las plantas y del equipo: plantas pequeñas o recién sembradas usan menos; plantas grandes o en producción usan más. Pon siempre lo de 1 ha, aunque tu lote sea más grande o más pequeño: con este dato y las hectáreas, la app calcula cuántos tanques aplicarás en total, cuánto producto comprar y su costo." aria-label="Ayuda">i</button></span><span class="unido"><input id="cargasHa" inputmode="decimal" value="${h(coma(tqHa))}" placeholder="Ej. 2"><span>tanques/ha</span></span>${haSuelo > 0 ? `<small>Para ${L.fmt(haSuelo, 2)} ha: <b>${L.fmt(cargas, 1)} ${cargas === 1 ? "tanque" : "tanques"}</b> en total.</small>` : ""}</label>`
+            : `<label class="campo">Bombas de ${BOMBA()} L a aplicar<span class="unido"><input id="cargas" inputmode="decimal" value="${h(ui.mezclaCargas || "1")}"><span>bombas</span></span></label>`}
           ${!tec && op1() ? `<button type="button" class="btn sec chico" id="recListo">Listo</button>` : ""}`)}
         ${sec(2, "Productos para fumigar", `
           ${cajaBuscaProd("Buscar producto", "P")}
@@ -1979,7 +1983,10 @@
     conectarBuscaProd(agregar, (p) => (p.modo_aplicacion || "tanque") === "tanque" && !esFert(p), "P");
     conectarBuscaProd(agregar, (p) => p.modo_aplicacion === "suelo_ha" || (esFert(p) && (p.modo_aplicacion || "") !== "tanque"), "F");
     const cambio = (id, k, cb) => { const el = $("#" + id); if (el) el.addEventListener("change", () => { ui[k] = el.value; if (cb) cb(el.value); guardarUI(); re(); }); };
-    cambio("cargas", "mezclaCargas"); cambio("haSuelo", "mezclaHa"); cambio("recPha", "recPha"); cambio("recCultivo", "recCultivo");
+    cambio("cargas", "mezclaCargas");
+    cambio("haSuelo", "mezclaHa", (v) => { if (esTq) ui.mezclaCargas = coma(tqHa * num(v)); });   // con tanque se mantienen los tanques por ha
+    const cHa = $("#cargasHa"); if (cHa) cHa.addEventListener("change", () => { ui.mezclaCargas = coma(num(cHa.value) * (haSuelo > 0 ? haSuelo : 1)); guardarUI(); re(); });
+    const iTq = cHa ? cHa.closest("label").querySelector("[data-info]") : null; if (iTq) iTq.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(iTq.dataset.info); }); cambio("recPha", "recPha"); cambio("recCultivo", "recCultivo");
     cambio("recLote", "recLote", (v) => { const l = lotes.find((x) => String(x.id) === String(v)); if (!l) return;
       if (l.cultivo_id) ui.recCultivo = l.cultivo_id; if (l.hectareas) ui.mezclaHa = String(l.hectareas);
       if (l.plantas && Number(l.hectareas)) ui.recPha = String(Math.round(Number(l.plantas) / Number(l.hectareas))); });
