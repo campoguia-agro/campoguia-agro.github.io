@@ -2422,7 +2422,6 @@
             ${r0.observaciones ? `<span class="mini">“${h(r0.observaciones)}”</span>` : ""}
             <div class="fila" style="justify-content:flex-end"><a class="btn sec chico" href="#/registrar?lote=${h(encodeURIComponent(l.id))}">Registrar ahora</a></div></div></details>`; }).join("")
           || `<div class="vacio">No hay actividades programadas. Al registrar una actividad marca «Recordarme la próxima» y pon en cuántos días.</div>`}</div>
-        <a class="btn" href="#/registrar?lote=${h(encodeURIComponent(l.id))}">+ Registrar actividad</a>
       </main>`, "lotes");
   }
   function vLote(id, q) {
