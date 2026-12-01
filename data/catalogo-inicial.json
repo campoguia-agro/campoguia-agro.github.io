@@ -15931,7 +15931,8 @@
    "alias": "azoxistrobin",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/54.htm",
-   "id": 1
+   "id": 1,
+   "solubilidad": 6.7
   },
   {
    "ia": "boscalid",
@@ -15943,7 +15944,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/86.htm",
-   "id": 2
+   "id": 2,
+   "solubilidad": 4.6
   },
   {
    "ia": "captan",
@@ -15955,7 +15957,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/114.htm",
-   "id": 3
+   "id": 3,
+   "solubilidad": 5.2
   },
   {
    "ia": "carboxin",
@@ -15967,7 +15970,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/122.htm",
-   "id": 4
+   "id": 4,
+   "solubilidad": 134
   },
   {
    "ia": "clorotalonil",
@@ -15979,7 +15983,8 @@
    "alias": "chlorothalonil",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/150.htm",
-   "id": 5
+   "id": 5,
+   "solubilidad": 0.81
   },
   {
    "ia": "cimoxanil",
@@ -15991,7 +15996,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/196.htm",
-   "id": 6
+   "id": 6,
+   "solubilidad": 780
   },
   {
    "ia": "ciproconazol",
@@ -16003,7 +16009,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/198.htm",
-   "id": 7
+   "id": 7,
+   "solubilidad": 93
   },
   {
    "ia": "ciprodinil",
@@ -16015,7 +16022,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/199.htm",
-   "id": 8
+   "id": 8,
+   "solubilidad": 13
   },
   {
    "ia": "difenoconazol",
@@ -16027,7 +16035,8 @@
    "alias": "difenoconazole",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/230.htm",
-   "id": 9
+   "id": 9,
+   "solubilidad": 15
   },
   {
    "ia": "epoxiconazol",
@@ -16039,7 +16048,8 @@
    "alias": "epoxiconazole",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/267.htm",
-   "id": 10
+   "id": 10,
+   "solubilidad": 7.1
   },
   {
    "ia": "etridiazol",
@@ -16051,7 +16061,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/285.htm",
-   "id": 11
+   "id": 11,
+   "solubilidad": 88.9
   },
   {
    "ia": "fenpropidina",
@@ -16063,7 +16074,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/307.htm",
-   "id": 12
+   "id": 12,
+   "solubilidad": 530
   },
   {
    "ia": "fluazinam",
@@ -16075,7 +16087,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/325.htm",
-   "id": 13
+   "id": 13,
+   "solubilidad": 0.135
   },
   {
    "ia": "fludioxonil",
@@ -16087,7 +16100,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/330.htm",
-   "id": 14
+   "id": 14,
+   "solubilidad": 1.8
   },
   {
    "ia": "fosetil aluminio",
@@ -16099,7 +16113,8 @@
    "alias": "fosetil-al",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/363.htm",
-   "id": 15
+   "id": 15,
+   "solubilidad": 111300
   },
   {
    "ia": "isopyrazam",
@@ -16111,7 +16126,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1449.htm",
-   "id": 16
+   "id": 16,
+   "solubilidad": 0.55
   },
   {
    "ia": "kasugamicina",
@@ -16123,7 +16139,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/2195.htm",
-   "id": 17
+   "id": 17,
+   "solubilidad": null
   },
   {
    "ia": "mancozeb",
@@ -16135,7 +16152,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/424.htm",
-   "id": 18
+   "id": 18,
+   "solubilidad": 6.2
   },
   {
    "ia": "mandipropamid",
@@ -16147,7 +16165,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/425.htm",
-   "id": 19
+   "id": 19,
+   "solubilidad": 4.2
   },
   {
    "ia": "metalaxil",
@@ -16159,7 +16178,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/444.htm",
-   "id": 20
+   "id": 20,
+   "solubilidad": 8400
   },
   {
    "ia": "metalaxil-m",
@@ -16171,7 +16191,8 @@
    "alias": "mefenoxam",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/445.htm",
-   "id": 21
+   "id": 21,
+   "solubilidad": 26000
   },
   {
    "ia": "oxatiapiprolina",
@@ -16183,7 +16204,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/2618.htm",
-   "id": 22
+   "id": 22,
+   "solubilidad": 0.1749
   },
   {
    "ia": "penconazol",
@@ -16195,7 +16217,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/509.htm",
-   "id": 23
+   "id": 23,
+   "solubilidad": 73
   },
   {
    "ia": "pentacloronitrobenzeno",
@@ -16207,7 +16230,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/581.htm",
-   "id": 24
+   "id": 24,
+   "solubilidad": 0.44
   },
   {
    "ia": "pidiflumetofen",
@@ -16219,7 +16243,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/3086.htm",
-   "id": 25
+   "id": 25,
+   "solubilidad": 1.5
   },
   {
    "ia": "piraclostrobina",
@@ -16231,7 +16256,8 @@
    "alias": "pyraclostrobin, piraclostrobin",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/564.htm",
-   "id": 26
+   "id": 26,
+   "solubilidad": 1.9
   },
   {
    "ia": "propiconazol",
@@ -16243,7 +16269,8 @@
    "alias": "propiconazole",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/551.htm",
-   "id": 27
+   "id": 27,
+   "solubilidad": 150
   },
   {
    "ia": "thiram",
@@ -16255,7 +16282,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/642.htm",
-   "id": 28
+   "id": 28,
+   "solubilidad": 18
   },
   {
    "ia": "tiabendazol",
@@ -16267,7 +16295,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/629.htm",
-   "id": 29
+   "id": 29,
+   "solubilidad": 30
   },
   {
    "ia": "hidroxido de cobre",
@@ -16279,7 +16308,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/175.htm",
-   "id": 30
+   "id": 30,
+   "solubilidad": 0.506
   },
   {
    "ia": "sulfato de cobre",
@@ -16291,7 +16321,8 @@
    "alias": "sulfato de cobre pentahidratado",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/178.htm",
-   "id": 31
+   "id": 31,
+   "solubilidad": 3.42
   },
   {
    "ia": "azufre",
@@ -16303,7 +16334,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/605.htm",
-   "id": 32
+   "id": 32,
+   "solubilidad": 0.063
   },
   {
    "ia": "acefato",
@@ -16315,7 +16347,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/9.htm",
-   "id": 33
+   "id": 33,
+   "solubilidad": 790000
   },
   {
    "ia": "azadirachtina",
@@ -16327,7 +16360,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/46.htm",
-   "id": 34
+   "id": 34,
+   "solubilidad": 2900
   },
   {
    "ia": "bifenazate",
@@ -16339,7 +16373,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/76.htm",
-   "id": 35
+   "id": 35,
+   "solubilidad": 2.06
   },
   {
    "ia": "ciantraniliprol",
@@ -16351,7 +16386,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1662.htm",
-   "id": 36
+   "id": 36,
+   "solubilidad": 14.2
   },
   {
    "ia": "cipermetrina",
@@ -16363,7 +16399,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/197.htm",
-   "id": 37
+   "id": 37,
+   "solubilidad": 0.009
   },
   {
    "ia": "ciromazina",
@@ -16375,7 +16412,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/200.htm",
-   "id": 38
+   "id": 38,
+   "solubilidad": 13000
   },
   {
    "ia": "clorantraniliprol",
@@ -16387,7 +16425,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1138.htm",
-   "id": 39
+   "id": 39,
+   "solubilidad": 0.88
   },
   {
    "ia": "clorpirifos",
@@ -16399,7 +16438,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/154.htm",
-   "id": 40
+   "id": 40,
+   "solubilidad": 1.05
   },
   {
    "ia": "cyenopyrafen",
@@ -16411,7 +16451,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1685.htm",
-   "id": 41
+   "id": 41,
+   "solubilidad": null
   },
   {
    "ia": "diafentiuron",
@@ -16423,7 +16464,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/210.htm",
-   "id": 42
+   "id": 42,
+   "solubilidad": 0.06
   },
   {
    "ia": "diazinon",
@@ -16435,7 +16477,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/212.htm",
-   "id": 43
+   "id": 43,
+   "solubilidad": 60
   },
   {
    "ia": "emamectina benzoato",
@@ -16447,7 +16490,8 @@
    "alias": "emamectina, benzoato de emamectina",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1326.htm",
-   "id": 44
+   "id": 44,
+   "solubilidad": 24
   },
   {
    "ia": "flonicamid",
@@ -16459,7 +16503,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/321.htm",
-   "id": 45
+   "id": 45,
+   "solubilidad": 5300
   },
   {
    "ia": "imidacloprid",
@@ -16471,7 +16516,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/397.htm",
-   "id": 46
+   "id": 46,
+   "solubilidad": 610
   },
   {
    "ia": "isocicloseram",
@@ -16483,7 +16529,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/3194.htm",
-   "id": 47
+   "id": 47,
+   "solubilidad": 1.2
   },
   {
    "ia": "lambdacihalotrina",
@@ -16495,7 +16542,8 @@
    "alias": "lambdachialotrina, lambda cihalotrina",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/415.htm",
-   "id": 48
+   "id": 48,
+   "solubilidad": 0.005
   },
   {
    "ia": "lufenuron",
@@ -16507,7 +16555,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/420.htm",
-   "id": 49
+   "id": 49,
+   "solubilidad": 0.046
   },
   {
    "ia": "malation",
@@ -16519,7 +16568,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/421.htm",
-   "id": 50
+   "id": 50,
+   "solubilidad": 148
   },
   {
    "ia": "metaldehido",
@@ -16531,7 +16581,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/446.htm",
-   "id": 51
+   "id": 51,
+   "solubilidad": 188
   },
   {
    "ia": "profenofos",
@@ -16543,7 +16594,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/538.htm",
-   "id": 52
+   "id": 52,
+   "solubilidad": 28
   },
   {
    "ia": "propargite",
@@ -16555,7 +16607,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/547.htm",
-   "id": 53
+   "id": 53,
+   "solubilidad": 0.215
   },
   {
    "ia": "sulfluramida",
@@ -16567,7 +16620,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/602.htm",
-   "id": 54
+   "id": 54,
+   "solubilidad": 5.0
   },
   {
    "ia": "tetradifon",
@@ -16579,7 +16633,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/627.htm",
-   "id": 55
+   "id": 55,
+   "solubilidad": 0.078
   },
   {
    "ia": "tiametoxam",
@@ -16591,7 +16646,8 @@
    "alias": "tiametoxan, thiametoxan",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/631.htm",
-   "id": 56
+   "id": 56,
+   "solubilidad": 4100
   },
   {
    "ia": "thiocyclam hydrogen oxalate",
@@ -16603,7 +16659,8 @@
    "alias": "thiocyclam",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/753.htm",
-   "id": 57
+   "id": 57,
+   "solubilidad": 16300
   },
   {
    "ia": "tiodicarb",
@@ -16615,7 +16672,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/637.htm",
-   "id": 58
+   "id": 58,
+   "solubilidad": 22.2
   },
   {
    "ia": "abamectina",
@@ -16627,7 +16685,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/bpdb/Reports/8.htm",
-   "id": 59
+   "id": 59,
+   "solubilidad": 0.02
   },
   {
    "ia": "2,4 dimetyl amonio",
@@ -16639,7 +16698,8 @@
    "alias": "2,4 dimetyl amonio, 2,4-d dimetil amina",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/3026.htm",
-   "id": 60
+   "id": 60,
+   "solubilidad": 24300
   },
   {
    "ia": "2,4-d butil ester",
@@ -16651,7 +16711,8 @@
    "alias": "2,4-d butil ester",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/3847.htm",
-   "id": 61
+   "id": 61,
+   "solubilidad": null
   },
   {
    "ia": "ametrina",
@@ -16663,7 +16724,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/27.htm",
-   "id": 62
+   "id": 62,
+   "solubilidad": 200
   },
   {
    "ia": "atrazina",
@@ -16675,7 +16737,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/43.htm",
-   "id": 63
+   "id": 63,
+   "solubilidad": 35
   },
   {
    "ia": "bispyribac sodio",
@@ -16687,7 +16750,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/83.htm",
-   "id": 64
+   "id": 64,
+   "solubilidad": 64000
   },
   {
    "ia": "diquat",
@@ -16699,7 +16763,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/256.htm",
-   "id": 65
+   "id": 65,
+   "solubilidad": 718000
   },
   {
    "ia": "glifosato",
@@ -16711,7 +16776,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/373.htm",
-   "id": 66
+   "id": 66,
+   "solubilidad": 100000
   },
   {
    "ia": "glufosinato de amonio",
@@ -16723,7 +16789,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/372.htm",
-   "id": 67
+   "id": 67,
+   "solubilidad": 500000
   },
   {
    "ia": "isoxaflutol",
@@ -16735,7 +16802,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/412.htm",
-   "id": 68
+   "id": 68,
+   "solubilidad": 6.2
   },
   {
    "ia": "metsulfuron metil",
@@ -16747,7 +16815,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/470.htm",
-   "id": 69
+   "id": 69,
+   "solubilidad": 2790
   },
   {
    "ia": "nicosulfuron",
@@ -16759,7 +16828,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/484.htm",
-   "id": 70
+   "id": 70,
+   "solubilidad": 90700
   },
   {
    "ia": "oxifluorfen",
@@ -16771,7 +16841,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/502.htm",
-   "id": 71
+   "id": 71,
+   "solubilidad": 0.116
   },
   {
    "ia": "paraquat",
@@ -16783,7 +16854,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1524.htm",
-   "id": 72
+   "id": 72,
+   "solubilidad": 620000
   },
   {
    "ia": "pretilacloro",
@@ -16795,7 +16867,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/534.htm",
-   "id": 73
+   "id": 73,
+   "solubilidad": 500
   },
   {
    "ia": "propanil",
@@ -16807,7 +16880,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/545.htm",
-   "id": 74
+   "id": 74,
+   "solubilidad": 95
   },
   {
    "ia": "quinclorac",
@@ -16819,7 +16893,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/577.htm",
-   "id": 75
+   "id": 75,
+   "solubilidad": 0.065
   },
   {
    "ia": "s-metolacloro",
@@ -16831,7 +16906,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1027.htm",
-   "id": 76
+   "id": 76,
+   "solubilidad": 480
   },
   {
    "ia": "tiencarbazona-metil",
@@ -16843,7 +16919,8 @@
    "alias": "",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/1241.htm",
-   "id": 77
+   "id": 77,
+   "solubilidad": 436
   },
   {
    "ia": "2,4-d (ácido)",
@@ -16855,7 +16932,8 @@
    "alias": "2,4-d",
    "fuente": "PPDB, Universidad de Hertfordshire",
    "url": "https://sitem.herts.ac.uk/aeru/ppdb/en/Reports/4.htm",
-   "id": 78
+   "id": 78,
+   "solubilidad": 24300
   }
  ]
 }

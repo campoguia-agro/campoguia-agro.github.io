@@ -154,14 +154,14 @@
       ],
     },
     ia_propiedades: {
-      tabla: "ia_propiedades", titulo: "Propiedades de ingredientes activos", ayuda: "log Kow (log P / log Pow), Koc y Kfoc (adsorción al suelo, mL/g) y pKa de cada ingrediente activo, de la PPDB (Universidad de Hertfordshire). El técnico los ve en la ficha del producto. Alias: otros nombres con que aparece el I.A. en las etiquetas.",
+      tabla: "ia_propiedades", titulo: "Propiedades de ingredientes activos", ayuda: "log Kow (log P / log Pow), solubilidad en agua (mg/L), Koc y Kfoc (adsorción al suelo, mL/g) y pKa de cada ingrediente activo, de la PPDB (Universidad de Hertfordshire). El técnico los ve en la ficha del producto. Alias: otros nombres con que aparece el I.A. en las etiquetas.",
       buscar: (r) => [r.ia, r.nombre_en, r.alias].filter(Boolean).join(" "),
       filtro: { campo: "fuente", etiqueta: "Fuente", opciones: () => [...new Set((DB.ia_propiedades || []).map((r) => r.fuente).filter(Boolean))].map((x) => [x, x]) },
-      columnas: [["Ingrediente activo", (r) => `<b>${h(r.ia)}</b><br><span class="mini">${h(r.nombre_en || "")}</span>`], ["log Kow", (r) => h(r.log_kow ?? "—")], ["Koc", (r) => h(r.koc ?? "—")], ["Kfoc", (r) => h(r.kfoc ?? "—")], ["pKa", (r) => h(r.pka || "—")],
+      columnas: [["Ingrediente activo", (r) => `<b>${h(r.ia)}</b><br><span class="mini">${h(r.nombre_en || "")}</span>`], ["log Kow", (r) => h(r.log_kow ?? "—")], ["Solubilidad (mg/L)", (r) => h(r.solubilidad ?? "—")], ["pKa", (r) => h(r.pka || "—")], ["Koc", (r) => h(r.koc ?? "—")], ["Kfoc", (r) => h(r.kfoc ?? "—")],
         ["Fuente", (r) => r.url ? `<a href="${h(r.url)}" target="_blank" rel="noopener">${h(r.fuente || "Ver")}</a>` : h(r.fuente || "")]],
       campos: [
         { k: "ia", t: "Ingrediente activo (como en la app)", req: true }, { k: "nombre_en", t: "Nombre en inglés (PPDB)" }, { k: "alias", t: "Otros nombres (separados por coma)" },
-        { k: "log_kow", t: "log Kow (log P / log Pow)", tipo: "num" }, { k: "koc", t: "Koc (mL/g)", tipo: "num" }, { k: "kfoc", t: "Kfoc (mL/g)", tipo: "num" },
+        { k: "log_kow", t: "log Kow (log P / log Pow)", tipo: "num" }, { k: "solubilidad", t: "Solubilidad en agua a 20 °C (mg/L)", tipo: "num" }, { k: "koc", t: "Koc (mL/g)", tipo: "num" }, { k: "kfoc", t: "Kfoc (mL/g)", tipo: "num" },
         { k: "pka", t: "pKa (constante de disociación)", ayuda: "Ej. 4,7 (ácido débil) o «sin disociación»" }, { k: "fuente", t: "Fuente" }, { k: "url", t: "Enlace de la fuente" }, { k: "nota", t: "Nota", tipo: "area" },
       ],
     },

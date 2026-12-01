@@ -826,10 +826,12 @@
   // interpretación para el técnico: solubilidad (log Kow), movimiento (pKa) y adsorción en suelo (Koc; si no hay, Kfoc)
   const interpIA = (r) => {
     const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
-    const sol = kow === null ? null : kow < 0 ? ["verde", "Sistémico", "Muy soluble en agua: le cuesta atravesar la cera de la hoja (usar coadyuvante); dentro viaja muy bien en la savia."]
-      : kow < 1 ? ["verde", "Soluble", "Entra con algo de dificultad y se mueve bien por el xilema."]
-      : kow <= 3 ? ["verde", "Equilibrio ideal", "Atraviesa bien la hoja y sube rápido por el xilema."]
-      : kow <= 4 ? ["azul", "Translaminar", "Log Kow 3 a 4: penetra en la hoja y se mueve poco (sistémico local)."]
+    // los multisitio (FRAC M) reaccionan donde caen: son de contacto aunque su log Kow diga otra cosa
+    const sol = r._multi ? ["claro-ambar", "Contacto", "Multisitio: actúa donde cae, no se mueve dentro de la planta."]
+      : kow === null ? null : kow < 0 ? ["verde", "Muy sistémico", "Muy soluble en agua: le cuesta atravesar la cera de la hoja (usar coadyuvante); dentro viaja muy bien en la savia."]
+      : kow < 1 ? ["verde", "Sistémico", "Entra con algo de dificultad y se mueve bien por el xilema."]
+      : kow <= 2.5 ? ["verde", "Sistémico", "Atraviesa bien la hoja y sube por el xilema."]
+      : kow <= 4 ? ["azul", "Translaminar", "Log Kow 2,5 a 4: penetra en la hoja y se mueve poco (sistémico local)."]
       : ["claro-ambar", "Contacto", "Muy afín a las grasas: queda atrapado en la cera de la hoja y no se mueve."];
     const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
     const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable: se movería solo por xilema."]
@@ -845,12 +847,19 @@
     return [["Solubilidad", sol], ["Movimiento", mov], ["Suelo", sue]].filter((x) => x[1]);
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
-    <b>Solubilidad (log Kow)</b><br>Menor de 0: sistémico; muy soluble en agua, necesita coadyuvante para atravesar la cera, dentro viaja muy bien en la savia<br>0 a 1: soluble; entra con algo de dificultad y se mueve bien por el xilema<br>1 a 3: equilibrio ideal; atraviesa bien la hoja y sube rápido por el xilema<br>3 a 4: penetra en la hoja y se mueve poco (translaminar, sistémico local)<br>Mayor de 4: muy afín a las grasas; queda en la cera de la hoja (contacto)
+    <b>Solubilidad (log Kow)</b><br>Menor de 0: muy sistémico; muy soluble en agua, necesita coadyuvante para atravesar la cera, dentro viaja muy bien en la savia<br>0 a 1: sistémico; entra con algo de dificultad y se mueve bien por el xilema<br>1 a 2,5: sistémico; atraviesa bien la hoja y sube por el xilema<br>2,5 a 4: translaminar; penetra en la hoja y se mueve poco (sistémico local)<br>Mayor de 4: contacto; muy afín a las grasas, queda en la cera de la hoja<br>Multisitio (FRAC M): contacto, sin importar su log Kow; reacciona donde cae y no se mueve dentro de la planta<br>La solubilidad en agua (mg/L) es un dato de apoyo: indica cuánto producto queda disuelto y disponible para entrar; no cambia la etiqueta
     <br><b>Movimiento (pKa)</b><br>Si la solubilidad (log Kow) permite que el I.A. entre a la planta, tendría este movimiento:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema leve si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
     <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
+  // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
+  const fmtSol = (v) => { if (v === null || v === undefined || v === "") return "—"; const n = Number(v);
+    return (n >= 100 ? L.fmt(n, 0) : n >= 1 ? L.fmt(n, 1) : L.fmt(n, n >= 0.1 ? 2 : 3)) + " mg/L"; };
+  // ¿este I.A. es el componente multisitio (FRAC M) del producto? por su código FRAC o por ser un multisitio conocido
+  const RE_MULTI = /mancozeb|maneb|metiram|propineb|zineb|ziram|thiram|tiram|captan|folpet|clorotalonil|chlorothalonil|cobre|copper|cuprico|cuproso|azufre|sulfur|dithianon|ditianon|iminoctadina|anilazina|diclofluanida/;
+  const esMultiIA = (p, r) => { if (!p || !RE_MULTI.test(sinTilde(r.ia + " " + (r.nombre_en || "")))) return false;
+    return L.tieneMultisitio(p) || /\bM\s?0?\d/.test(String(p.grupo || "")) || /preventiv/i.test(p.categoria || ""); };
   const cajaPropsIA = (p) => { if (!esTecnico()) return ""; const rs = propsIA(p); if (!rs.length) return "";
-    return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="pi-ia"><div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g · pKa ${h(r.pka || "—")}</div>
-      ${interpIA(r).map(([t, [c, et, tx]]) => `<div class="pi-fila"><span class="pi-lab">${t}</span><span><span class="pill ${c}">${et}</span><br><span class="mini">${tx}</span></span></div>`).join("")}</div>`).join("")}${LEYENDA_IA}</details>`; };
+    return `<details class="props-ia"><summary class="mini">Propiedades fisicoquímicas del I.A. (PPDB)</summary>${rs.map((r) => `<div class="pi-ia"><div class="mini"><b>${h(r.ia)}</b>: log Kow ${fmtProp(r.log_kow)} · Solubilidad ${fmtSol(r.solubilidad)} · pKa ${h(r.pka || "—")} · Koc ${fmtProp(r.koc)}${r.kfoc ? " · Kfoc " + fmtProp(r.kfoc) : ""} mL/g</div>
+      ${interpIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })).map(([t, [c, et, tx]]) => `<div class="pi-fila"><span class="pi-lab">${t}</span><span><span class="pill ${c}">${et}</span><br><span class="mini">${tx}</span></span></div>`).join("")}</div>`).join("")}${LEYENDA_IA}</details>`; };
   // ---------------- qué controla cada producto (se calcula con su grupo IRAC/FRAC/HRAC, su categoría y su ficha)
   // técnico: clase del hongo, aparato bucal de la plaga o tipo de maleza; agricultor: nombres comunes del campo
   const PLAGA_TEC = { "Masticador": "Masticadores", "Masticador-lamedor": "Masticadores-lamedores", "Picador-chupador": "Picadores-chupadores",
