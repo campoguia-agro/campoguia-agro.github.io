@@ -836,7 +836,7 @@
     const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
     const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable: se movería solo por xilema."]
       : /base/.test(t) ? ["azul", "Solo xilema", "Base: no haría trampa iónica hacia el floema."]
-      : n < 2.5 ? ["azul", "Xilema + floema leve", "pKa menor de 2,5: floema leve si se acidifica el pH de la mezcla."]
+      : n < 2.5 ? ["azul", "Xilema + floema moderado", "pKa menor de 2,5: floema moderado si se acidifica el pH de la mezcla."]
       : n <= 6 ? ["verde", "Floema · trampa iónica", "pKa 2,5 a 6: se movería por floema y entraría a flores y frutos."]
       : ["azul", "Solo xilema", "pKa mayor de 6: casi no se disociaría al pH de la planta; se comportaría como no disociable."];
     const kv = r.koc !== null && r.koc !== undefined && r.koc !== "" ? Number(r.koc) : r.kfoc !== null && r.kfoc !== undefined && r.kfoc !== "" ? Number(r.kfoc) : null;
@@ -848,7 +848,7 @@
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
     <b>Solubilidad (log Kow)</b><br>Menor de 0: muy sistémico; muy soluble en agua, necesita coadyuvante para atravesar la cera, dentro viaja muy bien en la savia<br>0 a 1: sistémico; entra con algo de dificultad y se mueve bien por el xilema<br>1 a 2,5: sistémico equilibrado; atraviesa bien la hoja y sube por el xilema<br>2,5 a 4: translaminar; penetra en la hoja y se mueve poco (sistémico local)<br>Mayor de 4: contacto; muy afín a las grasas, queda en la cera de la hoja<br>Multisitio (FRAC M): contacto, sin importar su log Kow; reacciona donde cae y no se mueve dentro de la planta<br>La solubilidad en agua (mg/L) es un dato de apoyo: indica cuánto producto queda disuelto y disponible para entrar; no cambia la etiqueta
-    <br><b>Movimiento (pKa)</b><br>Si la solubilidad (log Kow) permite que el I.A. entre a la planta, tendría este movimiento:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema leve si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
+    <br><b>Movimiento (pKa)</b><br>Si la solubilidad (log Kow) permite que el I.A. entre a la planta, tendría este movimiento:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
     <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
   // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
   const fmtSol = (v) => { if (v === null || v === undefined || v === "") return "—"; const n = Number(v);
