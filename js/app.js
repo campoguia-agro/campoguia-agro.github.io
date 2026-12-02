@@ -688,7 +688,7 @@
     const perfil = D.sesion.perfil, online = navigator.onLine !== false, pend = D.hayPendientes();
     const al = L.alertas(D.registros(), D.lotes(), hoy()).slice(0, 2), nombre = (perfil.nombres || "").split(" ")[0], c = cultivo(ui.cultivo) || {};
     const OPS = [["Mi cultivo tiene un problema", ic.buscar, ""], ["¿Qué le pongo esta semana?", ic.asis || ic.alerta, "#/asesoria"], ["Calcular una dosis", ic.calc, "#/calcular"], ["Anotar lo que hice", ic.editar, "#/registrar"]];
-    const op = Math.min(OPS.length - 1, Math.max(0, Number(ui.op2Op) || 0));
+    const op = 0; // las opciones con enlace llevan directo a su pestaña; solo «Mi cultivo tiene un problema» se queda en Inicio con el buscador
     pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()} <i class="op2-punto ${online ? (pend ? "env" : "") : "off"}" title="${online ? (pend ? "Enviando…" : "En línea") : "Sin conexión"}"></i></span><b>${h(nombre)}</b></div>
         <a class="op2-redondo wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener" aria-label="WhatsApp a mi asesor">${ic.wa}</a>
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
@@ -698,12 +698,11 @@
         ${cardInstalar()}
         <h1 class="op2-pregunta">¿Qué necesitas hoy?</h1>
         <div class="op2-ops" role="radiogroup" aria-label="¿Qué necesitas hoy?">${OPS.map(([t, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-op="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><b>${h(t)}</b><span class="chk">${ic.check}</span></button>`).join("")}</div>
-        ${op === 0 ? `<section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>`
-          : `<a class="btn op2-grande" href="${OPS[op][2]}">Continuar</a>`}
+        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         ${c.id ? `<a class="op2-manual" href="#/cultivo/${h(c.id)}"><span>${ICONO_CULTIVO[c.id] || ic.hoja}</span><b>Manual de ${h(c.nombre)}</b><small>${(I.problemas[c.id] || []).length} temas</small>${ic.flecha}</a>` : ""}
       </main>`, "inicio");
     $$("[data-c2]").forEach((b) => b.addEventListener("click", () => { ui.cultivo = b.dataset.c2; guardarUI(); vInicioOp2(); }));
-    $$("[data-op]").forEach((b) => b.addEventListener("click", () => { ui.op2Op = Number(b.dataset.op); guardarUI(); const y = window.scrollY; vInicioOp2(); window.scrollTo(0, y); if (ui.op2Op === 0) { const i2 = $("#consulta"); if (i2) i2.focus(); } }));
+    $$("[data-op]").forEach((b) => b.addEventListener("click", () => { const k = Number(b.dataset.op); if (OPS[k][2]) { location.hash = OPS[k][2]; return; } const i2 = $("#consulta"); if (i2) i2.focus(); }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
   // Inicio del técnico en la Opción 2: agricultores en círculos y «¿Qué vas a hacer hoy?»
@@ -715,7 +714,7 @@
     const OPS = [[a ? "Recetar a " + corto : "Recetar", a ? "Con los datos de su lote" : "Asesoría de la app o propia", ic.mezcla, a ? "lote" : "#/receta"],
       ["Mezcla de fertilizantes", "Sacos, aporte y costo", ic.hoja, "#/calcfert/" + cul], ["Calcular una dosis", "Bomba, tanque o hectárea", ic.calc, "#/calcular"],
       [a ? "Ver lotes de " + corto : "Mis agricultores", "Registros y recetas", ic.lotes, "#/lotes"], ["Buscar un problema", "Plaga, enfermedad o producto", ic.buscar, ""]];
-    const op = Math.min(OPS.length - 1, Math.max(0, Number(ui.op2OpT) || 0));
+    const op = 4; // las opciones llevan directo a su pestaña; solo «Buscar un problema» se queda en Inicio con el buscador
     pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()}</span><b>${h(nombre)}</b></div>
         ${hoyN ? `<a class="op2-chip-btn" href="#/emitidas" style="display:flex;align-items:center;color:var(--ambar);background:var(--ambar-fondo);border-color:var(--ambar-borde)">${hoyN} receta${hoyN === 1 ? "" : "s"} hoy</a>` : ""}
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
@@ -725,12 +724,15 @@
         ${cardInstalar()}
         <h1 class="op2-pregunta">¿Qué vas a hacer hoy?</h1>
         <div class="op2-ops" role="radiogroup" aria-label="¿Qué vas a hacer hoy?">${OPS.map(([t, sub, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-opt="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><span class="tx"><b>${h(t)}</b><small>${h(sub)}</small></span><span class="chk">${ic.check}</span></button>`).join("")}</div>
-        ${op === 4 ? `<section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar un problema" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, trips, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>`
-          : OPS[op][3] === "lote" ? `<button type="button" class="btn op2-grande" data-recetar="${h(l0.id)}">Continuar</button>` : `<a class="btn op2-grande" href="${OPS[op][3]}">Continuar</a>`}
+        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar un problema" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, trips, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
       </main>`, "inicio");
     $$("[data-agr]").forEach((b) => b.addEventListener("click", () => { ui.agrSel = b.dataset.agr; guardarUI(); vInicioOp2Tec(); }));
-    $$("[data-opt]").forEach((b) => b.addEventListener("click", () => { ui.op2OpT = Number(b.dataset.opt); guardarUI(); const y = window.scrollY; vInicioOp2Tec(); window.scrollTo(0, y); }));
-    $$("[data-recetar]").forEach((b) => b.addEventListener("click", () => { ui.recPaso = 2; recetarLote(b.dataset.recetar); }));
+    $$("[data-opt]").forEach((b) => b.addEventListener("click", () => {
+      const dest = OPS[Number(b.dataset.opt)][3];
+      if (dest === "lote") { if (l0) { ui.recPaso = 2; recetarLote(l0.id); } else location.hash = "#/receta"; return; }
+      if (dest) { location.hash = dest; return; }
+      const i2 = $("#consulta"); if (i2) i2.focus();
+    }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
   function vInicio() {
@@ -2598,7 +2600,8 @@
         <div class="fila" style="align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(agrDe(r) || "Sin nombre de agricultor")}</b><span class="mini">${h([d.cultivo || r.cultivo, d.equipo].filter(Boolean).join(" · "))}</span></span><span class="mini" style="white-space:nowrap">${h(fechaHora(r.creado))}</span></div>
         ${prods.length ? `<div class="chips" style="gap:4px">${prods.slice(0, 8).map((n) => `<span class="pill gris">${h(n)}</span>`).join("")}${prods.length > 8 ? `<span class="pill gris">+${prods.length - 8}</span>` : ""}</div>` : ""}
         ${d.indicaciones ? `<span class="mini">📝 ${h(d.indicaciones.slice(0, 140))}${d.indicaciones.length > 140 ? "…" : ""}</span>` : ""}
-        <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div></div>`; };
+        <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div>
+        <button type="button" class="btn sec chico" data-eborrar="${h(r.uid)}" style="color:var(--rojo)">Eliminar receta</button></div>`; };
     const lista = [...meses.entries()].map(([mes, l]) => `<section class="emit-mes" style="display:flex;flex-direction:column;gap:10px"><span class="etq">${h(mes.charAt(0).toUpperCase() + mes.slice(1))} · ${l.length} receta${l.length === 1 ? "" : "s"}</span>${l.map(tarjeta).join("")}</section>`).join("");
     pintar(`${barra("Recetas emitidas", loteF ? (agrLote(loteF) ? agrLote(loteF) + " · " : "") + loteF.nombre : "Historial de tus recetas", loteF ? "#/lote/" + encodeURIComponent(loteF.id) : "#/receta")}
       <main class="cont">${loteF ? tabsLote(loteF, "rec") + `<button type="button" class="btn" data-recetar="${h(loteF.id)}">${ic.mezcla}Nueva receta para este lote</button>` : ""}
@@ -2621,6 +2624,10 @@
       if (!a || !Array.isArray(a.mezcla)) return toast("Esta receta no se puede volver a abrir para editar; usa «PDF / Compartir».");
       S.set("mezcla", a.mezcla); S.set("recFert", null); Object.assign(ui, a.ui || {}); ui.recVia = Object.assign({}, (a.ui || {}).recVia || {});
       ui.recModo = "propia"; ui.recEditar = false; delete ui.recOrigen; guardarUI(); toast("Receta cargada: revísala y actualiza lo que haga falta."); location.hash = "#/receta"; window.scrollTo(0, 0); }));
+    $$("[data-eborrar]").forEach((b) => b.addEventListener("click", async () => { const u = b.dataset.eborrar;
+      if (!(await UI.confirmar("¿Eliminar esta receta del historial? Ya no aparecerá en el lote.", { ok: "Eliminar", peligro: true }))) return;
+      D.borrarReceta(u); if (emitidasSrv) emitidasSrv = emitidasSrv.filter((r) => String(r.uid) !== String(u));
+      const y = window.scrollY; vEmitidas(q); window.scrollTo(0, y); toast("Receta eliminada."); }));
     // trae de la base las recetas de otros teléfonos o más antiguas (una vez por visita)
     if (!emitidasSrv) D.cargarRecetasEmitidas().then((l) => { emitidasSrv = l; if (location.hash.startsWith("#/emitidas")) vEmitidas(q); setTimeout(() => { emitidasSrv = null; }, 60000); });
   }
@@ -3376,7 +3383,7 @@
     }
     if (que === "sesion" && !D.sesion) router();
   });
-  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
+  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); D.enviarBorradasRecetas && D.enviarBorradasRecetas(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
   (async function iniciar() {
