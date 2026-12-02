@@ -546,3 +546,11 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .op2-barras .t .ok{background:var(--verde)}.op2-barras .t .no{background:#D99A1E}
 .estilo-op2 #simComp{min-height:54px;border-radius:27px;font-size:16px}
 .estilo-op2 .barra{background:transparent;border-bottom:none}
+
+/* eliminar lote deslizando la tarjeta hacia la izquierda (Opción 2) */
+.desl{position:relative;border-radius:22px;overflow:hidden;touch-action:pan-y;flex-shrink:0}
+.desl-del{position:absolute;inset:0;width:100%;border:0;border-radius:22px;background:var(--rojo);color:#fff;font:inherit;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding-right:20px;cursor:pointer}
+.desl-cd{position:relative;user-select:none;-webkit-user-select:none}
+.desl-cd>.op2-hero,.desl-cd>.op2-lote{margin:0}
+.desl-pista{font-size:12.5px;color:var(--suave);text-align:center;margin-top:-6px}
+.desl-cd a,.desl-cd img{-webkit-user-drag:none}

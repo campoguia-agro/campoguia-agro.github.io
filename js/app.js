@@ -367,6 +367,7 @@
     malanga: '<svg width="44" height="44" viewBox="-36 -50 72 96" aria-hidden="true"><path d="M0 -6 Q-30 -12 -32 -34 Q-12 -46 -2 -14 Z" fill="#6DA544"/><path d="M2 -8 Q26 -18 30 -40 Q8 -48 0 -14 Z" fill="#5B8F3A"/><path d="M0 -10 L-2 18 M0 -10 L4 18" stroke="#5B8F3A" stroke-width="3" stroke-linecap="round"/><ellipse cx="0" cy="28" rx="16" ry="13" fill="#9B6B43"/><path d="M-12 24 h24 M-14 30 h28 M-11 36 h22" stroke="#6E4A2C" stroke-width="1.5"/><ellipse cx="-20" cy="34" rx="7" ry="6" fill="#8A5E3A"/><ellipse cx="20" cy="35" rx="6" ry="5" fill="#8A5E3A"/></svg>',
   };
   const ic = {
+    basura: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
     editar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
     mas: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -2584,6 +2585,31 @@
     });
   }
 
+  // ------------------------------------------------------------ ELIMINAR LOTE DESLIZANDO
+  // la tarjeta del lote se desliza hacia la izquierda y detrás aparece «Eliminar» (agricultor y técnico, Opción 2)
+  const deslizable = (id, html) => `<div class="desl" data-desl="${h(id)}"><button type="button" class="desl-del" aria-label="Eliminar lote">${ic.basura}Eliminar</button><div class="desl-cd">${html}</div></div>`;
+  function activarDeslizar(alBorrar) {
+    const ANCHO = 104;
+    $$("[data-desl]").forEach((w) => {
+      const cd = w.querySelector(".desl-cd"); let x0 = null, y0 = 0, dx = 0, abierto = false, arrastre = false, horiz = null;
+      const mover = (v, anim) => { cd.style.transition = anim ? "transform .2s" : "none"; cd.style.transform = v ? `translateX(${v}px)` : ""; };
+      const cerrar = () => { abierto = false; mover(0, true); };
+      w._cerrar = cerrar;
+      cd.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button !== 0) return; x0 = e.clientX; y0 = e.clientY; dx = abierto ? -ANCHO : 0; arrastre = false; horiz = null; });
+      cd.addEventListener("pointermove", (e) => {
+        if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
+        if (horiz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { horiz = Math.abs(mx) > Math.abs(my); if (horiz) { try { cd.setPointerCapture(e.pointerId); } catch (er) { /* sin captura */ } $$("[data-desl]").forEach((o) => { if (o !== w && o._cerrar) o._cerrar(); }); } }
+        if (!horiz) return; arrastre = true; dx = Math.min(0, Math.max(-ANCHO - 30, (abierto ? -ANCHO : 0) + mx)); mover(dx, false); });
+      const soltar = () => { if (x0 === null) return; x0 = null; if (!arrastre) return; abierto = dx < -ANCHO / 2; mover(abierto ? -ANCHO : 0, true); };
+      cd.addEventListener("pointerup", soltar); cd.addEventListener("pointercancel", soltar);
+      // después de deslizar no se abre el enlace de la tarjeta; con la tarjeta abierta, un toque la cierra
+      cd.addEventListener("click", (e) => { if (arrastre || abierto) { e.preventDefault(); e.stopPropagation(); if (!arrastre) cerrar(); arrastre = false; } }, true);
+      w.querySelector(".desl-del").addEventListener("click", async () => {
+        if (await UI.confirmar("¿Eliminar este lote? Sus registros dejarán de verse.", { ok: "Eliminar", peligro: true })) { D.borrarLote(w.dataset.desl); toast("Lote eliminado."); alBorrar(w.dataset.desl); }
+        else cerrar(); });
+    });
+  }
+
   // ------------------------------------------------------------ RECETAS EMITIDAS (técnico)
   const nRecLote = (id) => D.recetasEmitidas().filter((r) => r.datos && String(r.lote_id) === String(id)).length;
   let emitidasSrv = null;
@@ -2746,8 +2772,9 @@
       <div class="op2-lotes" role="group" aria-label="Elegir lote">${lotes.map((x) => { const cx = cultivo(x.cultivo_id); return `<button type="button" data-lsel="${h(x.id)}" class="${x.id === l.id ? "sel" : ""}" aria-pressed="${x.id === l.id}"><span>${cx && ICONO_CULTIVO[cx.id] ? ICONO_CULTIVO[cx.id] : ic.hoja}</span>${h(x.nombre)}</button>`; }).join("")}
         <a href="#/lotes?nuevo=1" class="op2-nuevo" aria-label="Nuevo lote">${ic.mas}</a></div>
       <main class="cont op2-cont">
-        <a class="op2-hero" href="#/lote/${h(l.id)}"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span>
-          <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>gastado</span></div></a>
+        ${deslizable(l.id, `<a class="op2-hero" href="#/lote/${h(l.id)}"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span>
+          <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>gastado</span></div></a>`)}
+        <span class="desl-pista">Desliza el lote a la izquierda para eliminarlo</span>
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
         <div class="op2-semana">${dias.map((x) => `<span class="${x.hoy ? "hoy" : ""}"><small>${x.l}</small><b>${x.n}</b><i class="${x.act ? "si" : ""}"></i></span>`).join("")}</div>
         <div class="op2-lista">${grupos.slice(0, 4).map((g) => { const r0 = g.r[0], prods = g.r.map((x) => x.producto_nombre).filter(Boolean).slice(0, 2).join(" + "), cg = colG(r0.actividad);
@@ -2756,6 +2783,7 @@
         ${grupos.length > 4 ? `<a class="enlace" style="text-align:center" href="#/lote/${h(l.id)}">Ver todo y costos</a>` : ""}
       </main>`, "lotes");
     $$("[data-lsel]").forEach((b) => b.addEventListener("click", () => { ui.loteSel = b.dataset.lsel; guardarUI(); vLotesOp2(); }));
+    activarDeslizar(() => { ui.loteSel = null; guardarUI(); router(); });
   }
   function vLotesOp2Tec() {
     const regs = D.registros(), ags = agricultoresTec(), a = ags.find((x) => ui.agrSel !== undefined && ui.agrSel !== null && sinTilde(x.nombre) === ui.agrSel) || agrSel() || ags[0], bus = sinTilde(ui.buscaAgr || "").trim();
@@ -2770,12 +2798,14 @@
         ${sel ? `<section class="op2-hero agr"><div><b>${h(sel.nombre || "Mis lotes (sin agricultor)")}</b><small>${[sel.cedula ? "C.I. " + h(sel.cedula) : "", sel.telefono ? h(sel.telefono) : "", sel.lotes.length + " lote" + (sel.lotes.length === 1 ? "" : "s"), ha ? L.fmt(ha) + " ha" : ""].filter(Boolean).join(" · ")}</small></div>
           ${wa ? `<a class="op2-redondo wa" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}" aria-label="WhatsApp del agricultor">${ic.wa}</a>` : ""}</section>
         ${sel.lotes.map((l) => { const c = cultivo(l.cultivo_id), ult = regs.filter((r) => r.lote_id === l.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0], nR = nRecLote(l.id);
-          return `<div class="op2-lote"><a href="#/lote/${h(l.id)}" class="cab"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="tx"><b>${h(l.nombre)}</b><small>${h([cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</small></span><span class="pill ${ult ? "verde" : "gris"}">${ult ? h(fechaCorta(ult.fecha)) : "Sin registros"}</span></a>
-            <div class="op2-3btn"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nR ? " (" + nR + ")" : ""}</a></div></div>`; }).join("")}
+          return deslizable(l.id, `<div class="op2-lote"><a href="#/lote/${h(l.id)}" class="cab"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="tx"><b>${h(l.nombre)}</b><small>${h([cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</small></span><span class="pill ${ult ? "verde" : "gris"}">${ult ? h(fechaCorta(ult.fecha)) : "Sin registros"}</span></a>
+            <div class="op2-3btn"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nR ? " (" + nR + ")" : ""}</a></div></div>`); }).join("")}
+        ${sel.lotes.length ? `<span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>` : ""}
         <a class="op2-agregar-l" href="#/lotes?nuevo=1${qn}">${ic.mas}Lote para ${h(sel.nombre ? sel.nombre.split(" ")[0] : "mí")}</a>` : `<div class="vacio">Aún no hay agricultores. <a href="#/lotes?nuevo=1">Crea el primer lote</a>.</div>`}
       </main>`, "lotes");
     $$("[data-agr]").forEach((b) => b.addEventListener("click", () => { ui.agrSel = b.dataset.agr; guardarUI(); vLotesOp2Tec(); }));
     $$("[data-recetar]").forEach((b) => b.addEventListener("click", () => { ui.recPaso = 2; recetarLote(b.dataset.recetar); }));
+    activarDeslizar(() => router());
     $("#agBus").addEventListener("click", () => { ui.agBusOn = !ui.agBusOn; if (!ui.agBusOn) ui.buscaAgr = ""; guardarUI(); vLotesOp2Tec(); const i = $("#buscaAgr"); if (i) i.focus(); });
     const bi = $("#buscaAgr"); if (bi) { let t; bi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { ui.buscaAgr = bi.value; guardarUI(); vLotesOp2Tec(); const i = $("#buscaAgr"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }); }
   }
