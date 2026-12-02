@@ -1,5 +1,7 @@
 /* CampoGuía · ventanas de confirmación propias (funcionan en cualquier navegador) */
 (function () {
+  // letras de Google: se activan sin bloquear la pantalla (si no hay señal se usan las del teléfono)
+  const fuentes = document.getElementById("fuentes"); if (fuentes) fuentes.media = "all";
   function dialogo(mensaje, opts) {
     const o = Object.assign({ ok: "Aceptar", cancelar: "Cancelar", peligro: false, campo: false, placeholder: "" }, opts);
     return new Promise((resolver) => {
