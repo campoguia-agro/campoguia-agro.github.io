@@ -129,6 +129,13 @@ Para cargar muchos productos de una vez: en **Productos** usa **Exportar Excel**
 - En cada lote, **Recetar** abre la receta con el agricultor, el celular, el cultivo, las hectáreas y las plantas por ha ya llenos. En **Recetar → Asesoría propia** también se puede elegir el lote de la lista.
 - Para que estos datos se guarden en la base hay que correr una vez `supabase/migraciones/2026-12-02_lotes_agricultor_tecnico.sql` en el SQL Editor. Mientras tanto quedan guardados en el teléfono del técnico.
 
+## Logo institucional del técnico
+
+- Al crear la cuenta como **técnico agrícola** (y luego en **Mi cuenta**) se puede subir el logo de su institución. La app lo reduce en el teléfono antes de guardarlo.
+- El logo sale en la cabecera de las recetas y planes en PDF que genera el técnico (cuando el administrador ya aprobó su acceso). En la receta también sale su institución.
+- En el panel, al abrir un técnico en «Agricultores y registros», se ve su logo.
+- Requiere correr una vez `supabase/migraciones/2026-12-02_logo_tecnico.sql`. Mientras tanto, el logo queda guardado en el teléfono del técnico y se envía después.
+
 ## Fotografías del manual
 
 - En el panel, **Problemas por cultivo** → abre un tema → **Fotografías referenciales**.

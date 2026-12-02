@@ -546,6 +546,41 @@
     });
   }
 
+  // ------------------------------------------------------------ LOGO INSTITUCIONAL DEL TÉCNICO
+  // la foto o imagen se reduce en el teléfono (máx. 600 × 300 px, JPEG con fondo blanco) antes de guardarla
+  function leerLogo(file) {
+    return new Promise((ok, mal) => {
+      if (!file || !/^image\//.test(file.type || "")) return mal(new Error("Elige una imagen (JPG o PNG)."));
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { try {
+        const k = Math.min(1, 600 / img.width, 300 / img.height), w = Math.max(1, Math.round(img.width * k)), hh = Math.max(1, Math.round(img.height * k));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; const cx = cv.getContext("2d");
+        cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, hh); cx.drawImage(img, 0, 0, w, hh);
+        let q = 0.88, d = cv.toDataURL("image/jpeg", q); while (d.length > 250000 && q > 0.4) { q -= 0.12; d = cv.toDataURL("image/jpeg", q); }
+        URL.revokeObjectURL(url); ok(d); } catch (e) { mal(new Error("No se pudo leer la imagen.")); } };
+      img.onerror = () => { URL.revokeObjectURL(url); mal(new Error("No se pudo leer la imagen. Prueba con una foto JPG o PNG.")); };
+      img.src = url;
+    });
+  }
+  const TXT_LOGO = "Opcional. Sube el logo de tu institución (MAG, GAD, empresa, almacén…) para que aparezca en la cabecera de las recetas y planes en PDF que generas con la app para tus agricultores.";
+  const bloqueLogo = (actual, titulo) => `<div class="card logo-tec" style="gap:8px">
+      <b>${h(titulo || "Logo de tu institución")}</b><span class="mini">${TXT_LOGO}</span>
+      <div class="logo-prev" style="display:${actual ? "flex" : "none"};align-items:center;justify-content:center;background:#fff;border:1px solid var(--borde);border-radius:12px;padding:10px;min-height:70px"><img alt="Logo" style="max-width:220px;max-height:90px" src="${actual ? h(actual) : ""}"></div>
+      <input type="file" accept="image/*" class="logo-file" hidden>
+      <div class="grid2"><button type="button" class="btn sec chico logo-elegir">${actual ? "Cambiar logo" : "+ Subir logo"}</button><button type="button" class="btn peligro chico logo-quitar" ${actual ? "" : "hidden"}>Quitar</button></div>
+      <span class="mini logo-estado"></span></div>`;
+  // conecta un bloque de logo; «cambio(dato|null)» recibe la imagen ya reducida
+  function conectarLogo(box, cambio) {
+    if (!box) return; const inp = $(".logo-file", box), prev = $(".logo-prev", box), est = $(".logo-estado", box), qu = $(".logo-quitar", box), el = $(".logo-elegir", box);
+    const mostrar = (d) => { prev.style.display = d ? "flex" : "none"; $("img", prev).src = d || ""; qu.hidden = !d; el.textContent = d ? "Cambiar logo" : "+ Subir logo"; };
+    el.addEventListener("click", () => inp.click());
+    inp.addEventListener("change", async () => { const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
+      est.textContent = "Preparando la imagen…"; try { const d = await leerLogo(f); mostrar(d); est.textContent = ""; await cambio(d); } catch (e) { est.textContent = e.message; } });
+    qu.addEventListener("click", async () => { mostrar(null); est.textContent = ""; await cambio(null); });
+  }
+  // logo para los PDF: solo de técnicos agrícolas aprobados
+  const logoPDF = () => (D.sesion && D.sesion.perfil && D.sesion.perfil.rol === "tecnico" && D.logo ? D.logo() : null);
+
   // ------------------------------------------------------------ BIENVENIDA / CUENTA
   function vBienvenida(modo) {
     const intro = `<div class="top" style="padding-top:36px"><img src="icons/logo-app.png" alt="" width="72" height="72" style="display:block;margin-bottom:12px;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.35)"><h1 style="font-size:28px">${h(NOMBRE)}</h1><p>Manual técnico de tu cultivo, registro de actividades y costos de producción de tu finca. Funciona también sin internet.</p></div>`;
@@ -554,7 +589,8 @@
       pintar(`${intro}${cardInstalar() ? `<div class="cont" style="padding-bottom:0">${cardInstalar()}</div>` : ""}<form class="cont" id="f" novalidate>
         <h2 style="font-size:20px">Crea tu cuenta</h2>
         <label class="campo">Soy<select name="rol"><option value="agricultor">Agricultor</option><option value="tecnico">Técnico agrícola</option></select></label>
-        <label class="campo" id="campoInst" hidden>¿A qué institución perteneces?<input name="institucion" maxlength="150" placeholder="Ej. MAG, GAD, empresa, almacén, universidad"><small>El administrador la revisa para aprobar tu acceso de técnico.</small></label>
+        <div id="campoInst" hidden style="display:none;flex-direction:column;gap:12px"><label class="campo">¿A qué institución perteneces?<input name="institucion" maxlength="150" placeholder="Ej. MAG, GAD, empresa, almacén, universidad"><small>El administrador la revisa para aprobar tu acceso de técnico.</small></label>
+        ${bloqueLogo(null, "Logo de tu institución (opcional)")}</div>
         <label class="campo">Número de cédula<input name="cedula" inputmode="numeric" maxlength="10" autocomplete="off" required><small id="cedEstado">Con tu cédula ingresarás a la app.</small></label>
         <label class="campo">Nombres y apellidos<input name="nombres" autocomplete="name" required></label>
         <div class="grid2"><label class="campo">Edad<input name="edad" inputmode="numeric" maxlength="3" placeholder="Ej. 35" required></label>
@@ -572,7 +608,9 @@
       conectarUbicacion(ub);
       const f = $("#f");
       const selRol = f.elements.namedItem("rol"), inpInst = f.elements.namedItem("institucion");
-      selRol.addEventListener("change", () => { $("#campoInst").hidden = selRol.value !== "tecnico"; if (selRol.value === "tecnico") inpInst.focus(); });
+      let logoNuevo = null; conectarLogo($("#campoInst .logo-tec"), (d) => { logoNuevo = d; });
+      const verInst = () => { $("#campoInst").hidden = selRol.value !== "tecnico"; $("#campoInst").style.display = selRol.value === "tecnico" ? "flex" : "none"; };
+      verInst(); selRol.addEventListener("change", () => { verInst(); if (selRol.value === "tecnico") inpInst.focus(); });
       f.cedula.addEventListener("input", () => {
         const v = f.cedula.value.replace(/\D/g, ""), est = $("#cedEstado");
         est.style.color = v.length < 10 ? "" : D.cedulaValida(v) ? "var(--verde)" : "var(--rojo)";
@@ -594,6 +632,7 @@
             hectareas: f.hectareas.value.replace(",", "."), provincia: f.provincia.value, sector: f.sector.value, rol: f.rol.value,
             institucion: f.rol.value === "tecnico" ? f.institucion.value.trim() : null, edad,
             acepta_seguimiento: f.acepta.checked, latitud: ub.latitud, longitud: ub.longitud, precision_m: ub.precision_m });
+          if (f.rol.value === "tecnico" && logoNuevo) D.guardarLogo(logoNuevo);
           if (cultId) ui.cultivo = cultId; guardarUI(); location.hash = "#/"; router();
           if (f.rol.value === "tecnico") UI.avisar("Tu cuenta está lista. Tu acceso al panel de técnico agrícola necesita la aprobación del administrador. Se aprueba en un plazo de 24 horas. Mientras tanto tienes acceso como agricultor.");
         } catch (er) { $("#err").textContent = er.codigo === "red" ? "Para crear tu cuenta necesitas internet. Inténtalo cuando tengas señal." : er.message; b.disabled = false; }
@@ -1086,7 +1125,7 @@
   function datosPlanPDF(titulo, c, aplicacion, secciones, notasFinales) {
     const per = D.sesion.perfil || {};
     if ((notasFinales || []).length) secciones = secciones.concat([{ titulo: "Recomendaciones", lista: [], notas: notasFinales }]);
-    return { marca: NOMBRE, titulo: titulo + " · " + c.nombre, fecha: new Date().toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }), deAgricultor: true,
+    return { marca: NOMBRE, logo: logoPDF(), titulo: titulo + " · " + c.nombre, fecha: new Date().toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }), deAgricultor: true,
       agricultor: [per.nombres, per.apellidos].filter(Boolean).join(" "), cultivo: c.nombre, equipo: aplicacion, secciones, pie: pieReporte().replace(/^Reporte generado/, "Plan generado") };
   }
   function bajarPlanPDF(d, nombre) {
@@ -2244,7 +2283,7 @@
       .concat(["", "*Para comprar:*"]).concat(compra.map((c) => `• ${c.p.nombre}: ${c.texto || "ver etiqueta"}`)).concat([`Costo total aprox.: ${dinero(costoCompra)}`]).concat(pasos.length ? ["", "*Orden de mezcla:*"].concat(pasos) : []).filter((x, i, l) => x !== "" || l[i - 1] !== "").join("\n");
     const armar = () => { const per = D.sesion.perfil, ahora = new Date(), tel = String(per.telefono || "").replace(/\D/g, "");
       const nomPer = [per.nombres, per.apellidos].filter(Boolean).join(" ");
-      return { marca: NOMBRE, titulo: tec ? "Receta técnica" : "Mi receta", deAgricultor: !tec, fecha: ahora.toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }),
+      return { marca: NOMBRE, logo: tec ? logoPDF() : null, institucion: tec ? per.institucion || "" : "", titulo: tec ? "Receta técnica" : "Mi receta", deAgricultor: !tec, fecha: ahora.toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }),
         tecnico: tec ? nomPer : "", telefonoTecnico: tec && tel ? "Cel. " + tel : "", agricultor: tec ? [(ui.recAgr || "").trim(), (ui.recTel || "").trim() ? "Cel. " + (ui.recTel || "").trim() : ""].filter(Boolean).join(" · ") : nomPer,
         cultivo: tec ? (ui.recCult || "").trim() : [lote ? lote.nombre : "", (cultivo(cultSel) || {}).nombre || ""].filter(Boolean).join(" · "),
         equipo: [hayTanque ? `${L.fmt(cargas, 1)} ${cargas === 1 ? equipo.replace(/^tanques/, "tanque").replace(/^bombas/, "bomba") : equipo}` : "", haySuelo ? `${L.fmt(haSuelo, 2)} ha al suelo` + (pha ? ` · ${L.fmt(pha, 0)} plantas/ha` : "") : ""].filter(Boolean).join(" · "),
@@ -2871,6 +2910,7 @@
         </form>
         ${bloqueUbicacion(p)}
         ${cardTipoCuenta(p)}
+        ${p.rol === "tecnico" || p.rol_solicitado === "tecnico" ? bloqueLogo(D.logo ? D.logo() : null) : ""}
         <section class="card">
           <div class="fila"><span class="mini">Información técnica</span><b>Versión ${h(cat.version || "—")}</b></div>
           <div class="fila"><span class="mini">Última sincronización</span><b>${D.ultimaSync ? new Date(D.ultimaSync).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }) : "—"}</b></div>
@@ -2882,6 +2922,9 @@
         <button class="btn peligro" id="salir">Cerrar sesión</button>
         <p class="mini" style="text-align:center">${h(NOMBRE)} · Asesoría técnica Ecuaquímica. Recomendaciones referenciales: lee siempre la etiqueta del producto.</p>
       </main>`, null);
+    conectarLogo($(".logo-tec"), async (d) => { const est = $(".logo-tec .logo-estado"); await D.guardarLogo(d);
+      const enBase = !D.logoPendiente(); est.textContent = d ? (enBase ? "Logo guardado. Aparecerá en tus recetas en PDF." : "Logo guardado en este teléfono; se enviará cuando tengas señal.") : "Logo quitado.";
+      if (d && p.rol !== "tecnico") est.textContent += " Se verá en las recetas cuando el administrador apruebe tu acceso de técnico."; });
     ub.alGuardar = async (u) => {
       try { await D.actualizarPerfil(u); toast("Ubicación de la finca guardada"); }
       catch (er) { toast(er.codigo === "red" ? "Ubicación tomada, pero necesitas internet para guardarla. Vuelve a tocar el botón cuando tengas señal." : er.message); }
