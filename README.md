@@ -136,6 +136,12 @@ Para cargar muchos productos de una vez: en **Productos** usa **Exportar Excel**
 - En el panel, al abrir un técnico en «Agricultores y registros», se ve su logo.
 - Requiere correr una vez `supabase/migraciones/2026-12-02_logo_tecnico.sql`. Mientras tanto, el logo queda guardado en el teléfono del técnico y se envía después.
 
+## Recetas emitidas (técnico)
+
+- Cada receta que el técnico comparte o descarga en **Recetar** queda en **📋 Recetas emitidas**, agrupada por mes, con buscador por agricultor, cultivo o producto.
+- Desde el historial puede volver a generar el PDF y compartirlo, o **Usar de nuevo** la receta (se carga en «Asesoría propia» para editarla). En cada lote hay un acceso a las recetas de ese lote.
+- Las últimas 150 quedan en el teléfono; las demás (hasta 500) se traen de la base. Requiere correr una vez `supabase/migraciones/2026-12-02_recetas_emitidas.sql`.
+
 ## Fotografías del manual
 
 - En el panel, **Problemas por cultivo** → abre un tema → **Fotografías referenciales**.

@@ -90,6 +90,7 @@
     otrosProductos: () => rpc("app_otros_productos", {}),
     reportarProducto: (token, p) => rpc("app_reportar_producto", { p_token: token || null, p }),
     registrarReceta: (token, p) => rpc("app_registrar_receta", { p_token: token || null, p }),
+    misRecetas: (token) => rpc("app_mis_recetas", { p_token: token }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
     miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
@@ -173,7 +174,9 @@
       a.logo = logo || null; a.logo_fecha = logo ? new Date().toISOString() : null; demoSave(db); const r = Object.assign({}, a); delete r.logo; return r; },
     async miLogo(token) { const db = demoDB(), a = db.agricultores.find((x) => x.id === db.sesiones[token]); return a ? a.logo || null : null; },
     async otrosProductos() { return Store.get("demo_otros", []).filter((x) => x.tipo !== "fertilizante" || Number(x.n) || Number(x.p2o5) || Number(x.k2o)); },
-    async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString() }, p)); Store.set("demo_recetas", l); },
+    async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); if (p.uid && l.some((x) => x.uid === p.uid)) return;
+      const db = demoDB(); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString(), agricultor_id: db.sesiones[token] || null }, p)); Store.set("demo_recetas", l); },
+    async misRecetas(token) { const db = demoDB(), id = db.sesiones[token]; return Store.get("demo_recetas", []).filter((x) => x.agricultor_id === id && x.datos).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); },
     async reportarProducto(token, p) {
       const l = Store.get("demo_otros", []), n = String(p.nombre || "").trim().toLowerCase(); let x = l.find((y) => y.nombre.toLowerCase() === n);
       if (!x) { x = Object.assign({ id: l.length + 1, nombre: String(p.nombre).trim(), ingrediente_activo: p.ingrediente_activo ? String(p.ingrediente_activo).toUpperCase() : null, grupo: p.grupo || null, estado: "pendiente", veces: 1, creado: new Date().toISOString() },
@@ -224,13 +227,13 @@
     async registrar(p) { const r = await B.registrar(p); this._entrar(r); await this.sincronizar(); return r; },
     async ingresar(cedula, telefono) { const r = await B.ingresar(cedula, telefono); this._entrar(r); await this.sincronizar(); return r; },
     _entrar(r) {
-      this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion); Store.del("logo");
+      this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion); Store.del("logo"); Store.del("recetas_hist");
       this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
     },
     async salir() {
       if (this.pendientes.lotes.length || this.pendientes.registros.length) await this.sincronizar();
       if (this.sesion) B.cerrarSesion(this.sesion.token);
-      this.sesion = null; Store.del("sesion"); Store.del("logo"); this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
+      this.sesion = null; Store.del("sesion"); Store.del("logo"); Store.del("recetas_hist"); this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
       this.avisar("sesion");
     },
     // productos de otras marcas: lista guardada en el teléfono + los que reportan los agricultores (se reintentan sin conexión)
@@ -242,7 +245,20 @@
       try { const l = await B.otrosProductos(); if (Array.isArray(l)) { this.otros = l; Store.set("otros_productos", l); } } catch (e) { /* sin conexión o aún no existe en la base */ }
     },
     // receta descargada o compartida: se envía a la base (para el admin); sin señal queda pendiente y se envía después
+    // historial de recetas emitidas (técnico): las últimas 150 quedan en el teléfono; el resto se trae de la base
+    recetasEmitidas() { return Store.get("recetas_hist", []); },
+    async cargarRecetasEmitidas() {
+      const loc = Store.get("recetas_hist", []); if (!this.sesion) return loc;
+      let srv; try { srv = await B.misRecetas(this.sesion.token); } catch (e) { return loc; }
+      if (!Array.isArray(srv)) return loc;
+      const ya = new Set(srv.map((x) => x.uid)), pend = Store.get("recetas_pend", []).map((x) => x.uid);
+      const todas = srv.concat(loc.filter((x) => !ya.has(x.uid) && pend.includes(x.uid))).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+      Store.set("recetas_hist", todas.slice(0, 150)); return todas;
+    },
     registrarReceta(p) {
+      if (p.datos && p.uid) { const h = Store.get("recetas_hist", []).filter((x) => x.uid !== p.uid);
+        h.unshift({ uid: p.uid, creado: p.creado, cultivo: p.cultivo, origen: p.origen, productos: p.productos, datos: p.datos, lote_id: p.lote_id || null, agricultor_receta: p.agricultor_receta || "" });
+        Store.set("recetas_hist", h.slice(0, 150)); }
       const pend = Store.get("recetas_pend", []); pend.push(p); Store.set("recetas_pend", pend);
       (async () => { const l = Store.get("recetas_pend", []);
         for (const x of l.slice()) { try { await B.registrarReceta(this.sesion && this.sesion.token, x); l.splice(l.indexOf(x), 1); Store.set("recetas_pend", l); } catch (e) { break; } } })();

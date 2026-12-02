@@ -2158,7 +2158,9 @@
     // productos de la receta: del portafolio o de otras marcas (agroquímicos «o:» y fertilizantes «f:»)
     const PR = (id) => P(id) || (String(id).startsWith("f:") ? prodFert(id) : String(id).startsWith("o:") ? prodUlt(id) && pOtra(prodUlt(id)) : null);
     const tec = esTecnico(), modo = tec && ui.recModo === "rapida" ? "rapida" : "propia";
-    const segRec = tec ? `<div class="seg" role="group" aria-label="Recetar"><button data-rm="rapida" class="${modo === "rapida" ? "sel" : ""}">Asesoría de la app</button><button data-rm="propia" class="${modo === "propia" ? "sel" : ""}">Asesoría propia</button></div>` : "";
+    const nEmit = tec ? D.recetasEmitidas().length : 0;
+    const segRec = tec ? `<div class="seg" role="group" aria-label="Recetar"><button data-rm="rapida" class="${modo === "rapida" ? "sel" : ""}">Asesoría de la app</button><button data-rm="propia" class="${modo === "propia" ? "sel" : ""}">Asesoría propia</button></div>
+      <a class="btn sec chico" href="#/emitidas" style="align-self:stretch">📋 Recetas emitidas${nEmit ? " (" + nEmit + ")" : ""}</a>` : "";
     const conectarSeg = () => $$("[data-rm]").forEach((b) => b.addEventListener("click", () => { ui.recModo = b.dataset.rm; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
     if (modo === "rapida") {
       vistaAsis = vMezcla;
@@ -2342,7 +2344,12 @@
     // registro para el admin: quién, cultivo y productos de cada receta descargada o compartida
     const logReceta = (d, origen) => { try {
       const prod = (x) => { const id = x.producto_id, r = String(id).startsWith("f:") ? prodFert(id) : String(id).startsWith("o:") ? prodUlt(id) : PR(id); return r ? { id: String(id), nombre: r.nombre, otra_marca: !!r.otra_marca, tipo: esSuelo(x) ? "suelo" : "fumigar" } : null; };
-      if (D.registrarReceta) D.registrarReceta({ rol: D.sesion.perfil.rol, nombre: D.sesion.perfil.nombres, cultivo: d.cultivo || (S.get("recFert", null) || {}).cultivo || "", origen: ui.recOrigen === "asesoria" ? "asesoria" : origen, productos: m.map(prod).filter(Boolean) });
+      const base = { rol: D.sesion.perfil.rol, nombre: D.sesion.perfil.nombres, cultivo: d.cultivo || (S.get("recFert", null) || {}).cultivo || "", origen: ui.recOrigen === "asesoria" ? "asesoria" : origen, productos: m.map(prod).filter(Boolean) };
+      // técnico: la receta completa queda en «Recetas emitidas» (PDF de nuevo, compartir o usarla otra vez)
+      if (tec) { const dd = Object.assign({}, d); delete dd.logo;
+        dd.app = { mezcla: JSON.parse(JSON.stringify(m)), texto: texto(), ui: ["recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "mezclaHa", "mezclaCargas", "recInd", "vol"].reduce((o, k) => { if (ui[k] !== undefined) o[k] = ui[k]; return o; }, { recVia: Object.assign({}, ui.recVia || {}) }) };
+        Object.assign(base, { uid: nuevoId(), creado: new Date().toISOString(), datos: dd, lote_id: lote ? lote.id : null, agricultor_receta: (ui.recAgr || "").trim() }); }
+      if (D.registrarReceta) D.registrarReceta(base);
     } catch (er) {} };
     const nomArch = (d) => `Receta_${nombreSeguro((tec ? (ui.recAgr || "").trim() : d.agricultor) || "receta")}_${new Date().toISOString().slice(0, 10)}.pdf`;
     const bRec = $("#recetar");
@@ -2362,6 +2369,47 @@
       try { Receta.descargar(d, nomArch(d)); toast("Receta descargada en tu teléfono (carpeta Descargas)"); }
       catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
     });
+  }
+
+  // ------------------------------------------------------------ RECETAS EMITIDAS (técnico)
+  let emitidasSrv = null;
+  function vEmitidas(q) {
+    const todas = emitidasSrv || D.recetasEmitidas(), loteF = q.lote ? D.lotes().find((l) => String(l.id) === String(q.lote)) : null;
+    const fechaHora = (iso) => { const f = new Date(iso); return isNaN(f) ? "" : f.toLocaleDateString("es-EC", { day: "numeric", month: "short", year: "numeric" }) + " · " + f.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" }); };
+    const agrDe = (r) => r.agricultor_receta || String((r.datos && r.datos.agricultor) || "").split(" · ")[0] || "";
+    const busca = (r) => sinTilde([agrDe(r), r.cultivo, (r.datos && r.datos.cultivo) || "", (r.productos || []).map((p) => p.nombre).join(" "), (r.datos && r.datos.agricultor) || ""].join(" "));
+    const meses = new Map();
+    todas.filter((r) => r.datos && (!loteF || String(r.lote_id) === String(loteF.id))).forEach((r) => { const f = new Date(r.creado), k = isNaN(f) ? "" : f.toLocaleDateString("es-EC", { month: "long", year: "numeric" });
+      if (!meses.has(k)) meses.set(k, []); meses.get(k).push(r); });
+    const tarjeta = (r) => { const d = r.datos || {}, prods = (r.productos || []).map((p) => p.nombre);
+      return `<div class="card emit" data-busca="${h(busca(r))}" style="gap:6px">
+        <div class="fila" style="align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(agrDe(r) || "Sin nombre de agricultor")}</b><span class="mini">${h([d.cultivo || r.cultivo, d.equipo].filter(Boolean).join(" · "))}</span></span><span class="mini" style="white-space:nowrap">${h(fechaHora(r.creado))}</span></div>
+        ${prods.length ? `<div class="chips" style="gap:4px">${prods.slice(0, 8).map((n) => `<span class="pill gris">${h(n)}</span>`).join("")}${prods.length > 8 ? `<span class="pill gris">+${prods.length - 8}</span>` : ""}</div>` : ""}
+        ${d.indicaciones ? `<span class="mini">📝 ${h(d.indicaciones.slice(0, 140))}${d.indicaciones.length > 140 ? "…" : ""}</span>` : ""}
+        <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div></div>`; };
+    const lista = [...meses.entries()].map(([mes, l]) => `<section class="emit-mes" style="display:flex;flex-direction:column;gap:10px"><span class="etq">${h(mes.charAt(0).toUpperCase() + mes.slice(1))} · ${l.length} receta${l.length === 1 ? "" : "s"}</span>${l.map(tarjeta).join("")}</section>`).join("");
+    pintar(`${barra("Recetas emitidas", loteF ? (agrLote(loteF) ? agrLote(loteF) + " · " : "") + loteF.nombre : "Historial de tus recetas", loteF ? "#/lote/" + encodeURIComponent(loteF.id) : "#/receta")}
+      <main class="cont">
+        <div class="card" style="gap:6px"><label class="campo">Buscar<input id="emBusca" type="search" placeholder="Agricultor, cultivo o producto…" value="${h(ui.emBusca || "")}" autocomplete="off"></label>
+          <span class="mini" id="emInfo">${emitidasSrv ? "" : "Buscando las recetas guardadas en la base…"}</span></div>
+        ${lista || `<div class="vacio"><b>Aún no hay recetas emitidas${loteF ? " para este lote" : ""}</b><span class="mini">Cada receta que compartes o descargas en «Recetar» queda aquí con su fecha, para volver a enviarla o usarla otra vez.</span><a class="btn" href="#/receta">Ir a Recetar</a></div>`}
+      </main>`, "mezcla");
+    const bu = $("#emBusca"), filtrar = () => { const t = sinTilde(bu.value).trim(), ws = t ? t.split(/\s+/) : [];
+      $$(".emit").forEach((c) => { c.hidden = ws.length && !ws.every((w) => c.dataset.busca.includes(w)); });
+      $$(".emit-mes").forEach((sec) => { sec.hidden = !$$(".emit", sec).some((c) => !c.hidden); }); };
+    bu.addEventListener("input", () => { ui.emBusca = bu.value; guardarUI(); filtrar(); }); filtrar();
+    const porUid = (u) => todas.find((r) => String(r.uid) === String(u));
+    $$("[data-epdf]").forEach((b) => b.addEventListener("click", async () => { const r = porUid(b.dataset.epdf); if (!r) return; b.disabled = true;
+      const d = Object.assign({}, r.datos, { logo: logoPDF() }), tx = (r.datos.app && r.datos.app.texto) || "";
+      try { const res = await Receta.compartir(d, `Receta_${nombreSeguro(agrDe(r) || "receta")}_${String(r.creado).slice(0, 10)}.pdf`, tx); if (res === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); }
+      catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
+      b.disabled = false; }));
+    $$("[data-eusar]").forEach((b) => b.addEventListener("click", () => { const r = porUid(b.dataset.eusar), a = r && r.datos && r.datos.app;
+      if (!a || !Array.isArray(a.mezcla)) return toast("Esta receta no se puede volver a abrir para editar; usa «PDF / Compartir».");
+      S.set("mezcla", a.mezcla); S.set("recFert", null); Object.assign(ui, a.ui || {}); ui.recVia = Object.assign({}, (a.ui || {}).recVia || {});
+      ui.recModo = "propia"; ui.recEditar = false; delete ui.recOrigen; guardarUI(); toast("Receta cargada: revísala y actualiza lo que haga falta."); location.hash = "#/receta"; window.scrollTo(0, 0); }));
+    // trae de la base las recetas de otros teléfonos o más antiguas (una vez por visita)
+    if (!emitidasSrv) D.cargarRecetasEmitidas().then((l) => { emitidasSrv = l; if (location.hash.startsWith("#/emitidas")) vEmitidas(q); setTimeout(() => { emitidasSrv = null; }, 60000); });
   }
 
   // ------------------------------------------------------------ LOTES
@@ -2637,7 +2685,8 @@
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
       <main class="cont">${tabsLote(l, "reg")}
         ${esTecnico() ? `<div class="card" style="gap:6px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
-          <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>` : ""}
+          <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button>
+          <a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">📋 Recetas emitidas de este lote</a></div>` : ""}
         <section class="card" style="gap:8px">
           <div class="etq">Periodo</div>
           <div class="chips">${per.map(([d0, h0, t]) => `<a class="chip ${perSel && perSel[2] === t ? "sel" : ""}" href="${h(url({ d: d0, h: h0 }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
@@ -3041,6 +3090,7 @@
         // acceso rápido «Asesoría rápida»: abre la receta con el asistente desplegado
         if (q.asis) { if (esTecnico()) { ui.recModo = "rapida"; guardarUI(); } else { location.hash = "#/asesoria"; return; } }
         vistaAsis = null; return vMezcla();
+      case "emitidas": return esTecnico() ? vEmitidas(q) : vNoEncontrado();
       case "asesoria": return esTecnico() ? (ui.recModo = "rapida", guardarUI(), (location.hash = "#/receta")) : vAsesoria();
       case "portafolio": return esTecnico() ? vPortafolio() : vNoEncontrado();
       case "lotes": return vLotes(q);
