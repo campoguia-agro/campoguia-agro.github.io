@@ -123,6 +123,12 @@ Para cargar muchos productos de una vez: en **Productos** usa **Exportar Excel**
 - Desde el panel puedes **desactivar** una cuenta (sección Agricultores).
 - **Ubicación de cada lote (opcional):** al crear o editar un lote, el agricultor puede tocar «Estoy en el lote: guardar ubicación» parado dentro del lote. El GPS funciona sin internet y el punto se envía cuando hay señal. En el panel, en cada agricultor, ves «Ver lote en el mapa», y el Excel trae la latitud y longitud de cada lote.
 
+## Lotes de agricultores (técnicos)
+
+- El técnico agrícola, en **Mis lotes**, crea lotes a nombre de los agricultores que visita: nombres, cédula (opcional) y celular, más cultivo, hectáreas y plantas por ha. Los lotes se ven agrupados por agricultor, con buscador y botón de WhatsApp.
+- En cada lote, **Recetar** abre la receta con el agricultor, el celular, el cultivo, las hectáreas y las plantas por ha ya llenos. En **Recetar → Asesoría propia** también se puede elegir el lote de la lista.
+- Para que estos datos se guarden en la base hay que correr una vez `supabase/migraciones/2026-12-02_lotes_agricultor_tecnico.sql` en el SQL Editor. Mientras tanto quedan guardados en el teléfono del técnico.
+
 ## Fotografías del manual
 
 - En el panel, **Problemas por cultivo** → abre un tema → **Fotografías referenciales**.

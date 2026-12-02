@@ -172,7 +172,10 @@
       const l = Store.get("demo_otros", []), n = String(p.nombre || "").trim().toLowerCase(); let x = l.find((y) => y.nombre.toLowerCase() === n);
       if (!x) { x = Object.assign({ id: l.length + 1, nombre: String(p.nombre).trim(), ingrediente_activo: p.ingrediente_activo ? String(p.ingrediente_activo).toUpperCase() : null, grupo: p.grupo || null, estado: "pendiente", veces: 1, creado: new Date().toISOString() },
         p.tipo === "fertilizante" ? { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, otros_nutrientes: p.otros_nutrientes || null, empresa: p.empresa || null, kg_saco: p.kg_saco || 50, precio_saco: p.precio_saco || null, estado: "completo" } : {}); l.push(x); }
-      else { x.veces = (x.veces || 1) + 1; if (!x.ingrediente_activo && p.ingrediente_activo) x.ingrediente_activo = String(p.ingrediente_activo).toUpperCase(); }
+      else { x.veces = (x.veces || 1) + 1; if (!x.ingrediente_activo && p.ingrediente_activo) x.ingrediente_activo = String(p.ingrediente_activo).toUpperCase();
+        const npk = (o) => (Number(o.n) || 0) + (Number(o.p2o5) || 0) + (Number(o.k2o) || 0);
+        if (p.tipo === "fertilizante" && npk(p) > 0 && !(npk(x) > 0)) Object.assign(x, { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, estado: "completo",
+          otros_nutrientes: x.otros_nutrientes || p.otros_nutrientes || null, empresa: x.empresa || p.empresa || null, kg_saco: x.kg_saco || p.kg_saco || 50, precio_saco: x.precio_saco || p.precio_saco || null }); }
       Store.set("demo_otros", l); return x;
     },
   };
@@ -245,6 +248,11 @@
       const ya = this.otros.find((x) => String(x.nombre).trim().toLowerCase() === String(p.nombre).trim().toLowerCase());
       if (!ya) { this.otros = this.otros.concat([Object.assign(p.tipo === "fertilizante" ? { categoria: "Fertilizante edáfico" } : { tipo: "agroquimico", estado: "pendiente" }, p)]); Store.set("otros_productos", this.otros); }
       else if (p.ingrediente_activo && !ya.ingrediente_activo) { Object.assign(ya, { ingrediente_activo: String(p.ingrediente_activo).toUpperCase(), grupo: ya.grupo || p.grupo || null }); Store.set("otros_productos", this.otros); }
+      // fertilizante que ya estaba sin fórmula (o como agroquímico): se completa con la fórmula nueva para que aporte en la mezcla
+      if (ya && p.tipo === "fertilizante" && (Number(p.n) || 0) + (Number(p.p2o5) || 0) + (Number(p.k2o) || 0) > 0 && !((Number(ya.n) || 0) + (Number(ya.p2o5) || 0) + (Number(ya.k2o) || 0) > 0)) {
+        Object.assign(ya, { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, otros_nutrientes: ya.otros_nutrientes || p.otros_nutrientes || null,
+          empresa: ya.empresa || p.empresa || null, kg_saco: ya.kg_saco || p.kg_saco || 50, precio_saco: ya.precio_saco !== null && ya.precio_saco !== undefined && ya.precio_saco !== "" ? ya.precio_saco : p.precio_saco });
+        Store.set("otros_productos", this.otros); }
       return this.actualizarOtros();
     },
     async solicitarRol(rol) {
@@ -303,7 +311,11 @@
         const quedanL = this.mis.lotes.filter((l) => this.pendientes.lotes.includes(l.id));
         const quedanR = this.mis.registros.filter((r) => this.pendientes.registros.includes(r.id));
         const merge = (srv, loc) => srv.filter((s) => !loc.some((l) => l.id === s.id)).concat(loc);
-        this.mis = { lotes: merge(res.lotes || [], quedanL), registros: merge(res.registros || [], quedanR) };
+        // datos del agricultor del lote (técnicos): si la base aún no los guarda, se conservan los del teléfono
+        const antes = new Map(this.mis.lotes.map((l) => [l.id, l])), AGR = ["agricultor_nombre", "agricultor_cedula", "agricultor_telefono"];
+        const srvL = (res.lotes || []).map((s) => { const a = antes.get(s.id); if (!a || AGR.every((k) => k in s)) return s;
+          const o = Object.assign({}, s); AGR.forEach((k) => { if (!(k in o) && a[k]) o[k] = a[k]; }); return o; });
+        this.mis = { lotes: merge(srvL, quedanL), registros: merge(res.registros || [], quedanR) };
         this.mis.registros.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
         if (res.perfil) { this.sesion.perfil = res.perfil; Store.set("sesion", this.sesion); }
         this.ultimaSync = new Date().toISOString(); Store.set("ultima_sync", this.ultimaSync);
