@@ -13,8 +13,12 @@
   // ------------------------------------------------------------ estado de interfaz
   const ui = Object.assign({ cultivo: null, etapa: {}, tipo: "plaga", vol: "bomba", fertTipo: "suelo", calc: {}, ph: "" }, S.get("ui", {}));
   const guardarUI = () => S.set("ui", ui);
-  // al abrir la app, la calculadora de dosis empieza vacía (sin producto cargado)
-  try { if (!sessionStorage.getItem("cg_abierta")) { sessionStorage.setItem("cg_abierta", "1"); ui.calc = {}; guardarUI(); } } catch (er) {}
+  // al abrir la app (o volver a ella después de 1 hora sin usarla) la calculadora, las mezclas de fertilizantes y la receta empiezan vacías
+  const PAUSA_LIMPIA = 60 * 60 * 1000;
+  let abrirLimpio = false;
+  try { const ult = Number(S.get("ultima_actividad", 0)) || 0;
+    if (!sessionStorage.getItem("cg_abierta") || (ult && Date.now() - ult > PAUSA_LIMPIA)) abrirLimpio = true;
+    sessionStorage.setItem("cg_abierta", "1"); } catch (er) { abrirLimpio = true; }
   let prefill = null; // datos para el formulario de registro
 
   // ------------------------------------------------------------ catálogo
@@ -2962,7 +2966,9 @@
   // ------------------------------------------------------------ router
   // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría y receta
   function limpiarTrabajo() {
-    ui.calc = {}; delete ui.asis; delete ui.recInd; ui.fertTipo = "suelo"; guardarUI();
+    ui.calc = {}; ui.fertTipo = "suelo"; ui.recVia = {};
+    ["asis", "asisAbierto", "ph", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas"].forEach((k) => { delete ui[k]; });
+    guardarUI();
     S.set("mezcla", []); S.set("recFert", null);
     ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;
   }
@@ -3028,6 +3034,15 @@
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
   (async function iniciar() {
+    if (abrirLimpio) limpiarTrabajo();
+    // la última vez que se usó la app: si pasa más de 1 hora en segundo plano, al volver la calculadora y la receta empiezan vacías
+    const marcar = () => S.set("ultima_actividad", Date.now()); marcar();
+    window.addEventListener("hashchange", marcar); document.addEventListener("input", marcar, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") { marcar(); return; }
+      const ult = Number(S.get("ultima_actividad", 0)) || 0; marcar();
+      if (ult && Date.now() - ult > PAUSA_LIMPIA) { limpiarTrabajo(); if (/^#\/(calcular|calcfert|receta|mezcla)/.test(location.hash)) router(); }
+    });
     router();
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       // cuando se publica una versión nueva, la app se recarga sola para usarla
