@@ -2372,6 +2372,7 @@
   }
 
   // ------------------------------------------------------------ RECETAS EMITIDAS (técnico)
+  const nRecLote = (id) => D.recetasEmitidas().filter((r) => r.datos && String(r.lote_id) === String(id)).length;
   let emitidasSrv = null;
   function vEmitidas(q) {
     const todas = emitidasSrv || D.recetasEmitidas(), loteF = q.lote ? D.lotes().find((l) => String(l.id) === String(q.lote)) : null;
@@ -2389,16 +2390,17 @@
         <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div></div>`; };
     const lista = [...meses.entries()].map(([mes, l]) => `<section class="emit-mes" style="display:flex;flex-direction:column;gap:10px"><span class="etq">${h(mes.charAt(0).toUpperCase() + mes.slice(1))} · ${l.length} receta${l.length === 1 ? "" : "s"}</span>${l.map(tarjeta).join("")}</section>`).join("");
     pintar(`${barra("Recetas emitidas", loteF ? (agrLote(loteF) ? agrLote(loteF) + " · " : "") + loteF.nombre : "Historial de tus recetas", loteF ? "#/lote/" + encodeURIComponent(loteF.id) : "#/receta")}
-      <main class="cont">
+      <main class="cont">${loteF ? tabsLote(loteF, "rec") + `<button type="button" class="btn" data-recetar="${h(loteF.id)}">${ic.mezcla}Nueva receta para este lote</button>` : ""}
         <div class="card" style="gap:6px"><label class="campo">Buscar<input id="emBusca" type="search" placeholder="Agricultor, cultivo o producto…" value="${h(ui.emBusca || "")}" autocomplete="off"></label>
           <span class="mini" id="emInfo">${emitidasSrv ? "" : "Buscando las recetas guardadas en la base…"}</span></div>
-        ${lista || `<div class="vacio"><b>Aún no hay recetas emitidas${loteF ? " para este lote" : ""}</b><span class="mini">Cada receta que compartes o descargas en «Recetar» queda aquí con su fecha, para volver a enviarla o usarla otra vez.</span><a class="btn" href="#/receta">Ir a Recetar</a></div>`}
+        ${lista || `<div class="vacio"><b>Aún no hay recetas emitidas${loteF ? " para este lote" : ""}</b><span class="mini">${loteF ? "Toca «Recetar» en el lote: cada receta en PDF que compartes o descargas queda guardada aquí, en su lote." : "Cada receta que compartes o descargas en «Recetar» queda aquí con su fecha, para volver a enviarla o usarla otra vez."}</span>${loteF ? "" : `<a class="btn" href="#/receta">Ir a Recetar</a>`}</div>`}
       </main>`, "mezcla");
     const bu = $("#emBusca"), filtrar = () => { const t = sinTilde(bu.value).trim(), ws = t ? t.split(/\s+/) : [];
       $$(".emit").forEach((c) => { c.hidden = ws.length && !ws.every((w) => c.dataset.busca.includes(w)); });
       $$(".emit-mes").forEach((sec) => { sec.hidden = !$$(".emit", sec).some((c) => !c.hidden); }); };
     bu.addEventListener("input", () => { ui.emBusca = bu.value; guardarUI(); filtrar(); }); filtrar();
     const porUid = (u) => todas.find((r) => String(r.uid) === String(u));
+    $$("[data-recetar]").forEach((b) => b.addEventListener("click", () => recetarLote(b.dataset.recetar)));
     $$("[data-epdf]").forEach((b) => b.addEventListener("click", async () => { const r = porUid(b.dataset.epdf); if (!r) return; b.disabled = true;
       const d = Object.assign({}, r.datos, { logo: logoPDF() }), tx = (r.datos.app && r.datos.app.texto) || "";
       try { const res = await Receta.compartir(d, `Receta_${nombreSeguro(agrDe(r) || "receta")}_${String(r.creado).slice(0, 10)}.pdf`, tx); if (res === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); }
@@ -2524,7 +2526,7 @@
           if (tecLotes) return `<div class="card lote-tec" style="gap:6px;box-shadow:none;border:1px solid var(--borde)">
             <a href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:10px"><span class="ico-lote" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;color:var(--verde)">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.sector ? `<span class="pill gris">${h(l.sector)}</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote || 0)}</span></div></a>
-            <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">${ic.mezcla}Recetar</button></div></div>`;
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nRecLote(l.id) ? " (" + nRecLote(l.id) + ")" : ""}</a></div></div>`;
           if (op1()) return `<div class="card op1-lote">
             <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></a>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div>
@@ -2605,7 +2607,7 @@
     const d = Number(r.dias_trabajo) || 1;
     return `Mano de obra: ${dinero(r.costo_mano_obra)} (${L.fmt(Number(r.personas) || 0)} persona${Number(r.personas) === 1 ? "" : "s"} × ${dinero(r.pago_diario)} × ${L.fmt(d)} día${d === 1 ? "" : "s"})`;
   }
-  const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">Registros</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">Próximas actividades</a></div>`;
+  const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">Registros</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">Próximas actividades</a>${esTecnico() ? `<a href="#/emitidas?lote=${h(encodeURIComponent(l.id))}" class="${sel === "rec" ? "sel" : ""}" style="text-decoration:none;text-align:center">Recetas</a>` : ""}</div>`;
   // próximas actividades del lote: la última fecha «próxima» que se puso al registrar cada actividad (y producto o labor)
   function vLoteProx(l) {
     const items = [];
@@ -2685,8 +2687,7 @@
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
       <main class="cont">${tabsLote(l, "reg")}
         ${esTecnico() ? `<div class="card" style="gap:6px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
-          <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button>
-          <a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">📋 Recetas emitidas de este lote</a></div>` : ""}
+          <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>` : ""}
         <section class="card" style="gap:8px">
           <div class="etq">Periodo</div>
           <div class="chips">${per.map(([d0, h0, t]) => `<a class="chip ${perSel && perSel[2] === t ? "sel" : ""}" href="${h(url({ d: d0, h: h0 }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
