@@ -714,7 +714,7 @@
     const l0 = a ? a.lotes[0] : null, cul = l0 && l0.cultivo_id ? l0.cultivo_id : ui.cultivo || "";
     const OPS = [[a ? "Recetar a " + corto : "Recetar", a ? "Con los datos de su lote" : "Asesoría de la app o propia", ic.mezcla, a ? "lote" : "#/receta"],
       ["Mezcla de fertilizantes", "Sacos, aporte y costo", ic.hoja, "#/calcfert/" + cul], ["Calcular una dosis", "Bomba, tanque o hectárea", ic.calc, "#/calcular"],
-      [a ? "Ver lotes de " + corto : "Mis agricultores", "Registros y recetas", ic.lotes, "#/lotes"], ["Buscar un problema", "Plaga, enfermedad o producto", ic.buscar, ""]];
+      [a ? "Ver lotes de " + corto : "Mis agricultores", "Registros y recetas", ic.lotes, "#/lotes"], ["Buscar", "Plaga, hongo, I.A. o grupo FRAC/IRAC", ic.buscar, ""]];
     const op = 4; // las opciones llevan directo a su pestaña; solo «Buscar un problema» se queda en Inicio con el buscador
     pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()}</span><b>${h(nombre)}</b></div>
         ${hoyN ? `<a class="op2-chip-btn" href="#/emitidas" style="display:flex;align-items:center;color:var(--ambar);background:var(--ambar-fondo);border-color:var(--ambar-borde)">${hoyN} receta${hoyN === 1 ? "" : "s"} hoy</a>` : ""}
@@ -725,7 +725,7 @@
         ${cardInstalar()}
         <h1 class="op2-pregunta">¿Qué vas a hacer hoy?</h1>
         <div class="op2-ops" role="radiogroup" aria-label="¿Qué vas a hacer hoy?">${OPS.map(([t, sub, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-opt="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><span class="tx"><b>${h(t)}</b><small>${h(sub)}</small></span><span class="chk">${ic.check}</span></button>`).join("")}</div>
-        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar un problema" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, trips, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
+        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar problema, producto, ingrediente activo o grupo FRAC/IRAC" value="${h(ui.consulta || "")}" placeholder="Plaga, hongo, I.A., FRAC 3, IRAC 1B…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
       </main>`, "inicio");
     $$("[data-agr]").forEach((b) => b.addEventListener("click", () => { ui.agrSel = b.dataset.agr; guardarUI(); vInicioOp2Tec(); }));
     $$("[data-opt]").forEach((b) => b.addEventListener("click", () => {
@@ -763,7 +763,7 @@
         ${cardInstalar()}
         ${D.sesion.perfil.rol_solicitado === "tecnico" && D.sesion.perfil.rol !== "tecnico" ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div><b>Acceso de técnico en revisión.</b> El panel de técnico agrícola necesita la aprobación del administrador; se aprueba en un plazo de 24 horas. Mientras tanto tienes acceso como agricultor.</div></div>` : ""}
         <section class="card op1-busca" style="gap:8px"><label class="campo" style="gap:6px"><b style="font-size:16px">${op1() ? ic.buscar || "" : ""}¿Qué problema tienes en tu cultivo?</b>
-          <input id="consulta" type="search" autocomplete="off" value="${h(ui.consulta || "")}" placeholder="Ej. pulgones, ácaros, lancha, monilia, fertilización en pitahaya…"></label>
+          <input id="consulta" type="search" autocomplete="off" value="${h(ui.consulta || "")}" placeholder="${esTecnico() ? "Plaga, hongo, producto, I.A., FRAC 3, IRAC 1B…" : "Ej. pulgones, ácaros, lancha, monilia, fertilización en pitahaya…"}"></label>
           <div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         ${op1() ? tilesOp1 : ""}
         <div class="etq">${op1() ? "Manuales de cultivo" : "Elige el manual de tu cultivo"}</div>
@@ -790,9 +790,59 @@
   }
   // "¿Qué problema tienes?": lleva al manual del problema, al plan de fertilización o a los productos del portafolio;
   // si no está en los manuales, ofrece buscar en internet o preguntar al asesor
+  // técnico: «Buscar un problema» también encuentra productos del portafolio por ingrediente activo, grupo FRAC/IRAC/HRAC
+  // (código o nombre del grupo químico), plaga o enfermedad que indica la etiqueta y multisitio / preventivo
+  const FAM_GRUPO = /^(frac|irac|hrac)$/;
+  const normCod = (fam, c) => (fam + " " + sinTilde(c).replace(/\s+/g, "")).replace(/ ([a-z]*)0+(\d)/, " $1$2");
+  const codigosProd = (p) => { const out = [];
+    String(p.grupo || "").split("·").forEach((seg) => { const m = seg.trim().match(/^(IRAC|FRAC|HRAC)\s+(.+)$/i); if (!m) return;
+      m[2].split("+").forEach((c) => { c = c.trim(); if (c) out.push(normCod(m[1].toLowerCase(), c)); }); });
+    return out; };
+  // «FRAC 3», «frac3», «IRAC 1B», «M3», «M03», «1B», «irac» → { fam, cod } (cod vacío = toda la familia)
+  function codigoBuscado(q) {
+    const t = sinTilde(q).trim().replace(/[-_]/g, " ");
+    let m = t.match(/^(frac|irac|hrac)\s*([a-z]{0,2}\s*\d{1,2}\s*[a-z]?|un|nc)?$/);
+    if (m) return { fam: m[1], cod: m[2] ? normCod(m[1], m[2]) : "" };
+    if ((m = t.match(/^m\s*0*(\d{1,2})$/))) return { fam: "frac", cod: "frac m" + m[1] };
+    if ((m = t.match(/^(\d{1,2})\s*([a-d])$/))) return { fam: "irac", cod: "irac " + Number(m[1]) + m[2] };
+    return null;
+  }
+  const coincideCod = (c, b) => b.cod ? c === b.cod || (/\d$/.test(b.cod) && c.startsWith(b.cod) && /^[a-z]$/.test(c.slice(b.cod.length))) : c.startsWith(b.fam + " ");
+  function buscarProductosTec(qTxt, vistos) {
+    const q = sinTilde(qTxt).trim(); if (!q) return "";
+    vistos = vistos || new Set();
+    const prods = (I.c.productos || []).filter((p) => p.activo !== false && !vistos.has(String(p.id)));
+    const ya = new Set(), bloques = [];
+    const item = (p) => { const nom = L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + ");
+      return `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, nom && p.grupo ? nom + " · " + p.grupo : p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`; };
+    const bloque = (tit, lista, n) => { lista = lista.filter((p) => !ya.has(String(p.id))); if (!lista.length) return;
+      lista.sort((a, b) => a.nombre.localeCompare(b.nombre)); lista.forEach((p) => ya.add(String(p.id)));
+      bloques.push(`<div class="mini" style="margin-top:4px"><b>${h(tit)}</b> (${lista.length})</div>` + lista.slice(0, n || 8).map(item).join("") +
+        (lista.length > (n || 8) ? `<a class="mini" href="#/portafolio" style="color:var(--verde)">Ver los ${lista.length} en el Portafolio</a>` : "")); };
+    const cb = codigoBuscado(qTxt);
+    if (cb) {
+      const etq = cb.cod ? cb.cod.toUpperCase().replace(/^(\w+) (M?)(\d)/, (x, f, mm, d) => f + " " + mm + d) : cb.fam.toUpperCase();
+      const nomG = cb.cod ? (L.nombresGrupo(etq)[0] || L.nombresGrupo(etq.replace(/ M(\d)$/, " M0$1"))[0] || "") : "";
+      bloque("Grupo " + etq + (nomG ? " · " + nomG.replace(/\s*\(.*\)$/, "") : ""), prods.filter((p) => codigosProd(p).some((c) => coincideCod(c, cb))), 12);
+    }
+    if (q.length >= 3 && !cb) {
+      const nombreP = prods.filter((p) => coincideBusqueda(q, sinTilde(p.nombre)));
+      bloque("Producto", nombreP);
+      bloque("Ingrediente activo", prods.filter((p) => p.ingrediente_activo && coincideBusqueda(q, sinTilde([p.ingrediente_activo, p.concentracion].filter(Boolean).join(" ")))));
+      // nombre del grupo químico (triazoles, estrobilurinas, organofosforados…): sin tolerancia a errores, para no confundir «trips» con «triazoles»
+      const pal = q.split(/\s+/).filter((w) => w.length >= 4);
+      if (pal.length) bloque("Grupo químico", prods.filter((p) => { const g = p.grupo ? sinTilde(L.textoBusquedaGrupo(p.grupo)) : ""; return g && pal.every((w) => g.includes(w.replace(/s$/, ""))); }));
+      if (/multisitio|amplio espectro|preventiv|protectante|de contacto/.test(q)) bloque("Multisitio y preventivos · controlan todos los grupos de hongos", prods.filter(multiProd), 12);
+      if (q.length >= 4) bloque("Según la etiqueta, controlan «" + qTxt.trim() + "»", prods.filter((p) => p.control && !(multiProd(p) && /micet/.test(q)) && coincideBusqueda(q, sinTilde(p.control))));
+    }
+    return bloques.length ? `<div class="mini" style="margin-top:6px;color:var(--verde)"><b>En el portafolio</b></div>` + bloques.join("") : "";
+  }
   function pintarConsulta(q) {
     const box = $("#consultaRes"); if (!box) return;
-    q = String(q || "").trim(); if (q.length < 3) { box.innerHTML = ""; return; }
+    q = String(q || "").trim();
+    const tec = esTecnico();
+    if (q.length < 3 && !(tec && q && codigoBuscado(q))) { box.innerHTML = ""; return; }
+    if (q.length < 3) { box.innerHTML = buscarProductosTec(q) || `<span class="mini">No hay productos de ese grupo en el portafolio.</span>`; return; }
     const r = L.interpretarConsulta(q, I.c), nomC = (id) => (cultivo(id) || {}).nombre || id;
     const item = (href, titulo, sub) => `<a class="item" href="${h(href)}"><div class="tx"><b>${h(titulo)}</b>${sub ? `<span>${h(sub)}</span>` : ""}</div>${ic.flecha}</a>`;
     const recDe = (pr) => { const rec = (I.recs[pr.id] || []).find((x) => P(x.producto_id)); return rec ? "Recomendado: " + P(rec.producto_id).nombre : ""; };
@@ -809,8 +859,9 @@
     const cult0 = r.cultivos.length ? nomC(r.cultivos[0]) : "";
     const botones = () => `<div class="acciones">${navigator.onLine !== false ? `<a class="btn sec chico" href="${h("https://www.google.com/search?q=" + encodeURIComponent(q + " control" + (cult0 ? " en " + cult0 : "") + " Ecuador"))}" target="_blank" rel="noopener">Buscar en internet</a>` : ""}
       <a class="btn wa chico" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", tengo este problema" + (cult0 ? " en mi " + cult0 : "") + ": " + q + ". ¿Qué me recomienda?"))}" target="_blank" rel="noopener">${ic.wa}Preguntar a mi asesor</a></div>`;
+    const vistosC = new Set();
     const prodsClase = (n) => L.rankearPorClase(r.clase, I.c.productos || []).filter((x) => !x.p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((x.p.control || "") + " " + (x.p.nota || "")) && !/\bflora\b/i.test(x.p.nombre)).slice(0, n)
-      .map((x, i) => item("#/calcular?p=" + x.p.id, `${i + 1}. ${x.p.nombre}`, [x.p.concentracion || x.p.ingrediente_activo, x.grupo.n].filter(Boolean).join(" · ") + " · Calcular dosis")).join("");
+      .map((x, i) => { vistosC.add(String(x.p.id)); return item("#/calcular?p=" + x.p.id, `${i + 1}. ${x.p.nombre}`, [x.p.concentracion || x.p.ingrediente_activo, x.grupo.n].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
     // plaga, enfermedad o especie que se puede ubicar en nuestra clasificación: primero la clase y los productos del
     // portafolio por eficiencia; luego lo que hay en los manuales (o lo parecido, si no está documentado)
     if (r.clase && !r.intencion) {
@@ -819,7 +870,7 @@
       const documentado = r.problemas.length > 0, pr0 = r.problemas[0];
       // documentado: los productos en el orden que el asesor definió en el manual; si no, el orden por eficiencia del grupo químico
       const recs0 = documentado ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id)) : [];
-      const listaManual = recs0.map((x, i) => { const p = P(x.producto_id);
+      const listaManual = recs0.map((x, i) => { const p = P(x.producto_id); vistosC.add(String(p.id));
         return item("#/calcular?p=" + p.id + (x.dosis_min !== null && x.dosis_min !== undefined ? "&d=" + x.dosis_min : ""), `${i + 1}. ${p.nombre}`, [i === 0 ? "Recomendado" : "Alternativa " + i, p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
       const claseTxt = r.clase.clase === "Bacteria" ? "es una <b>bacteria</b>" : esEnf ? `es un hongo <b>${h(r.clase.clase)}</b>` : `es una plaga <b>${h(r.clase.clase.toLowerCase())}</b>`;
       box.innerHTML = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Por su clasificación, <b>«${h(ter)}»</b> ${claseTxt}. Estos productos de nuestro portafolio pueden servir, del más eficiente (1) al menos:</div></div>
@@ -827,14 +878,17 @@
         <span class="mini">Confirma la dosis para tu cultivo en la etiqueta o con tu asesor.</span>
         ${documentado
           ? `<div class="mini" style="margin-top:4px"><b>En nuestros manuales</b></div>${manual(r.problemas.slice(0, 4))}${r.relacionados.length ? `<div class="mini"><b>También relacionado</b></div>${manual(r.relacionados.slice(0, 3))}` : ""}`
-          : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>No tenemos información específica de «${h(ter)}» en los manuales${r.relacionados.length ? ", pero tenemos estos similares:" : "."}</div></div>${manual(r.relacionados.slice(0, 3))}${botones()}`}`;
+          : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>No tenemos información específica de «${h(ter)}» en los manuales${r.relacionados.length ? ", pero tenemos estos similares:" : "."}</div></div>${manual(r.relacionados.slice(0, 3))}${botones()}`}
+        ${tec ? buscarProductosTec(q, vistosC) : ""}`;
       return;
     }
     if (r.relacionados.length) html += `<div class="mini" style="margin-top:4px"><b>${r.problemas.length ? "También relacionado" : r.clase ? "Del mismo tipo (" + h(nomClase) + ") en nuestros manuales" : "Relacionado en nuestros manuales"}</b></div>` +
       r.relacionados.slice(0, 4).map((pr) => item("#/problema/" + pr.id + "?desde=buscar", pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
-    const directo = r.problemas.length || r.intencion;
+    const prodTec = tec ? buscarProductosTec(q) : "";
+    const directo = r.problemas.length || r.intencion || prodTec;
     html += directo ? "" : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>${html ? "No encontramos exactamente «" + h(q) + "» en los manuales; revisa lo relacionado o consulta." : "Aún no tenemos «" + h(q) + "» documentado en los manuales."}</div></div>${botones()}`;
-    box.innerHTML = html;
+    // si lo buscado es un producto, un ingrediente activo o un grupo químico, el portafolio va primero
+    box.innerHTML = prodTec && !r.problemas.length && !r.intencion ? prodTec + html : html + prodTec;
   }
 
   // ------------------------------------------------------------ CULTIVO: manual técnico
