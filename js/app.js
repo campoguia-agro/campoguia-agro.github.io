@@ -2600,7 +2600,8 @@
         <div class="fila" style="align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(agrDe(r) || "Sin nombre de agricultor")}</b><span class="mini">${h([d.cultivo || r.cultivo, d.equipo].filter(Boolean).join(" · "))}</span></span><span class="mini" style="white-space:nowrap">${h(fechaHora(r.creado))}</span></div>
         ${prods.length ? `<div class="chips" style="gap:4px">${prods.slice(0, 8).map((n) => `<span class="pill gris">${h(n)}</span>`).join("")}${prods.length > 8 ? `<span class="pill gris">+${prods.length - 8}</span>` : ""}</div>` : ""}
         ${d.indicaciones ? `<span class="mini">📝 ${h(d.indicaciones.slice(0, 140))}${d.indicaciones.length > 140 ? "…" : ""}</span>` : ""}
-        <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div></div>`; };
+        <div class="grid2"><button type="button" class="btn chico" data-epdf="${h(r.uid)}">${ic.wa}PDF / Compartir</button><button type="button" class="btn sec chico" data-eusar="${h(r.uid)}">↺ Usar de nuevo</button></div>
+        <button type="button" class="btn sec chico" data-eborrar="${h(r.uid)}" style="color:var(--rojo)">Eliminar receta</button></div>`; };
     const lista = [...meses.entries()].map(([mes, l]) => `<section class="emit-mes" style="display:flex;flex-direction:column;gap:10px"><span class="etq">${h(mes.charAt(0).toUpperCase() + mes.slice(1))} · ${l.length} receta${l.length === 1 ? "" : "s"}</span>${l.map(tarjeta).join("")}</section>`).join("");
     pintar(`${barra("Recetas emitidas", loteF ? (agrLote(loteF) ? agrLote(loteF) + " · " : "") + loteF.nombre : "Historial de tus recetas", loteF ? "#/lote/" + encodeURIComponent(loteF.id) : "#/receta")}
       <main class="cont">${loteF ? tabsLote(loteF, "rec") + `<button type="button" class="btn" data-recetar="${h(loteF.id)}">${ic.mezcla}Nueva receta para este lote</button>` : ""}
@@ -2623,6 +2624,10 @@
       if (!a || !Array.isArray(a.mezcla)) return toast("Esta receta no se puede volver a abrir para editar; usa «PDF / Compartir».");
       S.set("mezcla", a.mezcla); S.set("recFert", null); Object.assign(ui, a.ui || {}); ui.recVia = Object.assign({}, (a.ui || {}).recVia || {});
       ui.recModo = "propia"; ui.recEditar = false; delete ui.recOrigen; guardarUI(); toast("Receta cargada: revísala y actualiza lo que haga falta."); location.hash = "#/receta"; window.scrollTo(0, 0); }));
+    $$("[data-eborrar]").forEach((b) => b.addEventListener("click", async () => { const u = b.dataset.eborrar;
+      if (!(await UI.confirmar("¿Eliminar esta receta del historial? Ya no aparecerá en el lote.", { ok: "Eliminar", peligro: true }))) return;
+      D.borrarReceta(u); if (emitidasSrv) emitidasSrv = emitidasSrv.filter((r) => String(r.uid) !== String(u));
+      const y = window.scrollY; vEmitidas(q); window.scrollTo(0, y); toast("Receta eliminada."); }));
     // trae de la base las recetas de otros teléfonos o más antiguas (una vez por visita)
     if (!emitidasSrv) D.cargarRecetasEmitidas().then((l) => { emitidasSrv = l; if (location.hash.startsWith("#/emitidas")) vEmitidas(q); setTimeout(() => { emitidasSrv = null; }, 60000); });
   }
@@ -3378,7 +3383,7 @@
     }
     if (que === "sesion" && !D.sesion) router();
   });
-  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
+  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); D.enviarBorradasRecetas && D.enviarBorradasRecetas(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
   (async function iniciar() {

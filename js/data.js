@@ -91,6 +91,7 @@
     reportarProducto: (token, p) => rpc("app_reportar_producto", { p_token: token || null, p }),
     registrarReceta: (token, p) => rpc("app_registrar_receta", { p_token: token || null, p }),
     misRecetas: (token) => rpc("app_mis_recetas", { p_token: token }),
+    borrarReceta: (token, uid) => rpc("app_borrar_receta", { p_token: token, p_uid: uid }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
     miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
@@ -249,8 +250,9 @@
     recetasEmitidas() { return Store.get("recetas_hist", []); },
     async cargarRecetasEmitidas() {
       const loc = Store.get("recetas_hist", []); if (!this.sesion) return loc;
-      let srv; try { srv = await B.misRecetas(this.sesion.token); } catch (e) { return loc; }
+      await this.enviarBorradasRecetas(); let srv; try { srv = await B.misRecetas(this.sesion.token); } catch (e) { return loc; }
       if (!Array.isArray(srv)) return loc;
+      const borr = new Set(Store.get("recetas_borrar", [])); srv = srv.filter((x) => !borr.has(x.uid));
       const ya = new Set(srv.map((x) => x.uid)), pend = Store.get("recetas_pend", []).map((x) => x.uid);
       const todas = srv.concat(loc.filter((x) => !ya.has(x.uid) && pend.includes(x.uid))).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
       Store.set("recetas_hist", todas.slice(0, 150)); return todas;
@@ -262,6 +264,18 @@
       const pend = Store.get("recetas_pend", []); pend.push(p); Store.set("recetas_pend", pend);
       (async () => { const l = Store.get("recetas_pend", []);
         for (const x of l.slice()) { try { await B.registrarReceta(this.sesion && this.sesion.token, x); l.splice(l.indexOf(x), 1); Store.set("recetas_pend", l); } catch (e) { break; } } })();
+    },
+    // eliminar una receta del historial: se quita del teléfono al momento; en la base se oculta (el admin la sigue viendo)
+    borrarReceta(uid) {
+      Store.set("recetas_hist", Store.get("recetas_hist", []).filter((x) => x.uid !== uid));
+      const pend = Store.get("recetas_pend", []), i = pend.findIndex((x) => x.uid === uid);
+      if (i >= 0) { pend[i] = Object.assign({}, pend[i], { datos: null }); Store.set("recetas_pend", pend); } // aún no se envió: llega a la base solo como registro, sin historial
+      const b = Store.get("recetas_borrar", []); if (!b.includes(uid)) { b.push(uid); Store.set("recetas_borrar", b); }
+      return this.enviarBorradasRecetas();
+    },
+    async enviarBorradasRecetas() {
+      if (!this.sesion) return; const b = Store.get("recetas_borrar", []);
+      for (const u of b.slice()) { try { await B.borrarReceta(this.sesion.token, u); } catch (e) { break; } b.splice(b.indexOf(u), 1); Store.set("recetas_borrar", b); }
     },
     reportarProducto(p) {
       const pend = Store.get("otros_pend", []); pend.push(p); Store.set("otros_pend", pend);
