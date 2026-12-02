@@ -13,8 +13,12 @@
   // ------------------------------------------------------------ estado de interfaz
   const ui = Object.assign({ cultivo: null, etapa: {}, tipo: "plaga", vol: "bomba", fertTipo: "suelo", calc: {}, ph: "" }, S.get("ui", {}));
   const guardarUI = () => S.set("ui", ui);
-  // al abrir la app, la calculadora de dosis empieza vacía (sin producto cargado)
-  try { if (!sessionStorage.getItem("cg_abierta")) { sessionStorage.setItem("cg_abierta", "1"); ui.calc = {}; guardarUI(); } } catch (er) {}
+  // al abrir la app (o volver a ella después de 1 hora sin usarla) la calculadora, las mezclas de fertilizantes y la receta empiezan vacías
+  const PAUSA_LIMPIA = 60 * 60 * 1000;
+  let abrirLimpio = false;
+  try { const ult = Number(S.get("ultima_actividad", 0)) || 0;
+    if (!sessionStorage.getItem("cg_abierta") || (ult && Date.now() - ult > PAUSA_LIMPIA)) abrirLimpio = true;
+    sessionStorage.setItem("cg_abierta", "1"); } catch (er) { abrirLimpio = true; }
   let prefill = null; // datos para el formulario de registro
 
   // ------------------------------------------------------------ catálogo
@@ -1265,6 +1269,9 @@
       ${filas.map((f, i) => `<div class="sim-fila"><div class="sim-prod"><input data-sp="${i}" value="${h(f.nombre || "")}" placeholder="Escribe el fertilizante" autocomplete="off">${f.ref && String(f.ref).startsWith("f:") ? `<span class="mini">Otra marca · ${h((prodFert(f.ref) || {}).concentracion || "")}</span>` : ""}${f.nombre && !(f.ref && prodFert(f.ref)) ? `<span class="mini" style="color:#b26a00">⚠ No suma todavía: elígelo de la lista o agrégalo como otra marca con su fórmula.</span>` : ""}<div class="asis-sug" data-ss="${i}" hidden></div></div>
         <select data-sq="${i}" aria-label="Sacos por hectárea">${opts(f.sacos)}</select><button class="sim-x" data-sx="${i}" aria-label="Quitar">✕</button></div>`).join("")}
       <div class="grid2"><button class="btn sec chico" id="simAdd">+ Agregar fertilizante</button><button class="btn sec chico" id="simReset" ${mod ? "" : "disabled"}>✨ Sugerir mezcla</button></div>
+      ${(() => { const listos = filas.filter((f) => f.ref && prodFert(f.ref)).length, R = requiereEtapa(et, c);
+        return `<button class="btn chico" id="simComp" ${listos && R ? "" : "disabled"}>🧩 Completar mezcla</button>
+        <span class="mini">${R ? (listos ? "Deja fijos los fertilizantes que pusiste y agrega hasta 3 más (Ecuaquímica y otras marcas) para completar los kg/ha que faltan, con la regla de la etapa, el tope de costo y al menos 1 saco de Soli." : "Pon uno o más fertilizantes con sus sacos y toca «Completar mezcla»: la app agrega lo que falta.") : "Esta etapa no tiene requerimiento por aplicación: usa «Sugerir mezcla»."}</span>`; })()}
       ${nv ? `<div class="card sim-nuevo"><b>Nuevo fertilizante de otra marca</b><span class="mini">Se guarda en la base para que tú y otros técnicos lo encuentren después.</span>
         <label class="campo">Nombre comercial<input id="nvNom" value="${h(nv.nombre)}" maxlength="80"></label>
         <span class="mini">Fórmula (%)</span><div class="grid3"><label class="campo">N<input id="nvN" inputmode="decimal"></label><label class="campo">P₂O₅<input id="nvP" inputmode="decimal"></label><label class="campo">K₂O<input id="nvK" inputmode="decimal"></label></div>
@@ -1276,6 +1283,27 @@
       <span class="mini">Es una simulación: no se guarda. Al recargar la app la calculadora vuelve a empezar sin fertilizantes.</span>
     </div>`;
   }
+  // «Completar mezcla»: los fertilizantes del técnico quedan fijos y la app agrega hasta 3 para lo que falta
+  function completarSim(et, c, rv) {
+    const filas = editarSim(et), R = requiereEtapa(et, c), regla = L.reglaDeEtapa(et.nombre, et.cultivo_id);
+    if (!R || !regla) { toast("Esta etapa no tiene requerimiento por aplicación."); return rv(); }
+    const cat = I.c, deFila = (f) => { const p = prodFert(f.ref); if (!p) return null; const kg = f.sacos * L.kgSacoDe(p);
+      return { id: p.id, npk: L.npkDe(p) || { n: 0, p: 0, k: 0 }, s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p), kg }; };
+    // etapa crítica: ½ saco de sulfato de magnesio, como en la sugerida (si el técnico no lo puso)
+    const kies = L.etapaCritica(regla) ? (cat.productos || []).find((p) => p.activo !== false && /sulfato de magnesio/i.test(p.nombre)) : null;
+    let mgNuevo = false;
+    if (kies && !filas.some((f) => f.ref && esMgP(prodFert(f.ref)))) { filas.push({ ref: kies.id, nombre: kies.nombre, sacos: Math.max(0.5, Math.round(L.mgKg() / L.kgSacoDe(kies) * 2) / 2) }); mgNuevo = true; }
+    const fijos = filas.filter((f) => f.ref && prodFert(f.ref)).map(deFila).filter(Boolean);
+    const pool = candidatosCosto(cat).filter((x) => !esMgP(prodFert(x.id)));
+    const r = L.completarMezcla(regla, R, fijos, pool, { tol: L.tolKg() || 15, margen: L.costoMargen(), tope: L.costoTope(), kgMax: 600, maxAgregar: 3 });
+    if (!r) { toast("No se pudo completar la mezcla."); return rv(); }
+    r.agregados.forEach((it) => { const p = prodFert(it.id); if (!p) return; filas.push({ ref: p.id, nombre: p.nombre, sacos: Math.max(0.5, Math.round(it.kgHa / L.kgSacoDe(p) * 2) / 2) }); });
+    const NOM = { n: "N", p: "P₂O₅", k: "K₂O", s: "S" }, n = r.agregados.length + (mgNuevo ? 1 : 0);
+    const aviso = r.fuera.length ? ` Aún queda fuera de ± ${L.fmt(L.tolKg() || 15)} kg: ${r.fuera.map((x) => NOM[x.e] + (x.d > 0 ? " sobra " : " falta ") + L.fmt(Math.abs(x.d), 1)).join(", ")}.` : "";
+    toast(n ? `Se ${n === 1 ? "agregó 1 fertilizante" : "agregaron " + n + " fertilizantes"} para completar la mezcla.${aviso}` : r.fuera.length ? `Con los fertilizantes disponibles no se logró mejorar tu mezcla.${aviso}` : "Tu mezcla ya cumple el requerimiento: no hace falta agregar nada.");
+    rv();
+  }
+  const editarSim = (et) => { if (!SIM.mezcla[et.id]) SIM.mezcla[et.id] = filasSim(et.id).map((f) => Object.assign({}, f)); return SIM.mezcla[et.id]; };
   function conectarSim(et, c, rv) {
     const box = $(".sim-ed"); if (!box) return;
     const editar = () => { if (!SIM.mezcla[et.id]) SIM.mezcla[et.id] = filasSim(et.id).map((f) => Object.assign({}, f)); return SIM.mezcla[et.id]; };
@@ -1283,6 +1311,7 @@
     $$("[data-sx]", box).forEach((el) => el.addEventListener("click", () => { editar().splice(Number(el.dataset.sx), 1); rv(); }));
     $("#simAdd", box).addEventListener("click", () => { editar().push({ ref: null, nombre: "", sacos: 1 }); rv(); const ins = $$("[data-sp]"); if (ins.length) ins[ins.length - 1].focus(); });
     $("#simReset", box).addEventListener("click", () => { delete SIM.mezcla[et.id]; SIM.nuevo = null; rv(); });
+    const bc = $("#simComp", box); if (bc) bc.addEventListener("click", () => { bc.disabled = true; bc.textContent = "Calculando…"; setTimeout(() => completarSim(et, c, rv), 30); });
     $$("[data-sp]", box).forEach((el) => {
       const i = Number(el.dataset.sp), sug = $(`[data-ss="${i}"]`, box);
       const pintarSug = () => { const t = el.value.trim(); if (!t) { sug.hidden = true; return; }
@@ -2435,7 +2464,7 @@
           const enCar = al.some((a) => a.tipo === "carencia" && a.lote_id === l.id);
           const costoLote = L.resumenCostos(regs.filter((r) => r.lote_id === l.id)).total;
           if (tecLotes) return `<div class="card lote-tec" style="gap:6px;box-shadow:none;border:1px solid var(--borde)">
-            <a href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px"><div class="fila"><b>${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></div>
+            <a href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:10px"><span class="ico-lote" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;color:var(--verde)">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.sector ? `<span class="pill gris">${h(l.sector)}</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote || 0)}</span></div></a>
             <div class="grid2"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Registrar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">${ic.mezcla}Recetar</button></div></div>`;
           if (op1()) return `<div class="card op1-lote">
@@ -2962,7 +2991,9 @@
   // ------------------------------------------------------------ router
   // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría y receta
   function limpiarTrabajo() {
-    ui.calc = {}; delete ui.asis; delete ui.recInd; ui.fertTipo = "suelo"; guardarUI();
+    ui.calc = {}; ui.fertTipo = "suelo"; ui.recVia = {};
+    ["asis", "asisAbierto", "ph", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas"].forEach((k) => { delete ui[k]; });
+    guardarUI();
     S.set("mezcla", []); S.set("recFert", null);
     ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;
   }
@@ -3028,6 +3059,15 @@
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
   (async function iniciar() {
+    if (abrirLimpio) limpiarTrabajo();
+    // la última vez que se usó la app: si pasa más de 1 hora en segundo plano, al volver la calculadora y la receta empiezan vacías
+    const marcar = () => S.set("ultima_actividad", Date.now()); marcar();
+    window.addEventListener("hashchange", marcar); document.addEventListener("input", marcar, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") { marcar(); return; }
+      const ult = Number(S.get("ultima_actividad", 0)) || 0; marcar();
+      if (ult && Date.now() - ult > PAUSA_LIMPIA) { limpiarTrabajo(); if (/^#\/(calcular|calcfert|receta|mezcla)/.test(location.hash)) router(); }
+    });
     router();
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       // cuando se publica una versión nueva, la app se recarga sola para usarla
