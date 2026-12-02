@@ -527,7 +527,7 @@
     ["plantas_por_bomba", "Plantas que cubre una bomba (valor inicial)", "Para calcular por número de plantas."],
     ["ph_acido", "pH desde el cual el suelo se considera ácido", "Por debajo de este valor la app recomienda la enmienda."],
     ["aviso_legal", "Aviso que aparece con cada recomendación", ""],
-    ["estilo_app", "Estilo visual de la app", "Se aplica a todos los agricultores y técnicos al publicar. Opción 1: tarjetas ordenadas; Por defecto: el diseño original.", [["op1", "Opción 1"], ["defecto", "Por defecto"]]],
+    ["estilo_app", "Estilo visual de la app", "Se aplica al publicar. Opción 2: panel del agricultor simple y limpio, paso a paso (los técnicos siguen con la Opción 1); Opción 1: tarjetas ordenadas; Por defecto: el diseño original.", [["op2", "Opción 2 (simple y limpio)"], ["op1", "Opción 1"], ["defecto", "Por defecto"]]],
   ];
   function vAjustes() {
     const aj = Object.fromEntries((DB.ajustes || []).map((a) => [a.clave, a.valor]));
