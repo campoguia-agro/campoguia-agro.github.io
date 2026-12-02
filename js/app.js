@@ -367,6 +367,8 @@
     malanga: '<svg width="44" height="44" viewBox="-36 -50 72 96" aria-hidden="true"><path d="M0 -6 Q-30 -12 -32 -34 Q-12 -46 -2 -14 Z" fill="#6DA544"/><path d="M2 -8 Q26 -18 30 -40 Q8 -48 0 -14 Z" fill="#5B8F3A"/><path d="M0 -10 L-2 18 M0 -10 L4 18" stroke="#5B8F3A" stroke-width="3" stroke-linecap="round"/><ellipse cx="0" cy="28" rx="16" ry="13" fill="#9B6B43"/><path d="M-12 24 h24 M-14 30 h28 M-11 36 h22" stroke="#6E4A2C" stroke-width="1.5"/><ellipse cx="-20" cy="34" rx="7" ry="6" fill="#8A5E3A"/><ellipse cx="20" cy="35" rx="6" ry="5" fill="#8A5E3A"/></svg>',
   };
   const ic = {
+    menu: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    cerrar: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     basura: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
     editar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
@@ -481,6 +483,34 @@
   const secOp = (n, t) => (op1() ? `<section class="card op1-sec"><div class="rec-tit"><i>${n}</i>${t}</div>` : "");
   const finOp = () => (op1() ? "</section>" : "");
   let mantenerScroll = null; // al cambiar un filtro la pantalla no salta arriba
+  // menú lateral (técnico): botón de 3 líneas arriba a la izquierda que despliega los manuales de cultivo
+  const btnMenu = (cls) => `<button type="button" class="btn-menu ${cls || ""}" data-menu aria-label="Manuales de cultivo" aria-haspopup="dialog" aria-expanded="false">${ic.menu}</button>`;
+  function cerrarMenuManuales() {
+    const m = document.getElementById("menuLat"); if (!m) return;
+    m.classList.remove("abierto"); document.removeEventListener("keydown", escMenu);
+    const b = $("[data-menu]"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); }
+    setTimeout(() => m.remove(), 220);
+  }
+  const escMenu = (e) => { if (e.key === "Escape") cerrarMenuManuales(); };
+  function abrirMenuManuales() {
+    if (document.getElementById("menuLat")) return;
+    const cs = cultivos();
+    const m = document.createElement("div"); m.id = "menuLat"; m.className = "menu-lat";
+    m.innerHTML = `<div class="menu-lat-fondo" data-cerrar></div>
+      <aside class="menu-lat-panel" role="dialog" aria-modal="true" aria-labelledby="menuLatTit">
+        <header><img src="icons/logo-app.png" alt="" width="40" height="40"><div><b id="menuLatTit">Manuales de cultivo</b><span>${cs.length} cultivo${cs.length === 1 ? "" : "s"}</span></div>
+          <button type="button" class="menu-lat-x" data-cerrar aria-label="Cerrar">${ic.cerrar}</button></header>
+        <nav>${cs.map((c) => `<a href="#/cultivo/${h(c.id)}" class="${c.id === ui.cultivo ? "sel" : ""}"><span class="ico">${ICONO_CULTIVO[c.id] || ic.hoja}</span><span class="tx"><b>${h(c.nombre)}</b><small>${(I.problemas[c.id] || []).length} temas · plagas, enfermedades, malezas y nutrición</small></span>${ic.flecha}</a>`).join("") || `<span class="mini" style="padding:14px">Aún no hay manuales cargados.</span>`}</nav>
+      </aside>`;
+    document.body.appendChild(m);
+    $$("[data-cerrar]", m).forEach((x) => x.addEventListener("click", cerrarMenuManuales));
+    $$("nav a", m).forEach((a) => a.addEventListener("click", () => { const cid = a.getAttribute("href").split("/").pop(); ui.cultivo = cid; guardarUI(); cerrarMenuManuales(); }));
+    document.addEventListener("keydown", escMenu);
+    const b = $("[data-menu]"); if (b) b.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => { m.classList.add("abierto"); const x = $(".menu-lat-x", m); if (x) x.focus(); });
+  }
+  const conectarMenu = () => { const b = $("[data-menu]"); if (b) b.addEventListener("click", abrirMenuManuales); };
+  window.addEventListener("hashchange", () => { const m = document.getElementById("menuLat"); if (m) m.remove(); });
   function pintar(html, navSel) {
     const app = $("#app");
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
@@ -716,7 +746,7 @@
       ["Mezcla de fertilizantes", "Sacos, aporte y costo", ic.hoja, "#/calcfert/" + cul], ["Calcular una dosis", "Bomba, tanque o hectárea", ic.calc, "#/calcular"],
       [a ? "Ver lotes de " + corto : "Mis agricultores", "Registros y recetas", ic.lotes, "#/lotes"], ["Buscar", "Plaga, hongo, I.A. o grupo FRAC/IRAC", ic.buscar, ""]];
     const op = 4; // las opciones llevan directo a su pestaña; solo «Buscar un problema» se queda en Inicio con el buscador
-    pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()}</span><b>${h(nombre)}</b></div>
+    pintar(`<header class="op2-hola">${btnMenu("op2-redondo")}<img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()}</span><b>${h(nombre)}</b></div>
         ${hoyN ? `<a class="op2-chip-btn" href="#/emitidas" style="display:flex;align-items:center;color:var(--ambar);background:var(--ambar-fondo);border-color:var(--ambar-borde)">${hoyN} receta${hoyN === 1 ? "" : "s"} hoy</a>` : ""}
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <div class="op2-cultivos op2-agrs" role="group" aria-label="Agricultor">${ags.slice(0, 12).map((x) => `<button type="button" data-agr="${h(sinTilde(x.nombre))}" class="${a && x.nombre === a.nombre ? "sel" : ""}" aria-pressed="${!!(a && x.nombre === a.nombre)}"><span>${h(iniciales(x.nombre))}</span>${h(x.nombre.split(" ")[0])}</button>`).join("")}
@@ -727,6 +757,7 @@
         <div class="op2-ops" role="radiogroup" aria-label="¿Qué vas a hacer hoy?">${OPS.map(([t, sub, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-opt="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><span class="tx"><b>${h(t)}</b><small>${h(sub)}</small></span><span class="chk">${ic.check}</span></button>`).join("")}</div>
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar problema, producto, ingrediente activo o grupo FRAC/IRAC" value="${h(ui.consulta || "")}" placeholder="Plaga, hongo, I.A., FRAC 3, IRAC 1B…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
       </main>`, "inicio");
+    conectarMenu();
     $$("[data-agr]").forEach((b) => b.addEventListener("click", () => { ui.agrSel = b.dataset.agr; guardarUI(); vInicioOp2Tec(); }));
     $$("[data-opt]").forEach((b) => b.addEventListener("click", () => {
       const dest = OPS[Number(b.dataset.opt)][3];
@@ -751,9 +782,9 @@
           <a class="op1-tile" href="#/receta">${ic.mezcla}<b>Mi receta</b><span>Dosis, orden y costos</span></a>
           <a class="op1-tile" href="#/lotes">${ic.lotes}<b>Mis lotes</b><span>Registros y costos</span></a></div>`;
     pintar(`
-      ${op1() ? `<div class="top op1-top con-logo"><div class="fila"><div><h1>Hola, ${h(nombre)}</h1><p>¿Qué cultivo vas a trabajar hoy?</p></div><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
+      ${op1() ? `<div class="top op1-top con-logo"><div class="fila">${esTecnico() ? btnMenu() : ""}<div class="tit"><h1>Hola, ${h(nombre)}</h1><p>¿Qué cultivo vas a trabajar hoy?</p></div><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
         <span class="op1-estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div>`
-      : `<div class="top con-logo"><div class="fila"><h1>${h(NOMBRE)}</h1><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
+      : `<div class="top con-logo"><div class="fila">${esTecnico() ? btnMenu() : ""}<h1 class="tit">${h(NOMBRE)}</h1><span class="top-iconos"><button type="button" class="icono-btn" data-salir aria-label="Salir de la app">${ic.salir}</button><a class="icono-btn" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></span></div>
         <div class="fila"><p>Hola, ${h(nombre)}. ¿Qué cultivo vas a trabajar hoy?</p>
         <span class="estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div></div>`}
       <main class="cont">
@@ -781,6 +812,7 @@
         </div>
         <a class="btn wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener">${ic.wa}Hablar con mi asesor</a>
       </main>`, "inicio");
+    conectarMenu();
     $$("[data-c]").forEach((a) => a.addEventListener("click", () => { ui.cultivo = a.dataset.c; guardarUI(); }));
     let tq; const inp = $("#consulta");
     inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); });
