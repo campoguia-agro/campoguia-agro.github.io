@@ -1321,15 +1321,21 @@
           + (lista.length ? "" : `<div class="mini" style="padding:6px 10px">No está en la base</div>`)
           + (!exacto && t.length >= 3 ? `<button type="button" data-nuevo="1"><b>+ Agregar «${h(t)}» como otra marca</b><span>Con su nombre y fórmula</span></button>` : "");
         sug.hidden = false;
-        $$("[data-pk]", sug).forEach((b) => b.addEventListener("mousedown", (e) => { e.preventDefault(); const p = prodFert(b.dataset.pk) || edaficosTodos().find((x) => String(x.id) === b.dataset.pk);
+        // elegir con «click»: en Android el toque llega como click (mousedown llega tarde o no llega si el dedo se mueve un poco)
+        $$("[data-pk]", sug).forEach((b) => b.addEventListener("click", () => { eligiendo = false; const p = prodFert(b.dataset.pk) || edaficosTodos().find((x) => String(x.id) === b.dataset.pk); if (!p) return;
           const f = editar()[i]; f.ref = p.id; f.nombre = p.nombre; rv(); }));
-        const nb = $("[data-nuevo]", sug); if (nb) nb.addEventListener("mousedown", (e) => { e.preventDefault(); editar(); SIM.nuevo = { eid: et.id, i, nombre: t }; rv(); });
+        const nb = $("[data-nuevo]", sug); if (nb) nb.addEventListener("click", () => { eligiendo = false; editar(); SIM.nuevo = { eid: et.id, i, nombre: t }; rv(); });
       };
+      // mientras el dedo está sobre la lista, el campo no cierra la lista ni redibuja (si no, la sugerencia desaparece antes del toque)
+      let eligiendo = false, tEleg = null;
+      const marcarEleg = () => { eligiendo = true; clearTimeout(tEleg); tEleg = setTimeout(() => { eligiendo = false; }, 1500); };
+      sug.addEventListener("pointerdown", marcarEleg); sug.addEventListener("touchstart", marcarEleg, { passive: true });
+      sug.addEventListener("mousedown", (e) => e.preventDefault()); // en computadora: que el campo no pierda el foco
       el.addEventListener("input", pintarSug); el.addEventListener("focus", pintarSug);
-      el.addEventListener("blur", () => setTimeout(() => { sug.hidden = true; if (SIM.nuevo) return;
+      el.addEventListener("blur", () => setTimeout(() => { if (eligiendo || SIM.nuevo || !el.isConnected) return; sug.hidden = true;
         const t = el.value.trim(), f0 = (SIM.mezcla[et.id] || filasSim(et.id))[i]; if (!f0 || !t || normF(f0.nombre) === normF(t)) return;
         const p = edaficosTodos().find((x) => normF(x.nombre) === normF(t)), f = editar()[i];
-        f.nombre = p ? p.nombre : t; f.ref = p ? p.id : null; rv(); }, 200));
+        f.nombre = p ? p.nombre : t; f.ref = p ? p.id : null; rv(); }, 300));
     });
     const no = $("#nvNo", box); if (no) no.addEventListener("click", () => { SIM.nuevo = null; rv(); });
     const si = $("#nvSi", box); if (si) si.addEventListener("click", () => {
@@ -1643,7 +1649,11 @@
       else if (e.key === "Escape") cerrar();
     });
     sug.addEventListener("mousedown", (e) => e.preventDefault()); // que el toque en una sugerencia no cierre la lista antes de elegir
-    inp.addEventListener("blur", () => setTimeout(cerrar, 150));
+    // Android: mientras el dedo está sobre la lista no se cierra (el toque llega como click después de soltar)
+    let eleg = false, tEl = null; const mk = () => { eleg = true; clearTimeout(tEl); tEl = setTimeout(() => { eleg = false; }, 1500); };
+    sug.addEventListener("pointerdown", mk); sug.addEventListener("touchstart", mk, { passive: true });
+    sug.addEventListener("click", () => { eleg = false; });
+    inp.addEventListener("blur", () => setTimeout(() => { if (!eleg) cerrar(); }, 300));
   }
   // técnico: en Dosis elige entre calcular dosis de productos o la calculadora de fertilización
   const segCalc = (sel) => (esTecnico() ? `<div class="op-cards" role="group" aria-label="Calcular">
