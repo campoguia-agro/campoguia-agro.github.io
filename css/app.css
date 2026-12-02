@@ -362,3 +362,5 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .que-es li{margin:2px 0}
 .controla{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:3px}
 .pill.blanca{background:#fff;color:var(--verde);border:1px solid var(--verde);white-space:normal}
+
+.ico-lote svg{width:36px;height:36px}
