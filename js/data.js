@@ -90,6 +90,8 @@
     otrosProductos: () => rpc("app_otros_productos", {}),
     reportarProducto: (token, p) => rpc("app_reportar_producto", { p_token: token || null, p }),
     registrarReceta: (token, p) => rpc("app_registrar_receta", { p_token: token || null, p }),
+    guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
+    miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
 
   // ------------------------------------------------------------------ Demo
@@ -134,7 +136,8 @@
     async misDatos(token) {
       const db = demoDB(), id = db.sesiones[token], a = db.agricultores.find((x) => x.id === id);
       if (!a) throw error("sesion_invalida");
-      return { perfil: a, lotes: db.lotes.filter((l) => l.agricultor_id === id && !l.borrado), registros: db.registros.filter((r) => r.agricultor_id === id && !r.borrado).sort((x, y) => (x.fecha < y.fecha ? 1 : -1)) };
+      const pf = Object.assign({}, a); delete pf.logo;
+      return { perfil: pf, lotes: db.lotes.filter((l) => l.agricultor_id === id && !l.borrado), registros: db.registros.filter((r) => r.agricultor_id === id && !r.borrado).sort((x, y) => (x.fecha < y.fecha ? 1 : -1)) };
     },
     async sincronizar(token, lotes, registros) {
       const db = demoDB(), id = db.sesiones[token];
@@ -166,6 +169,9 @@
       demoSave(db); return a;
     },
     async cerrarSesion(token) { const db = demoDB(); delete db.sesiones[token]; demoSave(db); },
+    async guardarLogo(token, logo) { const db = demoDB(), a = db.agricultores.find((x) => x.id === db.sesiones[token]); if (!a) throw error("sesion_invalida");
+      a.logo = logo || null; a.logo_fecha = logo ? new Date().toISOString() : null; demoSave(db); const r = Object.assign({}, a); delete r.logo; return r; },
+    async miLogo(token) { const db = demoDB(), a = db.agricultores.find((x) => x.id === db.sesiones[token]); return a ? a.logo || null : null; },
     async otrosProductos() { return Store.get("demo_otros", []).filter((x) => x.tipo !== "fertilizante" || Number(x.n) || Number(x.p2o5) || Number(x.k2o)); },
     async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString() }, p)); Store.set("demo_recetas", l); },
     async reportarProducto(token, p) {
@@ -218,13 +224,13 @@
     async registrar(p) { const r = await B.registrar(p); this._entrar(r); await this.sincronizar(); return r; },
     async ingresar(cedula, telefono) { const r = await B.ingresar(cedula, telefono); this._entrar(r); await this.sincronizar(); return r; },
     _entrar(r) {
-      this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion);
+      this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion); Store.del("logo");
       this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
     },
     async salir() {
       if (this.pendientes.lotes.length || this.pendientes.registros.length) await this.sincronizar();
       if (this.sesion) B.cerrarSesion(this.sesion.token);
-      this.sesion = null; Store.del("sesion"); this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
+      this.sesion = null; Store.del("sesion"); Store.del("logo"); this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
       this.avisar("sesion");
     },
     // productos de otras marcas: lista guardada en el teléfono + los que reportan los agricultores (se reintentan sin conexión)
@@ -258,6 +264,29 @@
     async solicitarRol(rol) {
       const perfil = await B.solicitarRol(this.sesion.token, rol);
       this.sesion.perfil = perfil; Store.set("sesion", this.sesion); this.avisar("perfil");
+    },
+    // logo institucional del técnico (para las recetas en PDF): se guarda en el teléfono y en la base; sin señal queda pendiente
+    logo() { const l = Store.get("logo", null); return l && l.data ? l.data : null; },
+    logoPendiente() { const l = Store.get("logo", null); return !!(l && l.pend); },
+    async guardarLogo(data) {
+      Store.set("logo", { data: data || null, fecha: null, pend: true }); this.avisar("logo");
+      return this.actualizarLogo();
+    },
+    async actualizarLogo() {
+      if (!this.sesion) return;
+      const l = Store.get("logo", null);
+      try {
+        if (l && l.pend) {
+          const perfil = await B.guardarLogo(this.sesion.token, l.data || null);
+          Store.set("logo", { data: l.data || null, fecha: (perfil && perfil.logo_fecha) || null, pend: false });
+          if (perfil && perfil.id) { this.sesion.perfil = Object.assign({}, this.sesion.perfil, perfil); Store.set("sesion", this.sesion); }
+          return true;
+        }
+        const f = this.sesion.perfil && this.sesion.perfil.logo_fecha;
+        if (f && (!l || l.fecha !== f)) { const data = await B.miLogo(this.sesion.token); Store.set("logo", { data: data || null, fecha: f, pend: false }); this.avisar("logo"); }
+        else if (!f && l && l.fecha) Store.del("logo"); // lo quitaron en otro teléfono
+        return true;
+      } catch (e) { return false; } // sin señal o la base aún no tiene el logo: queda en el teléfono
     },
     async actualizarPerfil(p) {
       const perfil = await B.actualizarPerfil(this.sesion.token, p);
@@ -319,7 +348,7 @@
         this.mis.registros.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
         if (res.perfil) { this.sesion.perfil = res.perfil; Store.set("sesion", this.sesion); }
         this.ultimaSync = new Date().toISOString(); Store.set("ultima_sync", this.ultimaSync);
-        this.guardarLocal(); this.avisar("datos");
+        this.guardarLocal(); this.avisar("datos"); this.actualizarLogo();
       } catch (e) {
         if (e.codigo === "sesion_invalida") { this.sesion = null; Store.del("sesion"); this.avisar("sesion"); }
       } finally { this.sincronizando = false; }

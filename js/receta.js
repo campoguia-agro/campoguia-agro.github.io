@@ -25,13 +25,21 @@
 
     // cabecera
     fill(VERDE); doc.rect(0, 0, W, 30, "F");
-    color([255, 255, 255]); fuente("bold", 18); doc.text(limpio(d.titulo || "Receta técnica"), M, 14);
-    fuente("normal", 10); doc.text(limpio(d.marca || "CampoGuía") + " · Manual técnico de cultivos", M, 21);
-    fuente("bold", 10); doc.text(limpio(d.fecha || ""), W - M, 14, { align: "right" });
+    // logo institucional del técnico: recuadro blanco a la derecha de la cabecera (la fecha pasa debajo del título)
+    let logoOk = false;
+    if (d.logo) { try { const pr = doc.getImageProperties(d.logo), bw = 50, bh = 24, bx = W - M - bw, by = 3;
+      const k = Math.min((bw - 4) / pr.width, (bh - 4) / pr.height), iw = pr.width * k, ih = pr.height * k;
+      fill([255, 255, 255]); doc.roundedRect(bx, by, bw, bh, 2, 2, "F");
+      doc.addImage(d.logo, pr.fileType || "JPEG", bx + (bw - iw) / 2, by + (bh - ih) / 2, iw, ih); logoOk = true; } catch (e) { logoOk = false; } }
+    const anchoTit = logoOk ? AN - 56 : AN - 40;
+    color([255, 255, 255]); fuente("bold", logoOk ? 16 : 18); doc.text((doc.splitTextToSize(limpio(d.titulo || "Receta técnica"), anchoTit)[0]) || "", M, 13);
+    fuente("normal", 10); doc.text(limpio(d.marca || "CampoGuía") + " · Manual técnico de cultivos", M, 20);
+    if (logoOk) { fuente("bold", 9); doc.text(limpio(d.fecha || ""), M, 26.5); }
+    else { fuente("bold", 10); doc.text(limpio(d.fecha || ""), W - M, 14, { align: "right" }); }
     y = 38;
 
     // datos de la receta
-    const datos = (d.deAgricultor ? [] : [["Técnico", d.tecnico + (d.telefonoTecnico ? " · " + d.telefonoTecnico : "")]]).concat([["Agricultor", d.agricultor || "________________________________"],
+    const datos = (d.deAgricultor ? [] : [["Técnico", d.tecnico + (d.telefonoTecnico ? " · " + d.telefonoTecnico : "")]].concat(d.institucion ? [["Institución", d.institucion]] : [])).concat([["Agricultor", d.agricultor || "________________________________"],
       ["Cultivo / lote", d.cultivo || "________________________________"], ["Aplicación", d.equipo || ""]]);
     fill([245, 246, 241]); doc.roundedRect(M, y, AN, datos.length * 6.5 + 4, 2, 2, "F");
     let yy = y + 6.5;
@@ -121,7 +129,7 @@
 
     // firma (solo la receta del técnico)
     if (!d.deAgricultor) { espacio(17); y += 8; doc.setDrawColor(TEXTO[0], TEXTO[1], TEXTO[2]); doc.setLineWidth(0.3); doc.line(M, y, M + 70, y);
-    fuente("bold", 10); color(TEXTO); doc.text(limpio(d.tecnico || ""), M, y + 4.5); fuente("normal", 9); color(SUAVE); doc.text("Técnico responsable", M, y + 8.5); }
+    fuente("bold", 10); color(TEXTO); doc.text(limpio(d.tecnico || ""), M, y + 4.5); fuente("normal", 9); color(SUAVE); doc.text("Técnico responsable", M, y + 8.5); y += 12; }
 
     // nota final sobre los costos
     if ((d.compras || []).length) { y += 6; texto("Nota: los costos de esta receta son referenciales y aproximados, calculados con el PVP (precio de venta al público) de los insumos. Pueden variar de acuerdo al punto de venta o al almacén.", 8.5, "italic", SUAVE); }
