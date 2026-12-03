@@ -587,10 +587,10 @@
   const ORDEN_REGLAS = ["arranque", "engrose", "desarrollo", "floracion"];
   // reglas propias de un cultivo (manda sobre la general): en maíz la prefloración pide nitrógeno y el llenado N y K parejos
   const REGLAS_CULTIVO = {
-    // pitahaya, recuperación de plantas amarillas: como desarrollo (N:K 3:1 a 5:1) y además P mayor o igual que K
+    // pitahaya, recuperación de plantas amarillas: nitrógeno el más presente, N:K 3:1 a 5:1 y fósforo igual o mayor que potasio (sin tope)
     // (ej. 3 : 2 : 1 o 3 : 1,5 : 1); en pantalla se muestra la relación N:P:K
     pitahaya: [
-      { clave: "recuperacion_pitahaya", re: /recuperaci/, mayor: "n", min: 3, max: 5, ideal: 4, pkMin: 1, pkMax: 2, texto: "mayor demanda de nitrógeno, relación N:K de 3:1 a 5:1 y fósforo igual o mayor que potasio (ej. 3 : 2 : 1 o 3 : 1,5 : 1)" },
+      { clave: "recuperacion_pitahaya", re: /recuperaci/, mayor: "n", min: 3, max: 5, ideal: 4, pkMin: 1, pkMax: Infinity, texto: "mayor demanda de nitrógeno, relación N:K de 3:1 a 5:1 y fósforo igual o mayor que potasio" },
     ],
     maiz: [
       { clave: "prefloracion_maiz", re: /prefloraci/, mayor: "n", min: 2, max: 3, ideal: 2.5, texto: "mayor demanda de nitrógeno, relación N:K de 2:1 a 3:1" },
@@ -616,11 +616,11 @@
   const NOM_EL = { n: "nitrógeno", p: "fósforo", k: "potasio" };
   const txtNK = (r) => { r = Number(r); if (!isFinite(r) || r <= 0) return ""; const f = (x) => String(Math.round(x * 100) / 100).replace(".", ","); return r >= 1 ? f(r) + ":1" : "1:" + f(1 / r); };
   const textoRegla = (x) => { const a = txtNK(x.min), b = txtNK(x.max);
-    return [x.mayor ? "mayor demanda de " + NOM_EL[x.mayor] : x.pnMin ? "fósforo igual o mayor que nitrógeno" + (x.pnMin < 1 ? " (P desde " + String(Math.round(x.pnMin * 100) / 100).replace(".", ",") + " × N)" : "") : "nitrógeno y potasio parejos", a && b ? (a === b ? "relación N:K " + a : "relación N:K de " + a + " a " + b) : "", x.pkMin ? "fósforo igual o mayor que potasio (P:K de " + txtNK(x.pkMin) + " a " + txtNK(x.pkMax || x.pkMin) + ")" : ""].filter(Boolean).join(", "); };
+    return [x.mayor ? "mayor demanda de " + NOM_EL[x.mayor] : x.pnMin ? "fósforo igual o mayor que nitrógeno" + (x.pnMin < 1 ? " (P desde " + String(Math.round(x.pnMin * 100) / 100).replace(".", ",") + " × N)" : "") : "nitrógeno y potasio parejos", a && b ? (a === b ? "relación N:K " + a : "relación N:K de " + a + " a " + b) : "", x.pkMin ? (x.pkMax && isFinite(x.pkMax) ? "fósforo igual o mayor que potasio (P:K de " + txtNK(x.pkMin) + " a " + txtNK(x.pkMax) + ")" : x.pkMin === 1 ? "fósforo igual o mayor que potasio" : "P:K desde " + txtNK(x.pkMin)) : ""].filter(Boolean).join(", "); };
   const fuenteRe = (re) => re.source.split("|").join(", ");
   const reRe = (palabras) => new RegExp(String(palabras || "").split(",").map((w) => quitarTildes(w).trim()).filter(Boolean).map((w) => w.replace(/[.*+(){}^$\\|]/g, "")).join("|") || "^$");
   function reglasConfig() {
-    const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax || null, pnMin: x.pnMin || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
+    const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax && isFinite(x.pkMax) ? x.pkMax : null, pnMin: x.pnMin || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
     return { mg_kg: MG_KG, costo_tope: COSTO_TOPE, costo_margen: COSTO_MARGEN, tol_kg: TOL_KG, reglas: Object.entries(REGLAS_CULTIVO).flatMap(([c, l]) => l.map((x) => fila(x.clave, x, c))).concat(ORDEN_REGLAS.map((k) => fila(k, REGLAS_FERT[k]))) };
   }
   function configurarReglas(cfg) {
@@ -628,7 +628,7 @@
     const ok = (x) => x && x.clave && isFinite(Number(x.min)) && isFinite(Number(x.max)) && Number(x.min) > 0 && Number(x.max) >= Number(x.min);
     const lista = cfg.reglas.filter(ok); if (!lista.length) return false;
     const arma = (x) => { const r = { re: reRe(x.palabras), mayor: x.mayor || null, min: Number(x.min), max: Number(x.max), ideal: isFinite(Number(x.ideal)) && Number(x.ideal) > 0 ? Number(x.ideal) : Math.sqrt(Number(x.min) * Number(x.max)) };
-      if (Number(x.pkMin) > 0) { r.pkMin = Number(x.pkMin); r.pkMax = Number(x.pkMax) >= r.pkMin ? Number(x.pkMax) : r.pkMin; }
+      if (Number(x.pkMin) > 0) { r.pkMin = Number(x.pkMin); r.pkMax = Number(x.pkMax) >= r.pkMin ? Number(x.pkMax) : Infinity; } // P:K sin «hasta» = sin tope
       if (Number(x.pnMin) > 0) r.pnMin = Number(x.pnMin);
       r.texto = String(x.texto || "").trim() || textoRegla(r); return r; };
     Object.keys(REGLAS_FERT).forEach((k) => delete REGLAS_FERT[k]); ORDEN_REGLAS.length = 0; Object.keys(REGLAS_CULTIVO).forEach((k) => delete REGLAS_CULTIVO[k]);

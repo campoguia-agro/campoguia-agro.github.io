@@ -586,8 +586,8 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .f2-etapa{display:flex;align-items:center;gap:8px}.f2-etapa>div{flex:1;text-align:center;display:flex;flex-direction:column}
 .f2-etapa b{font-size:16px}.f2-etapa small{font-size:12px;color:#CFE2D6}
 .f2-etapa button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;cursor:pointer}.f2-etapa button:disabled{opacity:.35}
-.f2-chips{display:flex;gap:8px;flex-wrap:wrap}
-.f2-chip{min-height:38px;padding:0 12px;border-radius:19px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.f2-chips{display:flex;gap:5px;flex-wrap:wrap}
+.f2-chip{min-height:38px;padding:0 8px;border-radius:19px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:12px;font-weight:600;cursor:pointer}
 .f2-cont{gap:12px}
 .f2-datos{background:#fff;border-radius:18px;padding:12px 14px;border:1px solid var(--borde)}
 .f2-datos>summary{font-weight:600;color:var(--verde);cursor:pointer;min-height:28px}
