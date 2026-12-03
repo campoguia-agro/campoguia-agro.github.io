@@ -3589,13 +3589,19 @@
   window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); D.enviarBorradasRecetas && D.enviarBorradasRecetas(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
+  // el buscador del inicio empieza vacío al abrir la app y al volver a ella (después de 30 s fuera)
+  const PAUSA_BUSQUEDA = 30 * 1000; let ocultaDesde = 0;
+  const limpiarBusqueda = () => { if (!ui.consulta) return false; ui.consulta = ""; guardarUI(); return true; };
   (async function iniciar() {
+    limpiarBusqueda();
     if (abrirLimpio) limpiarTrabajo();
     // la última vez que se usó la app: si pasa más de 1 hora en segundo plano, al volver la calculadora y la receta empiezan vacías
     const marcar = () => S.set("ultima_actividad", Date.now()); marcar();
     window.addEventListener("hashchange", marcar); document.addEventListener("input", marcar, { passive: true });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") { marcar(); return; }
+      if (document.visibilityState === "hidden") { marcar(); ocultaDesde = Date.now(); return; }
+      if (ocultaDesde && Date.now() - ocultaDesde >= PAUSA_BUSQUEDA && limpiarBusqueda() && (location.hash || "#/") === "#/") { router(); window.scrollTo(0, 0); }
+      ocultaDesde = 0;
       const ult = Number(S.get("ultima_actividad", 0)) || 0; marcar();
       if (ult && Date.now() - ult > PAUSA_LIMPIA) { limpiarTrabajo(); if (/^#\/(calcular|calcfert|receta|mezcla)/.test(location.hash)) router(); }
     });
