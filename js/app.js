@@ -740,14 +740,12 @@
   const agrSel = () => { const ags = agricultoresTec().filter((a) => a.nombre); return ags.find((a) => sinTilde(a.nombre) === ui.agrSel) || ags[0] || null; };
   function vInicioOp2Tec() {
     const perfil = D.sesion.perfil, nombre = (perfil.nombres || "").split(" ")[0], ags = agricultoresTec().filter((a) => a.nombre), a = agrSel(), corto = a ? a.nombre.split(" ")[0] : "";
-    const hoyN = D.recetasEmitidas().filter((r) => String(r.creado || "").slice(0, 10) === hoy()).length;
     const l0 = a ? a.lotes[0] : null, cul = l0 && l0.cultivo_id ? l0.cultivo_id : ui.cultivo || "";
     const OPS = [[a ? "Recetar a " + corto : "Recetar", a ? "Con los datos de su lote" : "Asesoría de la app o propia", ic.mezcla, a ? "lote" : "#/receta"],
       ["Mezcla de fertilizantes", "Sacos, aporte y costo", ic.hoja, "#/calcfert/" + cul], ["Calcular una dosis", "Bomba, tanque o hectárea", ic.calc, "#/calcular"],
       [a ? "Ver lotes de " + corto : "Mis agricultores", "Registros y recetas", ic.lotes, "#/lotes"], ["Buscar", "Plaga, hongo, I.A. o grupo FRAC/IRAC", ic.buscar, ""]];
     const op = 4; // las opciones llevan directo a su pestaña; solo «Buscar un problema» se queda en Inicio con el buscador
     pintar(`<header class="op2-hola">${btnMenu("op2-redondo")}<img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()}</span><b>${h(nombre)}</b></div>
-        ${hoyN ? `<a class="op2-chip-btn" href="#/emitidas" style="display:flex;align-items:center;color:var(--ambar);background:var(--ambar-fondo);border-color:var(--ambar-borde)">${hoyN} receta${hoyN === 1 ? "" : "s"} hoy</a>` : ""}
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <div class="op2-cultivos op2-agrs" role="group" aria-label="Agricultor">${ags.slice(0, 12).map((x) => `<button type="button" data-agr="${h(sinTilde(x.nombre))}" class="${a && x.nombre === a.nombre ? "sel" : ""}" aria-pressed="${!!(a && x.nombre === a.nombre)}"><span>${h(iniciales(x.nombre))}</span>${h(x.nombre.split(" ")[0])}</button>`).join("")}
         <a href="#/lotes?nuevo=1" class="op2-nuevo-c" aria-label="Nuevo agricultor"><span>${ic.mas}</span>Nuevo</a></div>
