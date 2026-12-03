@@ -695,3 +695,7 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .vis-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--borde);font-size:14px}
 .vis-h small{display:block;font-size:12.5px;color:var(--suave)}
 .vis-aviso{align-items:flex-start}
+/* Recetar del técnico: Enviar receta y Nueva receta una al lado de otra */
+.rec-acc{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+.rec-acc .btn{min-height:52px;border-radius:26px;font-size:15.5px;padding:0 12px;white-space:normal;line-height:1.2}
+.lote-nuevo{display:flex;flex-direction:column;gap:10px;border:1.5px dashed var(--verde);border-radius:16px;padding:12px;background:#FAFBF8}
