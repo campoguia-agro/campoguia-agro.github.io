@@ -1666,11 +1666,11 @@
           <details class="f2-datos" id="f2datos" ${ui.f2datos ? "open" : ""}><summary>Cultivo, hectáreas, suelo y requerimiento</summary>${datosHTML}${reqHTML}${cajaCultivo(c.id)}${cajaReqAplic(et, c)}</details>
           <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["enmienda", "Enmiendas"]].map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
           <div class="f2-fijo">${resumenFijo(res, haN, phaN)}</div>
-          ${editorSim(et, c, true)}
           ${reglasOp2(res)}
+          ${editorSim(et, c, true)}
           <div class="f2-plegables">
-            ${res.lista.length ? `<details><summary>Lista de compra y costos</summary>${cajaCostoSuelo(res, haN)}</details>` : ""}
             ${res.lista.length ? `<details><summary>Aporte de cada fertilizante y diferencia</summary>${cajaEtapa(res, haN, phaN, c.id, true)}${cajaAporteFert(res, haN)}</details>` : ""}
+            ${res.lista.length ? `<details><summary>Lista de compra y costos</summary>${cajaCostoSuelo(res, haN)}</details>` : ""}
           </div>
           <div class="f2-acciones"><button class="btn" id="aMez" ${visibles.length ? "" : "disabled"}>Enviar a la receta</button>
             <button class="btn sec f2-ico" id="reg" aria-label="Registrar fertilización" title="Registrar fertilización">${ic.editar}</button>
