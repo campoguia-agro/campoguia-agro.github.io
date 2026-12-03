@@ -590,9 +590,10 @@
         <label class="campo">Elemento mayor<select data-k="mayor">${[["n", "Nitrógeno (N)"], ["p", "Fósforo (P₂O₅)"], ["k", "Potasio (K₂O)"], ["", "Ninguno (N y K parejos)"]].map(([v, t]) => `<option value="${v}" ${(x.mayor || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <label class="campo">Palabras del nombre de la etapa (separadas por coma)<input data-k="palabras" value="${h(x.palabras)}"><small>Si el nombre de la etapa contiene una de estas palabras, se usa esta regla. Ej.: engros, llenado, maduraci</small></label>
       <div class="grid3" style="grid-template-columns:repeat(3,1fr)"><label class="campo">N:K desde<input data-k="min" value="${h(L.txtNK(x.min))}" placeholder="1:5,5"></label><label class="campo">N:K hasta<input data-k="max" value="${h(L.txtNK(x.max))}" placeholder="1:3"></label><label class="campo">N:K ideal<input data-k="ideal" value="${h(L.txtNK(x.ideal))}" placeholder="1:4"></label></div>
-      <div class="grid3" style="grid-template-columns:repeat(3,1fr)"><label class="campo">P:K desde (opcional)<input data-k="pkMin" value="${h(x.pkMin ? L.txtNK(x.pkMin) : "")}" placeholder="1:1"></label><label class="campo">P:K hasta<input data-k="pkMax" value="${h(x.pkMax ? L.txtNK(x.pkMax) : "")}" placeholder="2:1"></label>
+      <div class="grid3" style="grid-template-columns:repeat(2,1fr)"><label class="campo">P:K desde (opcional)<input data-k="pkMin" value="${h(x.pkMin ? L.txtNK(x.pkMin) : "")}" placeholder="1:1"></label><label class="campo">P:K hasta<input data-k="pkMax" value="${h(x.pkMax ? L.txtNK(x.pkMax) : "")}" placeholder="2:1"></label>
+        <label class="campo">Fósforo ≥ … × N (opcional)<input data-k="pnMin" inputmode="decimal" value="${h(x.pnMin ? String(x.pnMin).replace(".", ",") : "")}" placeholder="0,9"></label>
         <label class="campo" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" data-k="magnesio" ${x.magnesio ? "checked" : ""} style="width:22px;height:22px"> Agregar sulfato de magnesio</label></div>
-      <span class="mini">Se muestra como: <b>${h(L.textoRegla({ mayor: x.mayor || null, min: x.min, max: x.max, pkMin: x.pkMin, pkMax: x.pkMax }))}</b></span>
+      <span class="mini">Se muestra como: <b>${h(L.textoRegla({ mayor: x.mayor || null, min: x.min, max: x.max, pkMin: x.pkMin, pkMax: x.pkMax, pnMin: x.pnMin }))}</b></span>
       <div class="fila"><span class="mini">Clave: ${h(x.clave)}</span><button type="button" class="btn peligro chico" data-borrar="${i}">Quitar regla</button></div></div>`;
     marco("reglas", `<div class="adm-cab"><div><h2>Reglas de fertilización</h2><div class="mini" style="margin-top:4px">Con estas reglas la app arma la mezcla al suelo de cada etapa: el elemento que debe ser mayor y la relación N:K (y P:K si se indica). Las reglas de un cultivo mandan sobre las generales; entre generales, gana la primera que coincide con el nombre de la etapa.</div></div><div class="botones">${botonPublicar}</div></div>${estadoPub()}
       <div style="max-width:760px">
@@ -608,7 +609,7 @@
         <p class="mini" id="rgErr" style="color:#b3261e"></p></div>`);
     const leer = () => { $$(".regla").forEach((card) => { const x = reglasEd.reglas[Number(card.dataset.i)];
       $$("[data-k]", card).forEach((el) => { const k = el.dataset.k;
-        if (k === "magnesio") x.magnesio = el.checked; else if (["min", "max", "ideal", "pkMin", "pkMax"].includes(k)) x[k] = el.value.trim() ? parse(el.value) : null; else x[k] = el.value; });
+        if (k === "magnesio") x.magnesio = el.checked; else if (k === "pnMin") x.pnMin = Number(String(el.value).replace(",", ".")) > 0 ? Number(String(el.value).replace(",", ".")) : null; else if (["min", "max", "ideal", "pkMin", "pkMax"].includes(k)) x[k] = el.value.trim() ? parse(el.value) : null; else x[k] = el.value; });
       x.texto = ""; }); reglasEd.mg_kg = Number(String($("#mgKg").value).replace(",", ".")) || 0;
       reglasEd.costo_tope = Number(String($("#cTope").value).replace(",", ".")) || 0; reglasEd.costo_margen = (Number(String($("#cMargen").value).replace(",", ".")) || 0) / 100;
       reglasEd.tol_kg = Number(String($("#cTol").value).replace(",", ".")) || 0; };
