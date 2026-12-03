@@ -352,7 +352,9 @@
       this.guardarLocal(); this.avisar("datos"); this.sincronizar();
     },
     lotes() { return this.mis.lotes.filter((l) => !l.borrado); },
-    registros() { return this.mis.registros.filter((r) => !r.borrado); },
+    // las visitas de campo del técnico van aparte: no son actividades del lote ni suman a sus costos
+    registros() { return this.mis.registros.filter((r) => !r.borrado && r.actividad !== "Visita de campo"); },
+    visitas() { return this.mis.registros.filter((r) => !r.borrado && r.actividad === "Visita de campo"); },
     hayPendientes() { return this.pendientes.lotes.length + this.pendientes.registros.length; },
 
     async sincronizar() {

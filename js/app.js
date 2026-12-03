@@ -785,6 +785,7 @@
         <a href="#/lotes?nuevo=1" class="op2-nuevo-c" aria-label="Nuevo agricultor"><span>${ic.mas}</span>Nuevo</a></div>
       <main class="cont op2-cont">
         ${cardInstalar()}
+        ${avisoVisitas()}
         <h1 class="op2-pregunta">¿Qué vas a hacer hoy?</h1>
         <div class="op2-ops" role="radiogroup" aria-label="¿Qué vas a hacer hoy?">${OPS.map(([t, sub, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-opt="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><span class="tx"><b>${h(t)}</b><small>${h(sub)}</small></span><span class="chk">${ic.check}</span></button>`).join("")}</div>
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar problema, producto, ingrediente activo o grupo FRAC/IRAC" value="${h(ui.consulta || "")}" placeholder="Plaga, hongo, I.A., FRAC 3, IRAC 1B…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
@@ -820,6 +821,7 @@
         <div class="fila"><p>Hola, ${h(nombre)}. ¿Qué cultivo vas a trabajar hoy?</p>
         <span class="estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div></div>`}
       <main class="cont">
+        ${esTecnico() ? avisoVisitas() : ""}
         ${al.map((a) => a.tipo === "carencia"
           ? `<a href="#/lotes" class="aviso rojo" style="text-decoration:none"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)</div></a>`
           : `<a href="#/lotes" class="aviso ambar" style="text-decoration:none"><span class="pill ambar">RECORDATORIO</span><div><b>${h(a.lote)}:</b> ${h(a.actividad)} ${a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada " + -a.dias + " días"}</div></a>`).join("")}
@@ -2688,6 +2690,13 @@
         ${avisoSeguridad()}` : ""}
       </main>`;
     }
+    // visita de campo: ¿se está haciendo en el predio? (con Sí se guarda la visita de hoy en el lote y se programa la próxima)
+    const visSi = tec && ui.recVisita === "si";
+    const bloqueVisita = !tec ? "" : `<div class="vis-blq" id="visBlq"><b>¿Es visita de campo al predio?</b>
+      <div class="op2-seg" role="group" aria-label="Visita de campo"><button type="button" data-vis="si" class="${visSi ? "sel" : ""}">Sí</button><button type="button" data-vis="no" class="${visSi ? "" : "sel"}">No</button></div>
+      ${visSi ? (lote ? `<span class="mini vis-ok">Visita de hoy: <b>${h(fechaLarga(hoy()))}</b> · se guarda en ${h([agrLote(lote), lote.nombre].filter(Boolean).join(" · "))}</span>`
+        : `<div class="aviso ambar">${ic.alerta}<div style="display:flex;flex-direction:column;gap:6px"><span>Para guardar la visita, elige el lote del agricultor en Mis lotes o créalo con los datos de la receta.</span><button type="button" class="btn sec chico" id="visCrearLote">Crear lote con estos datos</button></div></div>`) : ""}</div>`;
+    const bloqueProx = visSi ? `<div class="vis-blq" id="visProxBlq">${selProxVisita(ui.recProx || "", ui.recProxF || "")}</div>` : "";
     // Recetar del técnico (Opción 2): 3 pasos — Agricultor → Productos → Enviar
     function htmlRecetarOp2Tec() {
       const paso = ui.autoPDF ? 3 : Math.min(3, Math.max(1, Number(ui.recPaso) || (lote || m.length ? 2 : 1))); ui.recPaso = paso;
@@ -2697,10 +2706,10 @@
       const cab = `<header class="op2-cab"><h1>Recetar</h1><a class="op2-chip-btn" href="#/emitidas" style="display:flex;align-items:center">Emitidas${nEmit ? " " + nEmit : ""}</a></header>`;
       const tarjAgr = agrTxt || lote ? `<button type="button" class="op2-agr-sel" data-paso="1"><span class="av">${h(iniciales(agrTxt || "?"))}</span><span class="tx"><b>${h(agrTxt || "Sin nombre")}</b><small>${h([lote ? lote.nombre : "", (ui.recCult || "").split(" · ")[0], L.fmt(haSuelo, 2) + " ha", hayTanque ? L.fmt(cargas, 1) + (esTq ? (cargas === 1 ? " tanque" : " tanques") : (cargas === 1 ? " bomba" : " bombas")) : ""].filter(Boolean).join(" · "))}</small></span>${ic.editar}</button>` : "";
       let cuerpo = "";
-      if (paso === 1) cuerpo = `<h2 class="op2-sub">¿Para qué agricultor?</h2>
+      if (paso === 1) cuerpo = `${bloqueVisita}<h2 class="op2-sub">¿Para qué agricultor?</h2>
         ${ags.length ? `<div class="op2-lista">${ags.map((a) => a.lotes.map((l) => `<button type="button" class="op2-item op2-pick ${lote && l.id === lote.id ? "sel" : ""}" data-rlote="${h(l.id)}"><span class="op2-num fum">${h(iniciales(a.nombre || "Yo"))}</span><span class="tx"><b>${h(a.nombre || "Mis lotes")}</b><span>${h([l.nombre, cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</span></span></button>`).join("")).join("")}</div>`
           : `<div class="vacio">Crea en «Mis lotes» los lotes de los agricultores que visitas para elegirlos aquí. <a href="#/lotes?nuevo=1">+ Crear lote</a></div>`}
-        <details class="op2-det" ${ags.length ? "" : "open"}><summary>Escribir o ajustar los datos</summary>${bloqueMisDatos}</details>
+        <details class="op2-det" ${ags.length && !(visSi && !lote) ? "" : "open"}><summary>Escribir o ajustar los datos</summary>${bloqueMisDatos}</details>
         <button type="button" class="btn op2-grande" data-paso="2">Siguiente</button>`;
       if (paso === 2) cuerpo = `${tarjAgr}
         <div class="op2-seg" role="group" aria-label="Recetar"><button type="button" data-rm="propia" class="sel">Asesoría propia</button><button type="button" data-rm="rapida">De la app</button></div>
@@ -2721,6 +2730,7 @@
         <section class="op2-prev"><div class="pc"><span><b>Receta técnica</b><small>${h(new Date().toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }))}</small></span>${logoPDF() ? `<img src="${h(logoPDF())}" alt="Logo">` : `<a href="#/perfil" class="sin-logo">+ Tu logo</a>`}</div>
           <div class="pb"><span><b>Agricultor:</b> ${h([agrTxt, (ui.recTel || "").trim()].filter(Boolean).join(" · ") || "—")}</span><span><b>Lote:</b> ${h((ui.recCult || "").trim() || "—")}</span><span><b>Productos:</b> ${h(items.map((x) => PR(x.producto_id).nombre).join(", ") || "—")}</span></div></section>
         <label class="campo">Indicaciones<textarea id="recInd" rows="3" placeholder="Ej. Aplicar en la tarde, cubrir bien el envés. Repetir a los 8 días.">${h(ui.recInd || "")}</textarea></label>
+        ${bloqueProx}
         ${prodsT.length ? `<details class="op2-det"><summary>Orden de mezcla</summary>${orden.pasos.filter((p) => p.productos.length || p === orden.pasos[0] || p === orden.pasos[orden.pasos.length - 1]).map((p) => `<div class="paso"><span class="num">${++nOrd.v}</span><div>${p.productos.length ? `<b>${p.productos.map((x) => h(x.nombre)).join(", ")}</b> · ${h(p.texto)}` : h(p.texto)}</div></div>`).join("")}</details>` : ""}
         ${m.length ? `<details class="op2-det"><summary>Para comprar · ${dinero(costoCompra)}</summary>${compra.map((c) => `<div class="fila" style="font-size:14px"><span><b>${h(c.p.nombre)}</b></span><span style="text-align:right">${c.texto ? h(c.texto) : "Ver etiqueta"}${c.costo !== null && c.costo !== undefined ? "<br><b>" + dinero(c.costo) + "</b>" : ""}</span></div>`).join("")}</details>` : ""}
         <div class="op2-total"><span>Total</span><b>${dinero(costoCompra)}</b></div>
@@ -2735,7 +2745,7 @@
             : `<span class="mini">Crea en «Mis lotes» los lotes de los agricultores que visitas y aquí los eliges para llenar la receta rápido. <a href="#/lotes?nuevo=1">+ Crear lote</a></span>`}
             <div class="grid2"><label class="campo">Agricultor<input id="recAgr" value="${h(ui.recAgr || "")}" placeholder="Nombre"></label>
             <label class="campo">Celular del agricultor<input id="recTel" type="tel" inputmode="tel" value="${h(ui.recTel || "")}" placeholder="09…"></label></div>
-            <label class="campo">Cultivo / lote<input id="recCult" value="${h(ui.recCult || "")}" placeholder="Ej. Pitahaya, lote 2"></label>`
+            <label class="campo">Cultivo / lote<input id="recCult" value="${h(ui.recCult || "")}" placeholder="Ej. Pitahaya, lote 2"></label>${op2Tec() ? "" : bloqueVisita}`
           : `<div class="grid2"><label class="campo">Lote<select id="recLote"><option value="">—</option>${lotes.map((l) => `<option value="${h(l.id)}" ${lote && String(l.id) === String(lote.id) ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
             <label class="campo">Cultivo<select id="recCultivo"><option value="">—</option>${cultivos().map((c) => `<option value="${h(c.id)}" ${c.id === cultSel ? "selected" : ""}>${h(c.nombre)}</option>`).join("")}</select></label></div>`}
           <div class="grid2"><label class="campo">Hectáreas<input id="haSuelo" inputmode="decimal" value="${h(ui.mezclaHa || D.sesion.perfil.hectareas || "1")}"></label>
@@ -2771,6 +2781,7 @@
           <span class="mini">Costos referenciales y aproximados según el PVP; pueden variar según el punto de venta o el almacén.</span>`) : ""}
         ${m.length ? sec(5, tec ? "Indicaciones y receta" : "Mi receta", tec ? `
           <label class="campo">Indicaciones y recomendaciones<textarea id="recInd" rows="3" placeholder="Ej. Aplicar en la tarde, cubrir bien el envés. Repetir a los 8 días.">${h(ui.recInd || "")}</textarea></label>
+          ${bloqueProx}
           <button class="btn wa" id="recetar">${ic.wa}Recetar (PDF)</button>
           <span class="mini">Se crea un PDF con la receta, el orden, las dosis y tus indicaciones para enviarlo por WhatsApp.</span>
           <div class="acciones"><button class="btn sec" id="reg">Registrar</button><button class="btn peligro" id="vaciar">Vaciar</button></div>` : `
@@ -2805,7 +2816,17 @@
       if (l) aplicarLoteReceta(l); else ui.recLote = ""; guardarUI(); re(); });
     [["recAgr", "recAgr"], ["recTel", "recTel"], ["recCult", "recCult"], ["recInd", "recInd"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.addEventListener("input", () => { ui[k] = el.value; guardarUI(); }); });
     $$("[data-via]").forEach((sl) => sl.addEventListener("change", () => { ui.recVia[sl.dataset.via] = sl.value; guardarUI(); }));
-    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; delete ui.recAsis; delete ui.recCultTxt; if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
+    // visita de campo
+    $$("[data-vis]").forEach((b) => b.addEventListener("click", () => { ui.recVisita = b.dataset.vis; if (ui.recVisita === "si" && !ui.recProx) ui.recProx = "15"; guardarUI(); re(); }));
+    const vpb = $("#visProxBlq"); if (vpb) conectarProxVisita(vpb, "recProx", "recProxF", re);
+    const vcl = $("#visCrearLote"); if (vcl) vcl.addEventListener("click", () => {
+      const agr = (ui.recAgr || "").trim(), ct = (ui.recCult || "").trim();
+      if (!agr) { toast("Escribe el nombre del agricultor"); const i = $("#recAgr"); if (i) i.focus(); return; }
+      const tc = sinTilde(ct), cm = cultivos().find((c) => tc.includes(sinTilde(c.nombre)) || tc.includes(sinTilde(c.id)) || tc.includes(sinTilde(c.nombre).split(" ")[0])), haL = Number(String(ui.mezclaHa || "").replace(",", ".")) || null, phaL = Number(ui.recPha) || 0;
+      const nuevo = D.guardarLote({ nombre: ct || "Lote", cultivo_id: cm ? cm.id : null, cultivo_texto: cm ? null : ct || null,
+        hectareas: haL, plantas: haL && phaL ? Math.round(haL * phaL) : null, agricultor_nombre: agr, agricultor_telefono: (ui.recTel || "").trim() || null });
+      aplicarLoteReceta(nuevo); guardarUI(); toast("Lote creado en Mis lotes"); re(); });
+    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; delete ui.recAsis; delete ui.recCultTxt; ["recVisita", "recProx", "recProxF", "recVisitaId"].forEach((k) => { delete ui[k]; }); if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
     const reg = $("#reg"); if (reg) reg.addEventListener("click", () => {
       prefill = { actividad: hayTanque ? "Fumigación planta" : "Fertilización al suelo", lineas: m.map((x) => { const dz = dzDe(x);
         return esSuelo(x) ? { producto_id: x.producto_id, dosis: dz, unidad: "kg/ha" } : { producto_id: x.producto_id, dosis: dz !== null ? Math.round(dz * f * 10) / 10 : null, unidad: PR(x.producto_id).unidad + "/" + volL() + " L" }; }) };
@@ -2825,7 +2846,8 @@
       return { marca: NOMBRE, logo: tec ? logoPDF() : null, institucion: tec ? per.institucion || "" : "", titulo: tec ? "Receta técnica" : "Mi receta", deAgricultor: !tec, fecha: ahora.toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }),
         tecnico: tec ? nomPer : "", telefonoTecnico: tec && tel ? "Cel. " + tel : "", agricultor: tec ? [(ui.recAgr || "").trim(), (ui.recTel || "").trim() ? "Cel. " + (ui.recTel || "").trim() : ""].filter(Boolean).join(" · ") : nomPer,
         cultivo: tec ? (ui.recCult || "").trim() : [lote ? lote.nombre : "", cultNom, ra && ra.etapa ? "etapa " + ra.etapa.toLowerCase() : ""].filter(Boolean).join(" · "),
-        extra: ra ? [tec && ra.etapa ? ["Etapa", ra.etapa] : null, ra.problemas ? ["Problemas", ra.problemas] : null, ra.ultima ? ["Última aplic.", ra.ultima] : null].filter(Boolean) : [],
+        extra: (ra ? [tec && ra.etapa ? ["Etapa", ra.etapa] : null, ra.problemas ? ["Problemas", ra.problemas] : null, ra.ultima ? ["Última aplic.", ra.ultima] : null].filter(Boolean) : [])
+          .concat(visSi ? [["Visita de campo", fechaMedia(hoy()) + (proxFechaDe(ui.recProx, ui.recProxF) ? " · Próxima visita: " + fechaMedia(proxFechaDe(ui.recProx, ui.recProxF)) : "")]] : []),
         equipo: [hayTanque ? `${L.fmt(cargas, 1)} ${cargas === 1 ? equipo.replace(/^tanques/, "tanque").replace(/^bombas/, "bomba") : equipo}` : "", haySuelo ? `${L.fmt(haSuelo, 2)} ha al suelo` + (pha ? ` · ${L.fmt(pha, 0)} plantas/ha` : "") : ""].filter(Boolean).join(" · "),
         productos: tanqueM.map((x) => { const p = PR(x.producto_id), c = compra[idx(x)];
           return { nombre: p.nombre, ia: p.concentracion || p.ingrediente_activo || "", dosis: `${fmtD(x)} por ${volTxt()}`, via: viaDe(x), total: c.total !== null ? L.cantidad(c.total, p.unidad) + " en total" : "Ver etiqueta" }; }),
@@ -2853,6 +2875,9 @@
     const nomArch = (d) => `Receta_${nombreSeguro((tec ? (ui.recAgr || "").trim() : d.agricultor) || "receta")}_${new Date().toISOString().slice(0, 10)}.pdf`;
     const bRec = $("#recetar");
     if (bRec) bRec.addEventListener("click", async () => {
+      if (visSi && !lote) { toast("Elige o crea el lote del agricultor para guardar la visita"); if (op2Tec()) ui.recPaso = 1; guardarUI(); re(); setTimeout(() => { const v = $("#visBlq"); if (v) v.scrollIntoView({ block: "center" }); }, 80); return; }
+      if (visSi) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
+        D.guardarRegistros([{ id, lote_id: lote.id, fecha: hoy(), actividad: VISITA, objetivo: "Receta", producto_nombre: m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ").slice(0, 150) || null, observaciones: (ui.recInd || "").trim().slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
       const d = armar(); bRec.disabled = true;
       logReceta(d, "recetar");
       try { const r = await Receta.compartir(d, nomArch(d), texto()); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); }
@@ -2951,6 +2976,61 @@
   const cultLote = (l) => ((cultivo(l.cultivo_id) || {}).nombre) || l.cultivo_texto || "";
   // técnico: cada lote puede ser de un agricultor que visita (nombre, cédula y celular guardados en el lote)
   const agrLote = (l) => String((l && l.agricultor_nombre) || "").trim();
+  // ---- Visitas de campo del técnico: se guardan como registros «Visita de campo» del lote (no suman a los costos ni las ve el agricultor)
+  const VISITA = "Visita de campo";
+  const visitasLote = (id) => (D.visitas ? D.visitas() : []).filter((r) => r.lote_id === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.creado || "").localeCompare(String(a.creado || "")));
+  const proxVisita = (id) => { const v = visitasLote(id)[0]; return v && v.proxima_fecha ? { fecha: v.proxima_fecha, dias: L.diasEntre(hoy(), v.proxima_fecha), ult: v } : null; };
+  const visitasPend = () => D.lotes().map((l) => ({ l, p: proxVisita(l.id) })).filter((x) => x.p).sort((a, b) => a.p.dias - b.p.dias);
+  const diasVisTxt = (d) => (d < 0 ? "atrasada " + -d + (d === -1 ? " día" : " días") : d === 0 ? "hoy" : "en " + d + (d === 1 ? " día" : " días"));
+  const pillVis = (d) => `<span class="pill ${d < 0 ? "claro-ambar" : d === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${diasVisTxt(d)}</span>`;
+  const fechaLarga = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
+  const fechaMedia = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" });
+  const proxFechaDe = (sel, otra, desde) => (sel === "otra" ? (esFecha(otra) ? otra : null) : Number(sel) > 0 ? L.sumarDias(desde || hoy(), Number(sel)) : null);
+  // botones de próxima visita: 7, 15, 30 días u otra fecha
+  const selProxVisita = (sel, otra, desde) => { const pf = proxFechaDe(sel, otra, desde);
+    return `<div class="vis-prox"><b>Próxima visita</b><div class="a2-chips">${["7", "15", "30"].map((d) => `<button type="button" class="a2-ch ${String(sel) === d ? "sel" : ""}" data-pv="${d}">${d} días</button>`).join("")}<button type="button" class="a2-ch ${sel === "otra" ? "sel" : ""}" data-pv="otra">${ic.calendario || ""}Otra fecha</button></div>
+      ${sel === "otra" ? `<label class="campo">Fecha de la próxima visita<input type="date" data-pvf value="${h(otra || "")}" min="${h(hoy())}"></label>` : ""}
+      <span class="mini">${pf ? "Volverás el <b>" + h(fechaLarga(pf)) + "</b>" : "Elige cuándo vuelves al predio."}</span></div>`; };
+  const conectarProxVisita = (box, k, kOtra, re) => {
+    $$("[data-pv]", box).forEach((b) => b.addEventListener("click", () => { ui[k] = ui[k] === b.dataset.pv ? "" : b.dataset.pv; guardarUI(); re(); }));
+    const f = $("[data-pvf]", box); if (f) f.addEventListener("change", () => { ui[kOtra] = f.value; guardarUI(); re(); });
+  };
+  // aviso del inicio del técnico: visitas para hoy o atrasadas
+  const avisoVisitas = () => { const v = visitasPend().filter((x) => x.p.dias <= 0); if (!v.length) return "";
+    const at = v.filter((x) => x.p.dias < 0).length, hy = v.length - at;
+    return `<a href="#/lotes" class="aviso ambar vis-aviso" style="text-decoration:none">${ic.alerta}<div><b>${v.length} ${v.length === 1 ? "visita pendiente" : "visitas pendientes"}</b> · ${[at ? at + (at === 1 ? " atrasada" : " atrasadas") : "", hy ? hy + " para hoy" : ""].filter(Boolean).join(" y ")}<br><span class="mini">${h(v.slice(0, 3).map((x) => agrLote(x.l) || x.l.nombre).join(", "))}${v.length > 3 ? "…" : ""} · Ver en Mis lotes</span></div></a>`; };
+  // lista «Próximas visitas» (arriba de Mis lotes del técnico)
+  const listaVisitas = () => { const v = visitasPend(); if (!v.length) return "";
+    const fila = (x) => `<a class="vis-fila" href="#/lote/${h(x.l.id)}"><span class="tx"><b>${h([agrLote(x.l), x.l.nombre].filter(Boolean).join(" · "))}</b><small>${x.p.dias < 0 ? "Tocaba el " : ""}${h(fechaMedia(x.p.fecha))}${cultLote(x.l) ? " · " + h(cultLote(x.l)) : ""}</small></span>${pillVis(x.p.dias)}</a>`;
+    return `<section class="vis-lista"><div class="op2-sec"><span>Próximas visitas</span></div><div class="vis-caja">${v.slice(0, 5).map(fila).join("")}${v.length > 5 ? `<details><summary>Ver ${v.length - 5} más</summary>${v.slice(5).map(fila).join("")}</details>` : ""}</div></section>`; };
+  // última y próxima visita en la tarjeta del lote
+  const lineaVisita = (l) => { const vs = visitasLote(l.id), u = vs[0], p = proxVisita(l.id);
+    return `<div class="vis-lin"><span>Última visita<b>${u ? h(fechaCorta(u.fecha)) : "—"}</b></span><span>Próxima visita<b>${p ? h(fechaCorta(p.fecha)) + " " + pillVis(p.dias) : "—"}</b></span></div>`; };
+  // detalle del lote: visitas e historial
+  const cajaVisitasLote = (l) => { const vs = visitasLote(l.id);
+    return `<section class="card vis-det" style="gap:8px"><div class="fila"><span class="etq" style="margin:0">Visitas de campo</span><a class="btn sec chico" href="#/visita?lote=${encodeURIComponent(l.id)}">Registrar visita</a></div>${lineaVisita(l)}
+      ${vs.length ? `<details class="vis-hist"><summary>Historial de visitas (${vs.length})</summary>${vs.map((v) => `<div class="vis-h"><span><b>${h(fechaCorta(v.fecha))}</b> · ${v.objetivo === "Receta" ? "Receta: " + h(v.producto_nombre || "—") : "Visita sin receta" + (v.observaciones ? ": «" + h(v.observaciones) + "»" : "")}${v.proxima_fecha ? `<small>Próxima programada: ${h(fechaCorta(v.proxima_fecha))}</small>` : ""}</span><button type="button" class="enlace peligro-txt" data-delvis="${h(v.id)}">Eliminar</button></div>`).join("")}</details>` : `<span class="mini">Aún no hay visitas registradas en este lote.</span>`}</section>`; };
+  // registrar una visita sin receta
+  function vVisita(q) {
+    const l = D.lotes().find((x) => x.id === q.lote); if (!l) return vNoEncontrado();
+    const fecha = esFecha(ui.visFecha) ? ui.visFecha : hoy();
+    pintar(`${barra("Registrar visita", [agrLote(l), l.nombre].filter(Boolean).join(" · "), "#/lote/" + encodeURIComponent(l.id))}
+      <main class="cont"><section class="card" id="visForm" style="gap:12px">
+        <label class="campo">Fecha de la visita<input type="date" id="visFecha" value="${h(fecha)}" max="${h(hoy())}"></label>
+        <label class="campo">Nota de la visita <span class="mini">(opcional)</span><textarea id="visNota" rows="3" maxlength="1000" placeholder="Ej. Plantas sanas, sin plagas. Revisar drenaje.">${h(ui.visNota || "")}</textarea></label>
+        ${selProxVisita(ui.visProx || "", ui.visProxF || "", fecha)}
+        <button type="button" class="btn" id="visGuardar">Guardar visita</button></section></main>`, "lotes");
+    const box = $("#visForm"), re = () => vVisita(q);
+    $("#visFecha").addEventListener("change", (e) => { ui.visFecha = e.target.value; guardarUI(); re(); });
+    $("#visNota").addEventListener("input", (e) => { ui.visNota = e.target.value; guardarUI(); });
+    conectarProxVisita(box, "visProx", "visProxF", re);
+    $("#visGuardar").addEventListener("click", () => {
+      const f = esFecha(ui.visFecha) ? ui.visFecha : hoy();
+      D.guardarRegistros([{ id: nuevoId(), lote_id: l.id, fecha: f, actividad: VISITA, objetivo: "Sin receta", observaciones: (ui.visNota || "").trim().slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.visProx, ui.visProxF, f) }]);
+      ["visFecha", "visNota", "visProx", "visProxF"].forEach((k) => { delete ui[k]; }); guardarUI();
+      toast("Visita guardada"); location.hash = "#/lote/" + encodeURIComponent(l.id);
+    });
+  }
   function agricultoresTec() {
     const m = new Map();
     D.lotes().forEach((l) => { const n = agrLote(l), k = n ? sinTilde(n) : ""; const a = m.get(k) || { nombre: n, cedula: "", telefono: "", lotes: [] };
@@ -3080,11 +3160,13 @@
       <div class="op2-cultivos op2-agrs" role="group" aria-label="Agricultor">${vis.map((x) => `<button type="button" data-agr="${h(sinTilde(x.nombre))}" class="${sel && x === sel ? "sel" : ""}" aria-pressed="${sel === x}"><span>${x.nombre ? h(iniciales(x.nombre)) : ic.lotes}</span>${h(x.nombre ? x.nombre.split(" ")[0] : "Míos")}</button>`).join("")}
         <a href="#/lotes?nuevo=1" class="op2-nuevo-c" aria-label="Nuevo agricultor"><span>${ic.mas}</span>Nuevo</a></div>
       <main class="cont op2-cont">
+        ${bus ? "" : listaVisitas()}
         ${sel ? `<section class="op2-hero agr"><div><b>${h(sel.nombre || "Mis lotes (sin agricultor)")}</b><small>${[sel.cedula ? "C.I. " + h(sel.cedula) : "", sel.telefono ? h(sel.telefono) : "", sel.lotes.length + " lote" + (sel.lotes.length === 1 ? "" : "s"), ha ? L.fmt(ha) + " ha" : ""].filter(Boolean).join(" · ")}</small></div>
           ${wa ? `<a class="op2-redondo wa" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}" aria-label="WhatsApp del agricultor">${ic.wa}</a>` : ""}</section>
         ${sel.lotes.map((l) => { const c = cultivo(l.cultivo_id), ult = regs.filter((r) => r.lote_id === l.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0], nR = nRecLote(l.id);
           return deslizable(l.id, `<div class="op2-lote"><a href="#/lote/${h(l.id)}" class="cab"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="tx"><b>${h(l.nombre)}</b><small>${h([cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</small></span><span class="pill ${ult ? "verde" : "gris"}">${ult ? h(fechaCorta(ult.fecha)) : "Sin registros"}</span></a>
-            <div class="op2-3btn"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nR ? " (" + nR + ")" : ""}</a></div></div>`); }).join("")}
+            <div class="op2-3btn"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nR ? " (" + nR + ")" : ""}</a></div>
+            ${lineaVisita(l)}<a class="btn sec chico vis-btn" href="#/visita?lote=${encodeURIComponent(l.id)}">Registrar visita</a></div>`); }).join("")}
         ${sel.lotes.length ? `<span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>` : ""}
         <a class="op2-agregar-l" href="#/lotes?nuevo=1${qn}">${ic.mas}Lote para ${h(sel.nombre ? sel.nombre.split(" ")[0] : "mí")}</a>` : `<div class="vacio">Aún no hay agricultores. <a href="#/lotes?nuevo=1">Crea el primer lote</a>.</div>`}
       </main>`, "lotes");
@@ -3108,7 +3190,8 @@
           if (tecLotes) return `<div class="card lote-tec" style="gap:6px;box-shadow:none;border:1px solid var(--borde)">
             <a href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:10px"><span class="ico-lote" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;color:var(--verde)">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.sector ? `<span class="pill gris">${h(l.sector)}</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote || 0)}</span></div></a>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nRecLote(l.id) ? " (" + nRecLote(l.id) + ")" : ""}</a></div></div>`;
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nRecLote(l.id) ? " (" + nRecLote(l.id) + ")" : ""}</a></div>
+            ${lineaVisita(l)}<a class="btn sec chico vis-btn" href="#/visita?lote=${encodeURIComponent(l.id)}">Registrar visita</a></div>`;
           if (op1()) return `<div class="card op1-lote">
             <a class="op1-lote-cab" href="#/lote/${h(l.id)}"><span class="op1-ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="op1-tx"><b>${h(l.nombre)}</b><span class="mini">${c ? h(c.nombre) : ""}${l.hectareas ? " · " + L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></a>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo actual: ${dinero(costoLote)}</span>${cHa ? `<span class="pill claro-ambar">${dinero(cHa.v)}/ha ${cHa.per}</span>` : ""}</div>
@@ -3123,6 +3206,7 @@
           ? `<div class="aviso rojo"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)${a.producto ? " · " + h(a.producto) : ""}</div></div>`
           : `<div class="aviso ambar"><span class="pill ambar">RECORDATORIO</span><div><b>${h(a.lote)}:</b> ${h(a.actividad)}${a.producto ? " (" + h(a.producto) + ")" : ""} ${a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada " + -a.dias + " días"}</div></div>`).join("")}
         ${nuevo ? formLote(null, { agr: q.agr || "", ced: q.ced || "", tel: q.tel || "" }) : ""}
+        ${tecLotes && !nuevo ? listaVisitas() : ""}
         ${op1() && lotes.length ? `<div class="op1-resumen-lotes"><div><b>${lotes.length}</b><span>lote${lotes.length === 1 ? "" : "s"}</span></div><div><b>${L.fmt(totalHa)} ha</b><span>sembradas</span></div><div><b>${dinero(L.resumenCostos(regs).total)}</b><span>costo</span></div></div>` : ""}
         <div class="fila" ${op1() ? "hidden" : ""}><div class="etq">${lotes.length} lote${lotes.length === 1 ? "" : "s"}${totalHa ? " · " + L.fmt(totalHa) + " ha" : ""}</div>${!nuevo ? `<a class="btn sec chico" href="#/lotes?nuevo=1">+ Nuevo lote</a>` : ""}</div>
         ${tecLotes ? `<div class="card" style="gap:6px"><span class="mini">Lotes de los agricultores que visitas: créalos con sus datos y luego elígelos en «Recetar» para llenar la receta rápido.</span>
@@ -3267,7 +3351,7 @@
       </div>`;
     };
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
-      <main class="cont">${tabsLote(l, "reg")}
+      <main class="cont">${tabsLote(l, "reg")}${esTecnico() ? cajaVisitasLote(l) : ""}
         ${esTecnico() ? `<div class="card" style="gap:6px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
           <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>` : ""}
         <section class="card" style="gap:8px">
@@ -3634,7 +3718,7 @@
   // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría rápida (vuelve al paso 1) y receta
   function limpiarTrabajo() {
     ui.calc = {}; ui.fertTipo = "suelo"; ui.recVia = {};
-    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas", "recAsis", "recCultTxt", "asisPaso", "asisAreaEd", "asisUltEd"].forEach((k) => { delete ui[k]; });
+    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas", "recAsis", "recCultTxt", "asisPaso", "asisAreaEd", "asisUltEd", "recVisita", "recProx", "recProxF", "recVisitaId", "visFecha", "visNota", "visProx", "visProxF"].forEach((k) => { delete ui[k]; });
     guardarUI();
     S.set("mezcla", []); S.set("recFert", null);
     ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;
@@ -3679,6 +3763,7 @@
       case "lotes": return vLotes(q);
       case "lote": return vLote(seg[1], q);
       case "registrar": return vRegistrar(q);
+      case "visita": return vVisita(q);
       case "perfil": return vPerfil();
       default: return vNoEncontrado();
     }
@@ -3704,6 +3789,9 @@
   // el buscador del inicio empieza vacío al abrir la app y al volver a ella (después de 30 s fuera)
   const PAUSA_BUSQUEDA = 30 * 1000; let ocultaDesde = 0;
   const limpiarBusqueda = () => { if (!ui.consulta) return false; ui.consulta = ""; guardarUI(); return true; };
+  document.addEventListener("click", async (e) => { const b = e.target.closest && e.target.closest("[data-delvis]"); if (!b) return;
+    if (!(await UI.confirmar("¿Eliminar esta visita?", { ok: "Eliminar", peligro: true }))) return;
+    D.borrarRegistro(b.dataset.delvis); toast("Visita eliminada"); router(); });
   (async function iniciar() {
     limpiarBusqueda();
     if (abrirLimpio) limpiarTrabajo();
