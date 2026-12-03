@@ -3178,31 +3178,63 @@
     $$("[data-lsel]").forEach((b) => b.addEventListener("click", () => { ui.loteSel = b.dataset.lsel; guardarUI(); vLotesOp2(); }));
     activarDeslizar(() => { ui.loteSel = null; guardarUI(); router(); });
   }
+  // Mis lotes del técnico (Opción 2): contadores arriba, pestaña Agenda (visitas) y pestaña Agricultores (lista desplegable)
+  let mlTab = null; const mlAbiertos = new Set(); // se reinicia al salir de Mis lotes
   function vLotesOp2Tec() {
-    const regs = D.registros(), ags = agricultoresTec(), a = ags.find((x) => ui.agrSel !== undefined && ui.agrSel !== null && sinTilde(x.nombre) === ui.agrSel) || agrSel() || ags[0], bus = sinTilde(ui.buscaAgr || "").trim();
-    const vis = ags.filter((x) => !bus || sinTilde([x.nombre, x.cedula, x.telefono].concat(x.lotes.map((l) => l.nombre)).join(" ")).includes(bus));
-    const sel = a && vis.includes(a) ? a : vis[0] || a, wa = sel ? telWa(sel.telefono) : "", ha = sel ? sel.lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0) : 0;
-    const qn = sel && sel.nombre ? "&agr=" + encodeURIComponent(sel.nombre) + (sel.cedula ? "&ced=" + encodeURIComponent(sel.cedula) : "") + (sel.telefono ? "&tel=" + encodeURIComponent(sel.telefono) : "") : "";
-    pintar(`<header class="op2-cab"><h1>Mis agricultores</h1><button type="button" class="op2-redondo" id="agBus" aria-label="Buscar agricultor">${ic.buscar}</button></header>
-      ${ui.agBusOn || bus ? `<div style="padding:4px 18px"><input id="buscaAgr" class="op2-input" type="search" placeholder="Agricultor, cédula o lote…" value="${h(ui.buscaAgr || "")}" autocomplete="off"></div>` : ""}
-      <div class="op2-cultivos op2-agrs" role="group" aria-label="Agricultor">${vis.map((x) => `<button type="button" data-agr="${h(sinTilde(x.nombre))}" class="${sel && x === sel ? "sel" : ""}" aria-pressed="${sel === x}"><span>${x.nombre ? h(iniciales(x.nombre)) : ic.lotes}</span>${h(x.nombre ? x.nombre.split(" ")[0] : "Míos")}</button>`).join("")}
-        <a href="#/lotes?nuevo=1" class="op2-nuevo-c" aria-label="Nuevo agricultor"><span>${ic.mas}</span>Nuevo</a></div>
+    const regs = D.registros(), todos = agricultoresTec(), pend = visitasPend(), cedT = cedDig(D.sesion.perfil.cedula);
+    // grupos de agricultores sin los lotes propios del técnico; los propios van aparte al final
+    const propios = D.lotes().filter((l) => lotePropio(l));
+    const ags = todos.map((a) => Object.assign({}, a, { lotes: a.lotes.filter((l) => !lotePropio(l)) })).filter((a) => a.lotes.length && !(a.nombre && cedT && cedDig(a.cedula) === cedT && !a.lotes.length));
+    const haTot = ags.reduce((t, a) => t + a.lotes.reduce((u, l) => u + (Number(l.hectareas) || 0), 0), 0);
+    const nPend = pend.filter((x) => x.p.dias <= 0).length;
+    if (!mlTab) mlTab = nPend ? "agenda" : "agr";
+    const tab = mlTab, bus = sinTilde(ui.buscaAgr || "").trim(), filtro = ui.mlFiltro || "todos";
+    const proxDe = (lotes) => lotes.map((l) => proxVisita(l.id)).filter(Boolean).sort((a, b) => a.dias - b.dias)[0] || null;
+    const pillProx = (p) => !p ? "" : p.dias < 0 ? `<span class="pill claro-ambar">atrasada</span>` : p.dias === 0 ? `<span class="pill op2-hoy">visita hoy</span>` : `<span class="pill verde">en ${p.dias} ${p.dias === 1 ? "día" : "días"}</span>`;
+    const icoL = (l) => { const c = cultivo(l.cultivo_id); return c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja; };
+    const haTxt = (n) => (n ? L.fmt(n) + " ha" : "");
+    const agrDe = (l) => agrLote(l) || (lotePropio(l) ? "Mi lote" : "Sin agricultor");
+    // ---- Agenda
+    const tarjAgenda = (x) => `<div class="ml-cj"><a class="ml-rw" href="#/lote/${h(x.l.id)}"><span class="ml-av">${h(iniciales(agrDe(x.l)) || "·")}</span><span class="ml-tx"><b>${h(agrDe(x.l))}</b><small>${h([x.l.nombre, cultLote(x.l), haTxt(Number(x.l.hectareas))].filter(Boolean).join(" · "))}${x.p.dias < 0 ? " · tocaba el " + h(fechaCorta(x.p.fecha)) : ""}</small></span>${pillVis(x.p.dias)}</a>
+      <div class="ml-bt"><a class="btn sec chico" href="#/visita?lote=${encodeURIComponent(x.l.id)}">Registrar visita</a><button type="button" class="btn chico" data-recetar="${h(x.l.id)}">Recetar</button></div></div>`;
+    const filaAgenda = (x) => `<a class="vis-fila" href="#/lote/${h(x.l.id)}"><span class="tx"><b>${h(agrDe(x.l))} · ${h(cultLote(x.l) || x.l.nombre)}</b><small>${h(new Date(x.p.fecha + "T12:00:00").toLocaleDateString("es-EC", { weekday: "short", day: "2-digit", month: "short" }))}</small></span>${pillVis(x.p.dias)}</a>`;
+    const hoyA = pend.filter((x) => x.p.dias <= 0), sem = pend.filter((x) => x.p.dias > 0 && x.p.dias <= 7), luego = pend.filter((x) => x.p.dias > 7);
+    const agenda = !pend.length ? `<div class="vacio">No tienes visitas programadas. Prográmalas al recetar con visita de campo o con «Registrar visita» en un lote.</div>`
+      : `${hoyA.length ? `<div class="op2-sec"><span>Hoy y atrasadas · ${hoyA.length}</span></div>${hoyA.map(tarjAgenda).join("")}` : `<div class="op2-sec"><span>Hoy</span></div><div class="vacio">Nada pendiente para hoy.</div>`}
+        ${sem.length ? `<div class="op2-sec"><span>Esta semana</span></div><div class="vis-caja">${sem.map(filaAgenda).join("")}</div>` : ""}
+        ${luego.length ? `<details class="ml-luego"><summary class="op2-sec"><span>Más adelante · ${luego.length}</span><a>Ver todas</a></summary><div class="vis-caja">${luego.map(filaAgenda).join("")}</div></details>` : ""}`;
+    // ---- Agricultores
+    const coincide = (a) => !bus || sinTilde([a.nombre, a.cedula, a.telefono].concat(a.lotes.map((l) => [l.nombre, l.sector, cultLote(l)].join(" "))).join(" ")).includes(bus);
+    const pasaFiltro = (a) => { const p = proxDe(a.lotes); return filtro === "pend" ? p && p.dias <= 0 : filtro === "sin" ? !p : true; };
+    const filaLote = (l) => { const ult = regs.filter((r) => r.lote_id === l.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0], p = proxVisita(l.id), nR = nRecLote(l.id);
+      return deslizable(l.id, `<div class="ml-lote"><a class="ml-lt" href="#/lote/${h(l.id)}"><span class="ml-ic">${icoL(l)}</span><span class="ml-tx"><b>${h(l.nombre)}${cultLote(l) ? " · " + h(cultLote(l)) : ""}</b><small>${h([haTxt(Number(l.hectareas)), ult ? "última: " + ult.actividad.toLowerCase() + " " + fechaCorta(ult.fecha) : "sin registros", p ? (p.dias === 0 ? "visita hoy" : p.dias < 0 ? "visita atrasada" : "próx. visita " + fechaCorta(p.fecha)) : ""].filter(Boolean).join(" · "))}</small></span></a>
+        <div class="ml-acc"><details class="ml-mas"><summary class="btn sec chico">Más</summary><div class="ml-menu"><a href="#/registrar?lote=${encodeURIComponent(l.id)}">Anotar actividad</a><a href="#/visita?lote=${encodeURIComponent(l.id)}">Registrar visita</a><a href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas enviadas${nR ? " (" + nR + ")" : ""}</a><a href="#/lote/${h(l.id)}">Ver lote y costos</a></div></details><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button></div></div>`); };
+    const tarjAgr = (a, k, propio) => { const ab = mlAbiertos.has(k) || !!bus, ha = a.lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0), p = proxDe(a.lotes), wa = telWa(a.telefono);
+      const qn = a.nombre && !propio ? "&agr=" + encodeURIComponent(a.nombre) + (a.cedula ? "&ced=" + encodeURIComponent(a.cedula) : "") + (a.telefono ? "&tel=" + encodeURIComponent(a.telefono) : "") : "";
+      return `<div class="ml-cj ${propio ? "ml-propios" : ""}"><button type="button" class="ml-rw" data-abrir="${h(k)}" aria-expanded="${ab}"><span class="ml-av ${propio ? "yo" : ""}">${propio ? ic.lotes : h(iniciales(a.nombre) || "·")}</span><span class="ml-tx"><b>${h(propio ? "Mis lotes propios" : a.nombre || "Sin agricultor")}</b><small>${h([propio ? "" : a.telefono, a.lotes.length + (a.lotes.length === 1 ? " lote" : " lotes"), propio ? "" : [...new Set(a.lotes.map(cultLote).filter(Boolean))].join(", "), haTxt(ha), propio ? "no suma al total" : ""].filter(Boolean).join(" · "))}</small></span>${pillProx(p)}<span class="ml-chev">${ab ? "▴" : "▾"}</span></button>
+        ${ab ? `<div class="ml-lotes">${a.lotes.map(filaLote).join("")}</div><div class="ml-pie"><a href="#/lotes?nuevo=1${qn}">${ic.mas}Lote ${propio ? "propio" : "para " + h((a.nombre || "").split(" ")[0])}</a>${wa ? `<a target="_blank" rel="noopener" href="https://wa.me/${h(wa)}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}</div>`; };
+    const visAgs = ags.filter((a) => coincide(a) && pasaFiltro(a));
+    const propG = { nombre: "", cedula: "", telefono: "", lotes: propios };
+    const verProp = propios.length && filtro === "todos" && coincide(Object.assign({}, propG, { nombre: "mis lotes propios" }));
+    const listaAgr = `<input id="buscaAgr" class="op2-input" type="search" placeholder="Buscar agricultor, cédula o sector" value="${h(ui.buscaAgr || "")}" autocomplete="off">
+      <div class="ml-filtros">${[["todos", "Todos"], ["pend", "Visita pendiente"], ["sin", "Sin visita"]].map(([k, t]) => `<button type="button" data-filtro="${k}" class="${filtro === k ? "sel" : ""}">${t}</button>`).join("")}</div>
+      ${visAgs.map((a) => tarjAgr(a, "a:" + sinTilde(a.nombre || ""), false)).join("") || `<div class="vacio">${ags.length ? "Ningún agricultor coincide." : `Aún no hay agricultores. <a href="#/lotes?nuevo=1">Crea el primer lote</a>.`}</div>`}
+      ${verProp ? tarjAgr(propG, "propios", true) : ""}
+      ${ags.length ? `<span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>` : ""}`;
+    pintar(`<header class="op2-cab"><h1>Mis lotes</h1><a class="ml-nuevo" href="#/lotes?nuevo=1">${ic.mas}Nuevo</a></header>
       <main class="cont op2-cont">
-        ${bus ? "" : listaVisitas()}
-        ${sel ? `<section class="op2-hero agr"><div><b>${h(sel.nombre || "Mis lotes (sin agricultor)")}</b><small>${[sel.cedula ? "C.I. " + h(sel.cedula) : "", sel.telefono ? h(sel.telefono) : "", sel.lotes.length + " lote" + (sel.lotes.length === 1 ? "" : "s"), ha ? L.fmt(ha) + " ha" : ""].filter(Boolean).join(" · ")}</small></div>
-          ${wa ? `<a class="op2-redondo wa" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}" aria-label="WhatsApp del agricultor">${ic.wa}</a>` : ""}</section>
-        ${sel.lotes.map((l) => { const c = cultivo(l.cultivo_id), ult = regs.filter((r) => r.lote_id === l.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0], nR = nRecLote(l.id);
-          return deslizable(l.id, `<div class="op2-lote"><a href="#/lote/${h(l.id)}" class="cab"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span class="tx"><b>${h(l.nombre)}</b><small>${h([cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</small></span><span class="pill ${ult ? "verde" : "gris"}">${ult ? h(fechaCorta(ult.fecha)) : "Sin registros"}</span></a>
-            <div class="op2-3btn"><a class="btn sec chico" href="#/registrar?lote=${encodeURIComponent(l.id)}">+ Agregar</a><button type="button" class="btn chico" data-recetar="${h(l.id)}">Recetar</button><a class="btn sec chico" href="#/emitidas?lote=${encodeURIComponent(l.id)}">Recetas${nR ? " (" + nR + ")" : ""}</a></div>
-            ${lineaVisita(l)}<a class="btn sec chico vis-btn" href="#/visita?lote=${encodeURIComponent(l.id)}">Registrar visita</a></div>`); }).join("")}
-        ${sel.lotes.length ? `<span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>` : ""}
-        <a class="op2-agregar-l" href="#/lotes?nuevo=1${qn}">${ic.mas}Lote para ${h(sel.nombre ? sel.nombre.split(" ")[0] : "mí")}</a>` : `<div class="vacio">Aún no hay agricultores. <a href="#/lotes?nuevo=1">Crea el primer lote</a>.</div>`}
+        <div class="ml-st"><div><b>${ags.length}</b>agricultores</div><div><b>${L.fmt(haTot, 2)}</b>hectáreas</div><button type="button" id="mlPend" class="${nPend ? "al" : ""}"><b>${nPend}</b>${nPend === 1 ? "visita pendiente" : "visitas pendientes"}</button></div>
+        <div class="ml-tabs" role="tablist"><button type="button" role="tab" data-tab="agenda" class="${tab === "agenda" ? "sel" : ""}" aria-selected="${tab === "agenda"}">Agenda</button><button type="button" role="tab" data-tab="agr" class="${tab === "agr" ? "sel" : ""}" aria-selected="${tab === "agr"}">Agricultores (${ags.length})</button></div>
+        ${tab === "agenda" ? agenda : listaAgr}
       </main>`, "lotes");
-    $$("[data-agr]").forEach((b) => b.addEventListener("click", () => { ui.agrSel = b.dataset.agr; guardarUI(); vLotesOp2Tec(); }));
+    const re = () => vLotesOp2Tec();
+    $$("[data-tab]").forEach((b) => b.addEventListener("click", () => { mlTab = b.dataset.tab; re(); window.scrollTo(0, 0); }));
+    $("#mlPend").addEventListener("click", () => { mlTab = "agenda"; re(); window.scrollTo(0, 0); });
+    $$("[data-abrir]").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.abrir; if (mlAbiertos.has(k)) mlAbiertos.delete(k); else mlAbiertos.add(k); const y = window.scrollY; re(); window.scrollTo(0, y); }));
+    $$("[data-filtro]").forEach((b) => b.addEventListener("click", () => { ui.mlFiltro = b.dataset.filtro; guardarUI(); re(); }));
     $$("[data-recetar]").forEach((b) => b.addEventListener("click", () => { ui.recPaso = 2; recetarLote(b.dataset.recetar); }));
     activarDeslizar(() => router());
-    $("#agBus").addEventListener("click", () => { ui.agBusOn = !ui.agBusOn; if (!ui.agBusOn) ui.buscaAgr = ""; guardarUI(); vLotesOp2Tec(); const i = $("#buscaAgr"); if (i) i.focus(); });
-    const bi = $("#buscaAgr"); if (bi) { let t; bi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { ui.buscaAgr = bi.value; guardarUI(); vLotesOp2Tec(); const i = $("#buscaAgr"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }); }
+    const bi = $("#buscaAgr"); if (bi) { let t; bi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { ui.buscaAgr = bi.value; guardarUI(); re(); const i = $("#buscaAgr"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }); }
   }
   function vLotes(q) {
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
@@ -3779,6 +3811,7 @@
     if (!I || I.c !== D.catalogo) indexar();
     const [ruta, qs] = (location.hash.slice(1) || "/").split("?");
     const q = Object.fromEntries(new URLSearchParams(qs || ""));
+    if (!/^\/(lotes?|registrar|visita|emitidas)\b/.test(ruta)) { mlTab = null; mlAbiertos.clear(); } // al salir de Mis lotes (y sus pantallas) se reinicia
     const seg = ruta.split("/").filter(Boolean).map(decodeURIComponent);
     if (!D.sesion) return vBienvenida(seg[0] === "registro" ? "registro" : "entrar");
     MODO_CALC = false; // la simulación del técnico solo vale dentro de la calculadora de fertilización

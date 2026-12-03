@@ -699,3 +699,38 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .rec-acc{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
 .rec-acc .btn{min-height:52px;border-radius:26px;font-size:15.5px;padding:0 12px;white-space:normal;line-height:1.2}
 .lote-nuevo{display:flex;flex-direction:column;gap:10px;border:1.5px dashed var(--verde);border-radius:16px;padding:12px;background:#FAFBF8}
+/* Mis lotes del técnico: contadores, pestañas Agenda / Agricultores y lista desplegable */
+.ml-nuevo{display:inline-flex;align-items:center;gap:4px;color:var(--verde);font-weight:700;text-decoration:none;font-size:15px}
+.ml-nuevo svg{width:18px;height:18px}
+.ml-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ml-st>*{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:9px 6px;text-align:center;font:inherit;font-size:12px;color:var(--suave);display:flex;flex-direction:column;gap:1px}
+.ml-st b{font-size:21px;color:var(--texto)}
+.ml-st button{cursor:pointer}.ml-st button.al{background:var(--ambar-fondo);border-color:var(--ambar-borde);color:var(--ambar)}.ml-st button.al b{color:var(--ambar)}
+.ml-tabs{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--borde);border-radius:24px;padding:3px}
+.ml-tabs button{border:0;background:transparent;border-radius:21px;min-height:40px;font:inherit;font-weight:700;font-size:14.5px;color:var(--suave);cursor:pointer}
+.ml-tabs button.sel{background:var(--verde);color:#fff}
+.ml-cj{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ml-rw{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.ml-av{width:40px;height:40px;border-radius:20px;background:var(--verde-claro);color:var(--verde);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
+.ml-av.yo{background:var(--verde);color:#fff}.ml-av svg{width:20px;height:20px}
+.ml-tx{flex:1;min-width:0;display:flex;flex-direction:column}.ml-tx b{font-size:15px}.ml-tx small{font-size:12.5px;color:var(--suave)}
+.ml-chev{color:var(--suave);font-size:14px;width:14px;text-align:center}
+.ml-rw .pill{font-size:11.5px;white-space:nowrap}
+.ml-bt{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ml-bt .btn{border-radius:20px}
+.ml-filtros{display:flex;gap:6px;flex-wrap:wrap}
+.ml-filtros button{border:1px solid var(--borde);background:#fff;border-radius:16px;min-height:34px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:var(--texto);cursor:pointer}
+.ml-filtros button.sel{background:var(--verde);border-color:var(--verde);color:#fff}
+.ml-lotes{display:flex;flex-direction:column;gap:8px}
+.ml-lote{background:var(--fondo);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.ml-lt{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
+.ml-ic{width:36px;height:36px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--verde)}.ml-ic svg{width:26px;height:26px}
+.ml-acc{display:flex;justify-content:flex-end;gap:6px;align-items:flex-start}
+.ml-acc .btn{border-radius:18px;min-height:36px}
+.ml-acc{flex-wrap:wrap}.ml-mas[open]{flex-basis:100%;order:2;display:flex;flex-direction:column;gap:6px}.ml-mas[open]>summary{align-self:flex-end}.ml-mas>summary{list-style:none}.ml-mas>summary::-webkit-details-marker{display:none}
+.ml-menu{background:#fff;border:1px solid var(--borde);border-radius:14px;display:flex;flex-direction:column;padding:4px}
+.ml-menu a{padding:11px 12px;color:var(--texto);text-decoration:none;font-size:14.5px;border-radius:10px}.ml-menu a:active{background:var(--fondo)}
+.ml-pie{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--borde);padding-top:8px}
+.ml-pie a{display:inline-flex;align-items:center;gap:4px;color:var(--verde);font-weight:700;text-decoration:none;font-size:14px}.ml-pie svg{width:16px;height:16px}
+.ml-propios{border-style:dashed}
+.ml-luego>summary{list-style:none;cursor:pointer}.ml-luego>summary::-webkit-details-marker{display:none}
+.ml-luego[open]>summary a{display:none}
