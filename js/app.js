@@ -2734,8 +2734,7 @@
         ${prodsT.length ? `<details class="op2-det"><summary>Orden de mezcla</summary>${orden.pasos.filter((p) => p.productos.length || p === orden.pasos[0] || p === orden.pasos[orden.pasos.length - 1]).map((p) => `<div class="paso"><span class="num">${++nOrd.v}</span><div>${p.productos.length ? `<b>${p.productos.map((x) => h(x.nombre)).join(", ")}</b> · ${h(p.texto)}` : h(p.texto)}</div></div>`).join("")}</details>` : ""}
         ${m.length ? `<details class="op2-det"><summary>Para comprar · ${dinero(costoCompra)}</summary>${compra.map((c) => `<div class="fila" style="font-size:14px"><span><b>${h(c.p.nombre)}</b></span><span style="text-align:right">${c.texto ? h(c.texto) : "Ver etiqueta"}${c.costo !== null && c.costo !== undefined ? "<br><b>" + dinero(c.costo) + "</b>" : ""}</span></div>`).join("")}</details>` : ""}
         <div class="op2-total"><span>Total</span><b>${dinero(costoCompra)}</b></div>
-        <button class="btn wa op2-grande" id="recetar" ${m.length ? "" : "disabled"}>${ic.wa}Enviar receta (PDF)${agrTxt ? " a " + h(agrTxt.split(" ")[0]) : ""}</button>
-        <div class="grid2"><button class="btn sec" id="reg">Registrar</button><button class="btn sec" id="vaciar">Nueva receta</button></div>`;
+        <div class="rec-acc"><button class="btn wa" id="recetar" ${m.length ? "" : "disabled"}>${ic.wa}Enviar receta${agrTxt ? " a " + h(agrTxt.split(" ")[0]) : ""}</button><button class="btn sec" id="vaciar">Nueva receta</button></div>`;
       return `${cab}<main class="cont op2-cont">${pasos}${cuerpo}</main>`;
     }
     const bloqueMisDatos = !tec && op2Ag() && !ui.recEditar ? `<button type="button" class="op2-datos-chips" id="recEdit">${[cultNom, ra && ra.etapa ? ra.etapa : "", L.fmt(haSuelo, 2) + " ha", hayTanque || !haySuelo ? (esTq ? L.fmt(cargas, 1) + " tanques" : L.fmt(cargas, 1) + " " + (cargas === 1 ? "bomba" : "bombas")) : "", pha ? L.fmt(pha, 0) + " pl/ha" : ""].filter(Boolean).map((t, i) => `<span class="${i ? "" : "v"}">${h(t)}</span>`).join("")}${ic.editar}</button>${ra && (ra.problemas || ra.ultima) ? `<div class="op2-asis-datos">${ra.problemas ? `<span><b>Problemas:</b> ${h(ra.problemas)}</span>` : ""}${ra.ultima ? `<span><b>Última aplicación:</b> ${h(ra.ultima)}</span>` : ""}</div>` : ""}`
@@ -2782,9 +2781,8 @@
         ${m.length ? sec(5, tec ? "Indicaciones y receta" : "Mi receta", tec ? `
           <label class="campo">Indicaciones y recomendaciones<textarea id="recInd" rows="3" placeholder="Ej. Aplicar en la tarde, cubrir bien el envés. Repetir a los 8 días.">${h(ui.recInd || "")}</textarea></label>
           ${bloqueProx}
-          <button class="btn wa" id="recetar">${ic.wa}Recetar (PDF)</button>
           <span class="mini">Se crea un PDF con la receta, el orden, las dosis y tus indicaciones para enviarlo por WhatsApp.</span>
-          <div class="acciones"><button class="btn sec" id="reg">Registrar</button><button class="btn peligro" id="vaciar">Vaciar</button></div>` : `
+          <div class="rec-acc"><button class="btn wa" id="recetar">${ic.wa}Enviar receta</button><button class="btn sec" id="vaciar">Nueva receta</button></div>` : `
           <button class="btn" id="recBajar">${ic.descarga}Descargar receta (PDF)</button>
           <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink("Hola, quiero validar esta receta: " + m.map((x) => PR(x.producto_id).nombre + " " + fmtD(x) + (esSuelo(x) ? "" : " por " + volTxt())).join(", ") + ". ¿Está bien?"))}">${ic.wa}Validar receta con mi asesor</a>
           ${op1() ? `<div class="acciones"><button class="btn sec" id="reg">Registrar en mi lote</button></div><button type="button" class="enlace op1-vaciar" id="vaciar">Vaciar receta</button>` : `<div class="acciones"><button class="btn sec" id="reg">Registrar en mi lote</button><button class="btn peligro" id="vaciar">Vaciar</button></div>`}`) : ""}
