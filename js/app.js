@@ -2189,7 +2189,85 @@
     if (info && L.CLASES[info.clase]) return { id: "x:" + t.toLowerCase(), nombre: t, tipo: L.CLASES[info.clase].tipo === "plaga" ? "plaga" : "enfermedad", clasificacion: info.clase, cultivo_id: null };
     if (RX_FERT.test(t)) return { id: "x:" + t.toLowerCase(), nombre: t, tipo: "nutricion", clasificacion: null, cultivo_id: null };
     return null; };
+  // ---- Asesoría rápida en la Opción 2: paso a paso (agricultor) y una pantalla (técnico)
+  const asisCampo = (k, etiqueta, valor, ph) => `<div class="campo asis-campo">${etiqueta ? `<span>${etiqueta}</span>` : ""}<input data-t="${k}" value="${h(valor)}" placeholder="${h(ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="asis-sug" data-sug="${k}" hidden></div></div>`;
+  const asisCultivos = (a) => `<div class="a2-chips">${cultivos().map((c) => `<button type="button" class="a2-ch ${String(a.cultivo) === String(c.id) ? "sel" : ""}" data-acult="${h(c.id)}">${ICONO_CULTIVO[c.id] ? `<span class="a2-ico">${ICONO_CULTIVO[c.id]}</span>` : ""}${h(c.nombre)}</button>`).join("")}${!a.cultivo && a.cultivoTxt ? `<span class="a2-ch sel">${h(a.cultivoTxt)}</span>` : ""}</div>`;
+  const asisEtapas = (a) => { const ets = a.cultivo ? etapasFert(a.cultivo).map((e) => [e.id, e.nombre]) : ETAPAS_GEN;
+    return `<div class="a2-chips">${ets.map(([id, n]) => `<button type="button" class="a2-ch ${String(a.etapa) === String(id) ? "sel" : ""}" data-aet="${h(id)}">${h(n)}</button>`).join("")}</div>`; };
+  const NIV_TXT = { preventivo: "Prevenir", bajo: "Bajo", medio: "Medio", alto: "Alto" };
+  const asisProblemas = (a, comunes) => {
+    const p0 = a.pendiente && probDe(a.pendiente);
+    const lista = a.cultivo ? (I.problemas[a.cultivo] || []).filter((p) => (p.tipo === "plaga" || p.tipo === "enfermedad") && !a.problemas.map(String).includes(String(p.id))).slice(0, comunes) : [];
+    return `${a.problemas.length ? `<div class="a2-chips">${a.problemas.map((id) => { const p = probDe(id) || {}, nut = p.tipo === "nutricion", nv = nivelDe(a, id);
+        return `<span class="a2-prob niv-${nut ? "fert" : nv}">${nut ? `<span>${h(p.nombre || "")} · fertilización</span>` : `<button type="button" data-renivel="${h(id)}" aria-label="Cambiar el nivel de daño de ${h(p.nombre || "")}">${h(p.nombre || "")} · ${NIV_TXT[nv].toLowerCase()}</button>`}<button type="button" data-quitar="problema" data-id="${h(id)}" aria-label="Quitar ${h(p.nombre || "")}">✕</button></span>`; }).join("")}</div>` : ""}
+      ${p0 ? `<div class="a2-nivel" role="group" aria-label="Nivel de daño"><span>¿Cuánto daño tiene <b>${h(p0.nombre)}</b>?</span>
+        <div class="a2-nivel-bts">${["preventivo", "bajo", "medio", "alto"].map((n) => `<button type="button" class="niv-${n}" data-nv="${n}">${NIV_TXT[n]}</button>`).join("")}</div><button type="button" class="enlace" data-nv="">Cancelar</button></div>` : ""}
+      ${asisCampo("problema", "", "", a.cultivo ? "Busca plaga o enfermedad…" : "Escribe la plaga, enfermedad o fertilización…")}
+      ${lista.length && !p0 ? `<span class="mini">Del manual de ${h((cultivo(a.cultivo) || {}).nombre || "")}</span><div class="a2-chips">${lista.map((p) => `<button type="button" class="a2-ch" data-aprob="${h(p.id)}">${h(p.nombre)}</button>`).join("")}</div>` : ""}`; };
+  const asisArea = (a) => { const haA = Number(String(a.ha || "").replace(",", ".")), menos = haA > 0 && haA < 1;
+    return `<div class="grid2"><label class="campo">Hectáreas a aplicar<input data-a="ha" inputmode="decimal" value="${h(a.ha || "")}" placeholder="Ej. 0,5">${menos ? `<small class="conv-m2">${h(L.fmt(haA, 4))} ha = ${h(L.fmt(haA * 10000, 0))} m²</small>` : ""}</label>
+      ${menos ? `<label class="campo"><span>Bombas de ${BOMBA()} L usadas <button type="button" class="info-i" data-info="Escribe cuántas bombas de ${BOMBA()} L gastas para fumigar bien toda la superficie (ej. 10 bombas). Con eso la app calcula la dosis de cada producto por bomba y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="bombas" inputmode="decimal" value="${h(a.bombas || "")}" placeholder="Ej. 10"></label>`
+        : `<label class="campo"><span>Tanques de ${TANQUE()} L por ha <button type="button" class="info-i" data-info="Escribe cuántos tanques de ${TANQUE()} L gastas para fumigar bien una hectárea (ej. 2 tanques = 400 L por ha). Con eso la app calcula la dosis de cada producto por tanque y cuánto comprar." aria-label="Ayuda">i</button></span><input data-a="porHa" inputmode="decimal" value="${h(a.porHa || "")}" placeholder="Ej. 2"></label>`}</div>
+      ${menos ? `<label class="campo">Total de plantas <input data-a="plantas" inputmode="numeric" value="${h(a.plantas || "")}" placeholder="Ej. 800"></label>` : `<label class="campo">Plantas por ha <input data-a="pha" inputmode="numeric" value="${h(a.pha || "")}" placeholder="Ej. 1600"></label>`}`; };
+  const asisUltima = (a) => `${asisCampo("ultimo", "", "", a.ultimos.length ? "Agregar otro producto…" : "Ej. Score, Engeo")}
+      ${a.ultimos.length ? `<div class="asis-chips">${a.ultimos.map((id) => { const x = prodUlt(id, a) || {}, nom = (x.nombre || "") + (x.otra_marca ? (x.grupo ? " · " + x.grupo : " · otra marca") : ""); return `<span class="asis-chip">${h(nom)}<button type="button" data-quitar="ultimo" data-id="${h(id)}" aria-label="Quitar ${h(nom)}">✕</button></span>`; }).join("")}</div>` : ""}
+      <label class="campo">Fecha de esa aplicación<input data-a="fecha" type="date" value="${h(a.fecha || "")}"></label>`;
+  const areaTxt = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); if (!(ha > 0)) return "";
+    return [L.fmt(ha, 2) + " ha", ha < 1 ? (a.bombas ? L.fmt(Number(String(a.bombas).replace(",", "."))) + " bombas" : "") : (a.porHa ? L.fmt(Number(String(a.porHa).replace(",", "."))) + " tanques por ha" : "")].filter(Boolean).join(" · "); };
+  const plantasTxt = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); return ha > 0 && ha < 1 ? (a.plantas ? L.fmt(Number(a.plantas)) + " plantas" : "") : a.pha ? L.fmt(Number(a.pha)) + " plantas por ha" : ""; };
+  // agricultor: un paso a la vez
+  const PASOS_ASIS = ["Cultivo", "Etapa", "Problema", "Tu área"];
+  function asisPasos() {
+    const a = asis(), n = Math.min(4, Math.max(1, Number(ui.asisPaso) || 1)), cNom = (cultivo(a.cultivo) || {}).nombre || a.cultivoTxt || "";
+    const cuerpo = n === 1 ? `<h2 class="a2-preg">¿Qué cultivo tienes?</h2>${asisCultivos(a)}${asisCampo("cultivo", "¿Otro cultivo?", a.cultivoTxt || "", "Escribe el nombre de tu cultivo")}`
+      : n === 2 ? `<h2 class="a2-preg">¿En qué etapa está?</h2>${asisEtapas(a)}`
+      : n === 3 ? `<h2 class="a2-preg">¿Qué problema ves?</h2>${asisProblemas(a, 8)}<span class="mini">Si no ves ningún problema, toca Siguiente: te recomendamos prevención y la nutrición de la etapa.</span>`
+      : `<h2 class="a2-preg">¿Cuánto vas a fumigar?</h2>${asisArea(a)}
+        <details class="a2-opc" ${a.ultimos.length || a.fecha ? "open" : ""}><summary>Última aplicación <span class="mini">(opcional)</span></summary>${asisUltima(a)}</details>`;
+    return `<div id="asis" class="a2">
+      <div class="a2-paso"><b>Paso ${n} de 4</b> · ${PASOS_ASIS[n - 1]}</div>
+      <div class="a2-barra">${PASOS_ASIS.map((_, i) => `<span class="${i < n ? "si" : ""}"></span>`).join("")}</div>
+      ${n > 1 ? `<div class="a2-chips a2-resumen"><button type="button" class="a2-ch sel" data-ir="1">${h(cNom)}</button>${n > 2 && etapaNom(a.etapa) ? `<button type="button" class="a2-ch sel" data-ir="2">${h(etapaNom(a.etapa))}</button>` : ""}</div>` : ""}
+      <section class="a2-caja">${cuerpo}</section>
+      <div class="a2-nav">${n > 1 ? `<button type="button" class="btn sec" data-ir="${n - 1}">Atrás</button>` : ""}${n < 4 ? `<button type="button" class="btn" data-ir="${n + 1}">Siguiente</button>` : `<button class="btn" type="button" id="asisBtn">Recomendar receta</button>`}</div>
+      ${n === 4 ? `<button class="enlace" type="button" id="asisVaciar" style="align-self:center">Empezar de nuevo</button>` : ""}
+      <div id="asisRes" class="a2-res"></div>
+    </div>`;
+  }
+  // técnico: todo en una pantalla, por bloques
+  function asisPantalla() {
+    const a = asis(), at = areaTxt(a), ut = a.ultimos.map((id) => (prodUlt(id, a) || {}).nombre).filter(Boolean).join(" + ");
+    const bloque = (n, t, html, extra) => `<section class="a2-caja" data-blq="${n}"><div class="a2-hd"><span class="a2-n">${n}</span>${t}${extra || ""}</div>${html}</section>`;
+    return `<div id="asis" class="a2">
+      ${bloque(1, "Cultivo y etapa", `${asisCultivos(a)}${asisCampo("cultivo", "", a.cultivoTxt || "", "¿Otro cultivo? Escríbelo")}${asisEtapas(a)}`)}
+      ${bloque(2, "Problemas", asisProblemas(a, 6))}
+      ${bloque(3, "Área", at && !ui.asisAreaEd ? `<div class="a2-fila"><span>${h(at)}<small>${h(plantasTxt(a) || "Sin plantas")}</small></span><button type="button" class="enlace" data-ed="asisAreaEd">Cambiar</button></div>` : asisArea(a))}
+      ${bloque(4, "Última aplicación", (ut || a.fecha) && !ui.asisUltEd ? `<div class="a2-fila"><span>${h(ut || "Sin productos")}<small>${a.fecha ? h(fechaCorta(a.fecha)) : "Sin fecha"}</small></span><button type="button" class="enlace" data-ed="asisUltEd">Cambiar</button></div>` : asisUltima(a), ` <span class="mini" style="font-weight:400">(opcional)</span>`)}
+      <div class="a2-nav"><button class="btn sec a2-vaciar" type="button" id="asisVaciar">Vaciar</button><button class="btn" type="button" id="asisBtn">Recomendar receta</button></div>
+      <div id="asisRes" class="a2-res"></div>
+    </div>`;
+  }
+  // botones propios de la Opción 2 (se conectan antes que los del asistente)
+  function conectarAsisOp2(box, a, re) {
+    if (!box.classList.contains("a2")) return;
+    $$("[data-ir]", box).forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.ir);
+      if (n > (Number(ui.asisPaso) || 1)) { if (n === 2 && !a.cultivo && !a.cultivoTxt) { toast("Elige tu cultivo"); return; } if (n === 3 && !a.etapa) { toast("Elige la etapa"); return; } }
+      ui.asisPaso = n; re(); window.scrollTo(0, 0); }));
+    $$("[data-acult]", box).forEach((b) => b.addEventListener("click", () => { const v = b.dataset.acult;
+      if (String(v) !== String(a.cultivo)) { a.cultivo = v; a.cultivoTxt = ""; a.etapa = ""; a.problemas = []; a.libres = {}; delete a.pendiente; }
+      if (box.querySelector(".a2-paso")) { ui.asisPaso = 2; re(); window.scrollTo(0, 0); } else re(); }));
+    $$("[data-aet]", box).forEach((b) => b.addEventListener("click", () => { a.etapa = b.dataset.aet;
+      if (box.querySelector(".a2-paso")) { ui.asisPaso = 3; re(); window.scrollTo(0, 0); } else re(); }));
+    $$("[data-aprob]", box).forEach((b) => b.addEventListener("click", () => { a.pendiente = Number(b.dataset.aprob); re(); }));
+    // mientras escribe en Área o Última aplicación, el bloque queda abierto (se resume al recomendar)
+    $$("[data-blq='3'] input, [data-blq='4'] input", box).forEach((el) => el.addEventListener("focus", () => { ui[el.closest("[data-blq]").dataset.blq === "3" ? "asisAreaEd" : "asisUltEd"] = true; }));
+    $$("[data-ed]", box).forEach((b) => b.addEventListener("click", () => { ui[b.dataset.ed] = true; re(); }));
+    const v = $("#asisVaciar", box); if (v) v.addEventListener("click", () => { ui.asisPaso = 1; ui.asisAreaEd = false; ui.asisUltEd = false; });
+    const r = $("#asisBtn", box); if (r) r.addEventListener("click", () => { ui.asisAreaEd = false; ui.asisUltEd = false; guardarUI();
+      setTimeout(() => { const res = $("#asisRes"); if (res && res.innerHTML) res.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); });
+  }
   function asistenteSemana(abierto) {
+    if (op2Ses()) return esTecnico() ? asisPantalla() : asisPasos();
     const a = asis();
     const chips = (ids, nom, k) => ids.length ? `<div class="asis-chips">${ids.map((id) => `<span class="asis-chip">${h(nom(id))}<button type="button" data-quitar="${k}" data-id="${h(id)}" aria-label="Quitar ${h(nom(id))}">✕</button></span>`).join("")}</div>` : "";
     const campo = (k, etiqueta, valor, ph) => `<div class="campo asis-campo"><span>${etiqueta}</span><input data-t="${k}" value="${h(valor)}" placeholder="${h(ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="asis-sug" data-sug="${k}" hidden></div></div>`;
@@ -2365,7 +2443,8 @@
     const box = $("#asis"); if (!box) return;
     box.addEventListener("toggle", () => { ui.asisAbierto = box.open; guardarUI(); });
     const a = asis();
-    const re = (foco) => { const y = window.scrollY; guardarUI(); (vistaAsis || vMezcla)(); window.scrollTo(0, y); if (foco) { const el = $(`#asis [data-t="${foco}"]`); if (el) el.focus(); } };
+    const re = (foco) => { const y = window.scrollY; guardarUI(); (vistaAsis || vMezcla)(); window.scrollTo(0, y); if (foco && !$("#asis.a2")) { const el = $(`#asis [data-t="${foco}"]`); if (el) el.focus(); } };
+    conectarAsisOp2(box, a, re);
     $$("[data-a]", box).forEach((el) => el.addEventListener("change", () => { a[el.dataset.a] = el.value; guardarUI();
       if (el.dataset.a === "ha") { const v = Number(String(el.value).replace(",", ".")), eq = v > 0 && v < 1 ? "bomba" : "tanque"; ui.vol = eq; guardarUI(); re(); } }));
     $$("[data-info]", box).forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(b.dataset.info); }));
@@ -2418,8 +2497,8 @@
     $$("[data-renivel]", box).forEach((b) => b.addEventListener("click", () => { a.pendiente = String(b.dataset.renivel).startsWith("x:") ? b.dataset.renivel : Number(b.dataset.renivel); re(); }));
     $$("[data-avol]", box).forEach((b) => b.addEventListener("click", () => { ui.vol = b.dataset.avol; re(); }));
     // vaciar: borra todo lo escrito en la asesoría rápida (queda el cultivo elegido en el inicio)
-    $("#asisVaciar").addEventListener("click", () => { ui.asis = {}; ui.asisAbierto = true; re(); toast("Datos borrados"); });
-    $("#asisBtn").addEventListener("click", () => {
+    if ($("#asisVaciar")) $("#asisVaciar").addEventListener("click", () => { ui.asis = {}; ui.asisAbierto = true; re(); toast("Datos borrados"); });
+    if ($("#asisBtn")) $("#asisBtn").addEventListener("click", () => {
       if (a.cultivo && a.etapa) { ui.etapa[a.cultivo] = a.etapa; guardarUI(); } // el plan completo abre en la misma etapa
       if (phaAsis(a) > 0) { ui.calc.pha = String(Math.round(phaAsis(a))); guardarUI(); }
       const r = recomendarSemana(), res = $("#asisRes"), ha = Number(String(a.ha || "").replace(",", ".")), por = Number(String(a.porHa || "").replace(",", "."));

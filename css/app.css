@@ -620,3 +620,37 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .op2-sec span{font-size:12.5px;font-weight:700;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
 .op2-sec a{font-size:14px;font-weight:600;color:var(--verde);text-decoration:none}
 .pill.op2-hoy{background:var(--verde);color:#fff}
+/* Asesoría rápida · Opción 2 (paso a paso del agricultor y una pantalla del técnico) */
+.a2{display:flex;flex-direction:column;gap:12px;padding-bottom:96px}
+.a2-paso{font-size:14px;color:var(--suave);padding:0 4px}.a2-paso b{color:var(--texto)}
+.a2-barra{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 4px;margin-top:-4px}
+.a2-barra span{height:6px;border-radius:3px;background:var(--borde)}.a2-barra span.si{background:var(--verde)}
+.a2-caja{background:#fff;border:1px solid var(--borde);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.a2-preg{font-size:19px;margin:0}
+.a2-hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
+.a2-n{width:26px;height:26px;border-radius:13px;background:var(--verde-claro);color:var(--verde);font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.a2-chips{display:flex;flex-wrap:wrap;gap:8px}
+.a2-ch{border:2px solid var(--borde);background:#fff;border-radius:24px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:700;font-size:15px;color:var(--texto);cursor:pointer}
+.a2-ch.sel{border-color:var(--verde);color:var(--verde);background:var(--verde-claro)}
+.a2-ico svg{width:26px;height:26px;display:block}
+.a2-resumen .a2-ch{min-height:36px;font-size:13.5px}
+.a2-prob{display:inline-flex;align-items:center;gap:2px;border-radius:20px;padding:2px 2px 2px 12px;font-size:14px;font-weight:700;border:1.5px solid transparent}
+.a2-prob button{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;min-height:34px;padding:0 4px}
+.a2-prob button[data-quitar]{width:32px;font-size:13px}
+.a2-prob.niv-preventivo{background:#E6F1FB;color:#0C447C}.a2-prob.niv-bajo,.a2-prob.niv-fert{background:var(--verde-claro);color:var(--verde)}
+.a2-prob.niv-medio{background:var(--ambar-fondo);color:var(--ambar);border-color:var(--ambar-borde)}.a2-prob.niv-alto{background:var(--rojo-fondo);color:var(--rojo)}
+.a2-nivel{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--borde);padding-top:10px}
+.a2-nivel-bts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.a2-nivel-bts button{min-height:46px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.a2-nivel-bts .niv-preventivo{background:#E6F1FB;color:#0C447C}.a2-nivel-bts .niv-bajo{background:var(--verde-claro);color:var(--verde)}
+.a2-nivel-bts .niv-medio{background:var(--ambar-fondo);color:var(--ambar)}.a2-nivel-bts .niv-alto{background:var(--rojo-fondo);color:var(--rojo)}
+.a2-nivel .enlace{align-self:flex-start}
+.a2-nav{display:flex;gap:10px}.a2-nav .btn{flex:1;min-height:52px;border-radius:26px;font-size:16px}.a2-nav .btn.sec{flex:.7}
+.a2-nav .a2-vaciar{flex:0 0 auto;padding:0 18px}
+.a2-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.a2-fila small{display:block;font-size:13px;color:var(--suave)}
+.a2-opc>summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px}
+.a2-opc[open]{display:flex;flex-direction:column;gap:10px}
+.a2-res{display:flex;flex-direction:column;gap:8px}
+.a2-res:empty{display:none}
+.a2-res .item{border-radius:18px}
