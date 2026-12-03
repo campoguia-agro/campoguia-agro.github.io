@@ -2419,6 +2419,28 @@
     }
     return { items, avisos, prs, fert, fertLibre };
   }
+  // asesoría rápida: resumen de la fertilización al suelo de la etapa (total de sacos y g por planta), elemento, balance y propósito;
+  // el técnico además ve el cuadro de aportes en un desplegable
+  function cajaEtapaAsis(e, ha, pha) {
+    const cul = cultivo(e.cultivo_id); if (!cul || !I.req[e.id]) return { arriba: "", abajo: "" };
+    const q = resumenSuelo(e, cul); if (!q || !q.lista.length) return { arriba: "", abajo: "" };
+    const a = q.aporte, rg = q.regla, tec = esTecnico(), haN = ha > 0 ? ha : 1, tot = q.masa + q.mg, varios = q.lista.length > 1;
+    const okMayor = !rg || (!rg.mayor ? !rg.pnMin || (a.n > 0 ? a.p / a.n : 99) >= rg.pnMin - 1e-6 : a[q.mayor] > 0 && q.mayor === rg.mayor || a[rg.mayor] >= a[q.mayor] - 1e-6);
+    const okRatio = !rg || (isFinite(q.ratio) && q.ratio >= rg.min - 1e-6 && q.ratio <= rg.max + 1e-6);
+    const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? Infinity : 0, okPK = !rg || !rg.pkMin || (pk >= rg.pkMin - 1e-6 && pk <= rg.pkMax + 1e-6), okBal = okRatio && okPK;
+    // el agricultor solo ve el ✓ (la sugerencia de la app cumple la regla); el técnico ve también si no cumple
+    const chk = (ok, si, no) => ok ? `<span class="a2-ok">✓ ${si}</span>` : tec ? `<span class="a2-al">⚠ ${no}</span>` : "";
+    const tile = (t, v, extra) => `<div class="a2-dato"><span>${t}</span><b>${v}</b>${extra || ""}</div>`;
+    const tiles = `<div class="grid2">${tile("Elemento más presente", NOMBRE_EL[q.mayor], tec ? chk(okMayor, "Es el que pide la etapa", "Revisa la regla de la etapa") : "")}${rg && rg.pkMin ? tile("Relación N:P:K", txtNPK(a), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", txtRatio(q.ratio), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>`;
+    const prop = propositoDe(cul.id, e.nombre);
+    const propHtml = prop ? `<div class="a2-prop">${ic.hoja}<div><b>${tec ? "Propósito de la mezcla" : "¿Para qué sirve esta mezcla?"}</b><span>${h(prop)}</span></div></div>` : "";
+    const arriba = `<div class="a2-fert-res"><small>${h(e.nombre)} · ${ha > 0 ? "para " + L.fmt(ha, 2) + " ha" : "por hectárea"} en cada aplicación</small>
+      <b>Total: ${h(sacosTxt(tot * haN))} de ${varios ? "mezcla de fertilizantes" : "fertilizante"}</b>
+      <span class="a2-gpl">${pha > 0 ? `${varios ? "Mezclar todo y aplicar" : "Aplicar"} <b>${g10(tot * 1000 / pha)} g por planta</b>` : "Escribe las plantas por ha para saber los gramos por planta"}</span></div>`;
+    const abajo = tec ? `${propHtml}<details class="a2-aportes"><summary>Cuadro de aportes</summary>${cajaEtapa(q, ha, pha, cul.id, true)}${tiles}</details>`
+      : `<div class="a2-caja a2-bal">${tiles}${propHtml}</div>`;
+    return { arriba, abajo };
+  }
   function fertAsis(r, a) {
     if (!a.cultivo) { const fl = r.fertLibre; if (!fl) return "";
       const ha = Number(String(a.ha || "").replace(",", ".")), pha = phaAsis(a), tot = fl.items.reduce((s0, x) => s0 + x.kgHa, 0), g = pha > 0 ? g10(tot * 1000 / pha) : 0;
@@ -2431,12 +2453,14 @@
     if (!et) return `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Escribe la <b>etapa</b> del cultivo para recomendarte también la fertilización.</div></div>`;
     if (!r.fert.length) return "";
     const eq = ui.vol === "tanque" ? "tanque" : "bomba", fv = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
-    return `<div class="etq">Fertilización para la etapa ${h(et.nombre)}</div>${cajaReq(et.id, a.ha)}
+    const cx = op2Ses() ? cajaEtapaAsis(et, ha, phaAsis(a)) : null;
+    return `<div class="etq">Fertilización para la etapa ${h(et.nombre)}</div>${cx ? cx.arriba : cajaReq(et.id, a.ha)}
       ${r.fert.map((x) => { const p = prodFert(x.producto_id), dz = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : null;
         const fs = dz && ha > 0 ? L.fraccionSacos(dz * ha * 1000, p) : null;
         const fol = x.tipo === "foliar", dt = x.dosis_tanque !== null && x.dosis_tanque !== undefined ? Number(x.dosis_tanque) : L.dosisDe(p).min;
         const dosis = fol ? (dt !== null && !isNaN(dt) ? L.cantidad(dt * fv, p.unidad) + " por " + eq : "Dosis: ver etiqueta") + (r.items.length >= 4 ? " · no cupo en la mezcla de 4: aplícalo en la próxima" : "") : dz ? L.fmt(dz) + " kg/ha por aplicación" : x.dosis_g_planta ? L.fmt(Number(x.dosis_g_planta)) + " g por planta" : "Dosis: ver plan";
         return `<div class="item" style="cursor:default"><div class="tx"><b>${h(p.nombre)} <span class="pill ${x.tipo === "enmienda" ? "gris" : fol ? "azul" : "verde"}" style="font-size:11px">${x.tipo === "enmienda" ? "Enmienda" : fol ? "Foliar" : "Al suelo"}</span></b><span>${h(dosis)}${fs ? " · Para " + L.fmt(ha, 2) + " ha: <b>" + h(fs.texto) + "</b>" : ""}${x.condicion ? " · " + h(x.condicion) : ""}${x.frecuencia_dias ? " · cada " + h(x.frecuencia_dias) + " días" : ""}${x.nota ? " · " + h(x.nota) : ""}</span></div></div>`; }).join("")}
+      ${cx ? cx.abajo : ""}
       <a class="btn sec chico" href="#/fertilizacion/${h(a.cultivo || "")}">Ver plan de fertilización completo</a>`;
   }
   function conectarAsistente() {
