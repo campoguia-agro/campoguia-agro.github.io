@@ -308,6 +308,10 @@
       ${avisoFuera}
     </div>`;
   }
+  // aplicaciones de etapas que van aparte del reparto anual (su dosis sale de los kg por aplicación del cultivo):
+  // solo se muestran en la cabecera de la calculadora; no cambian el reparto ni el azufre de las demás etapas
+  const APPS_APARTE = [["pitahaya", /recuperaci/, 2], ["cacao", /vivero/, 1], ["cacao", /desarrollo/, 2]];
+  const appsAparte = (e) => { const t = normF(e.nombre), x = APPS_APARTE.find(([cid, re]) => cid === e.cultivo_id && re.test(t)); return x ? x[2] : 0; };
   // Mezcla de fertilizantes (calculadora del técnico, «una pantalla con resumen fijo»): anillos de lo que pide la etapa,
   // sacos, g por planta y costo siempre a la vista
   function resumenFijo(q, ha, pha) {
@@ -1656,12 +1660,13 @@
     // calculadora del técnico, al suelo: una pantalla con resumen fijo (datos en un panel que se abre con los botones de arriba)
     if (calc && tipoSel === "suelo" && et && res) {
       const iE = etapas.findIndex((e) => e.id === et.id), nv = sueloNivel(c.id), nvTxt = (NIVELES.find(([k]) => k === nv) || [nv, nv])[1];
-      const chip = (t) => `<button type="button" class="f2-chip" data-f2datos>${h(t)} ✎</button>`;
+      const chip = (t) => `<button type="button" class="f2-chip" data-f2datos aria-label="${h(t)}: cambiar">${h(t)} ✎</button>`;
       pintar(`<header class="f2-cab"><div class="f2-fila1"><a class="f2-volver" href="#/" aria-label="Volver">${ic.atras || "‹"}</a><h1>Mezcla de fertilizantes</h1></div>
           <div class="f2-etapa"><button type="button" data-etp="-1" aria-label="Etapa anterior" ${iE <= 0 ? "disabled" : ""}>‹</button>
             <div><b>${h(c.nombre)} · ${h(et.nombre)}</b><small>Etapa ${iE + 1} de ${etapas.length}</small></div>
             <button type="button" data-etp="1" aria-label="Etapa siguiente" ${iE >= etapas.length - 1 ? "disabled" : ""}>›</button></div>
-          <div class="f2-chips">${chip(haN > 0 ? L.fmt(haN) + " ha" : "Hectáreas")}${chip(phaN > 0 ? L.fmt(phaN) + " pl/ha" : "Plantas por ha")}${tieneReq(c) ? chip("Suelo " + String(nvTxt).toLowerCase()) : ""}</div></header>
+          <div class="f2-chips">${chip(haN > 0 ? L.fmt(haN) + " ha" : "Hectáreas")}${chip(phaN > 0 ? L.fmt(phaN) + " pl/ha" : "Plantas por ha")}${tieneReq(c) ? chip("Suelo " + String(nvTxt).toLowerCase()) : ""}${(() => { const n = appsDe(et) || (requiereEtapa(et, c) ? 1 : 0) || appsAparte(et), per = c.req_periodo === "ciclo" ? "ciclo" : "año";
+            return n ? chip(n + " aplic./etapa/" + per) : ""; })()}</div></header>
         <main class="cont f2-cont">
           <details class="f2-datos" id="f2datos" ${ui.f2datos ? "open" : ""}><summary>Cultivo, hectáreas, suelo y requerimiento</summary>${datosHTML}${reqHTML}${cajaCultivo(c.id)}${cajaReqAplic(et, c)}</details>
           <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["enmienda", "Enmiendas"]].map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
