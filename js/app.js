@@ -2930,17 +2930,16 @@
   function costoHaLote(l, regs) { const ha = Number(l.hectareas) || 0; if (!ha) return null; const c = cultivo(l.cultivo_id), ciclo = c && c.req_periodo === "ciclo";
     const desde = ciclo ? "" : L.sumarDias(hoy(), -365), rs = regs.filter((r) => r.lote_id === l.id && !r.borrado && (!desde || r.fecha >= desde));
     const t = L.resumenCostos(rs).total; return t ? { v: t / ha, per: ciclo ? "por ciclo" : "por año" } : null; }
-  // Mis lotes en la Opción 2 (agricultor): un lote a la vez, su semana y lo último que se hizo
+  // Mis lotes en la Opción 2 (agricultor): un lote a la vez, sus próximas actividades y los últimos 3 registros
   function vLotesOp2() {
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
     const l = lotes.find((x) => String(x.id) === String(ui.loteSel)) || lotes[0];
     const c = cultivo(l.cultivo_id) || null, rl = regs.filter((r) => r.lote_id === l.id), costo = L.resumenCostos(rl).total;
     const grupos = []; rl.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).forEach((r) => { const k = grupoReg(r), g = grupos.find((x) => x.k === k); if (g) g.r.push(r); else grupos.push({ k, r: [r] }); });
-    // semana actual (lunes a domingo) con un punto en los días con actividad
-    const hoyD = new Date(hoy() + "T12:00:00"), lun = new Date(hoyD); lun.setDate(hoyD.getDate() - ((hoyD.getDay() + 6) % 7));
-    const dias = Array.from({ length: 7 }, (_, i) => { const f = new Date(lun); f.setDate(lun.getDate() + i); const iso = f.toISOString().slice(0, 10); return { l: "LMMJVSD"[i], n: f.getDate(), hoy: iso === hoy(), act: rl.some((r) => r.fecha === iso) }; });
+    // próximas actividades del lote (la más urgente primero)
+    const prox = ultimasActividades(rl).filter((r) => r.proxima_fecha).map((r) => ({ r, dias: L.diasEntre(hoy(), r.proxima_fecha), cada: L.diasEntre(r.fecha, r.proxima_fecha) })).sort((a, b) => a.dias - b.dias);
     const colG = (a) => { const g = L.grupoActividad ? L.grupoActividad(a) : ""; return g === "fertilizacion" ? "suelo" : g === "fumigacion" ? "fum" : "lab"; };
-    const alL = al.filter((a) => a.lote_id === l.id);
+    const alL = al.filter((a) => a.lote_id === l.id && a.tipo === "carencia");
     pintar(`<header class="op2-cab"><h1>Mis lotes</h1><a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <div class="op2-lotes" role="group" aria-label="Elegir lote">${lotes.map((x) => { const cx = cultivo(x.cultivo_id); return `<button type="button" data-lsel="${h(x.id)}" class="${x.id === l.id ? "sel" : ""}" aria-pressed="${x.id === l.id}"><span>${cx && ICONO_CULTIVO[cx.id] ? ICONO_CULTIVO[cx.id] : ic.hoja}</span>${h(x.nombre)}</button>`; }).join("")}
         <a href="#/lotes?nuevo=1" class="op2-nuevo" aria-label="Nuevo lote">${ic.mas}</a></div>
@@ -2949,11 +2948,12 @@
           <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>gastado</span></div></a>`)}
         <span class="desl-pista">Desliza el lote a la izquierda para eliminarlo</span>
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
-        <div class="op2-semana">${dias.map((x) => `<span class="${x.hoy ? "hoy" : ""}"><small>${x.l}</small><b>${x.n}</b><i class="${x.act ? "si" : ""}"></i></span>`).join("")}</div>
-        <div class="op2-lista">${grupos.slice(0, 4).map((g) => { const r0 = g.r[0], prods = g.r.map((x) => x.producto_nombre).filter(Boolean).slice(0, 2).join(" + "), cg = colG(r0.actividad);
+        <div class="op2-sec"><span>Próximas actividades</span>${prox.length ? `<a href="#/lote/${h(l.id)}?v=prox">Ver todas</a>` : ""}</div>
+        <div class="op2-lista">${prox.slice(0, 3).map(({ r, dias, cada }) => `<a class="op2-item" href="#/lote/${h(l.id)}?v=prox"><span class="op2-num ${colG(r.actividad)}">${h(String(r.actividad || "?").slice(0, 2))}</span><div class="tx"><b>${h(r.actividad)}${L.grupoActividad(r.actividad) === "labor" && r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b><span>${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""}</span></div><span class="pill ${dias < 0 ? "claro-ambar" : dias === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></a>`).join("") || `<div class="vacio">Sin actividades programadas. Marca «Recordarme la próxima» al anotar una actividad.</div>`}</div>
+        <div class="op2-sec"><span>Últimos registros</span>${grupos.length ? `<a href="#/lote/${h(l.id)}">Ver todo y costos</a>` : ""}</div>
+        <div class="op2-lista">${grupos.slice(0, 3).map((g) => { const r0 = g.r[0], prods = g.r.map((x) => x.producto_nombre).filter(Boolean).slice(0, 2).join(" + "), cg = colG(r0.actividad);
           return `<a class="op2-item" href="#/lote/${h(l.id)}"><span class="op2-num ${cg}">${h(String(r0.actividad || "?").slice(0, 2))}</span><div class="tx"><b>${h(r0.actividad)}</b><span>${h([prods, fechaCorta(r0.fecha)].filter(Boolean).join(" · "))}</span></div><b class="op2-dosis">${dinero(L.resumenCostos(g.r).total)}</b></a>`; }).join("") || `<div class="vacio">Aún no anotas actividades en este lote.</div>`}</div>
         <a class="btn op2-grande" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a>
-        ${grupos.length > 4 ? `<a class="enlace" style="text-align:center" href="#/lote/${h(l.id)}">Ver todo y costos</a>` : ""}
       </main>`, "lotes");
     $$("[data-lsel]").forEach((b) => b.addEventListener("click", () => { ui.loteSel = b.dataset.lsel; guardarUI(); vLotesOp2(); }));
     activarDeslizar(() => { ui.loteSel = null; guardarUI(); router(); });
