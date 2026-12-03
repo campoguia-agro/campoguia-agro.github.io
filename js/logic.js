@@ -580,7 +580,9 @@
     arranque:   { re: /siembra|arranque|tra[n]?splante|inicio|establec|vivero/, mayor: "p", min: 0.85, max: 1.15, ideal: 1, texto: "mayor demanda de fósforo, relación N:K 1:1" },
     engrose:    { re: /engros|llenado|maduraci/, mayor: "k", min: 1 / 5.5, max: 1 / 3, ideal: 1 / 4, texto: "mayor demanda de potasio, relación N:K de 1:3 a 1:5,5" },
     desarrollo: { re: /desarrollo|crecimiento|pencas|recuperaci|vegetativ/, mayor: "n", min: 3, max: 5, ideal: 4, texto: "mayor demanda de nitrógeno, relación N:K de 3:1 a 5:1" },
-    floracion:  { re: /flor|brotaci|producci|tuberizaci|cormo/, mayor: "p", min: 0.5, max: 1, ideal: 1 / 1.5, texto: "mayor demanda de fósforo, relación N:K de 1:1 a 1:2 (mejor 1:1,5)" },
+    // floración (todos los cultivos menos maíz, que tiene reglas propias; incluye formación de cormos de malanga):
+    // fósforo igual o mayor que nitrógeno (con 10 % de holgura: P desde 0,9 × N); el potasio puede ser el más alto
+    floracion:  { re: /flor|brotaci|producci|tuberizaci|cormo/, mayor: null, pnMin: 0.9, min: 0.5, max: 1, ideal: 1 / 1.5, texto: "fósforo igual o mayor que nitrógeno, relación N:K de 1:1 a 1:2 (mejor 1:1,5)" },
   };
   const ORDEN_REGLAS = ["arranque", "engrose", "desarrollo", "floracion"];
   // reglas propias de un cultivo (manda sobre la general): en maíz la prefloración pide nitrógeno y el llenado N y K parejos
@@ -606,11 +608,11 @@
   const NOM_EL = { n: "nitrógeno", p: "fósforo", k: "potasio" };
   const txtNK = (r) => { r = Number(r); if (!isFinite(r) || r <= 0) return ""; const f = (x) => String(Math.round(x * 100) / 100).replace(".", ","); return r >= 1 ? f(r) + ":1" : "1:" + f(1 / r); };
   const textoRegla = (x) => { const a = txtNK(x.min), b = txtNK(x.max);
-    return [x.mayor ? "mayor demanda de " + NOM_EL[x.mayor] : "nitrógeno y potasio parejos", a && b ? (a === b ? "relación N:K " + a : "relación N:K de " + a + " a " + b) : "", x.pkMin ? "fósforo igual o mayor que potasio (P:K de " + txtNK(x.pkMin) + " a " + txtNK(x.pkMax || x.pkMin) + ")" : ""].filter(Boolean).join(", "); };
+    return [x.mayor ? "mayor demanda de " + NOM_EL[x.mayor] : x.pnMin ? "fósforo igual o mayor que nitrógeno" + (x.pnMin < 1 ? " (P desde " + String(Math.round(x.pnMin * 100) / 100).replace(".", ",") + " × N)" : "") : "nitrógeno y potasio parejos", a && b ? (a === b ? "relación N:K " + a : "relación N:K de " + a + " a " + b) : "", x.pkMin ? "fósforo igual o mayor que potasio (P:K de " + txtNK(x.pkMin) + " a " + txtNK(x.pkMax || x.pkMin) + ")" : ""].filter(Boolean).join(", "); };
   const fuenteRe = (re) => re.source.split("|").join(", ");
   const reRe = (palabras) => new RegExp(String(palabras || "").split(",").map((w) => quitarTildes(w).trim()).filter(Boolean).map((w) => w.replace(/[.*+(){}^$\\|]/g, "")).join("|") || "^$");
   function reglasConfig() {
-    const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
+    const fila = (clave, x, cultivo) => ({ clave, cultivo: cultivo || "", palabras: fuenteRe(x.re), mayor: x.mayor || "", min: x.min, max: x.max, ideal: x.ideal, pkMin: x.pkMin || null, pkMax: x.pkMax || null, pnMin: x.pnMin || null, magnesio: CRITICAS.includes(clave), texto: x.texto });
     return { mg_kg: MG_KG, costo_tope: COSTO_TOPE, costo_margen: COSTO_MARGEN, tol_kg: TOL_KG, reglas: Object.entries(REGLAS_CULTIVO).flatMap(([c, l]) => l.map((x) => fila(x.clave, x, c))).concat(ORDEN_REGLAS.map((k) => fila(k, REGLAS_FERT[k]))) };
   }
   function configurarReglas(cfg) {
@@ -619,6 +621,7 @@
     const lista = cfg.reglas.filter(ok); if (!lista.length) return false;
     const arma = (x) => { const r = { re: reRe(x.palabras), mayor: x.mayor || null, min: Number(x.min), max: Number(x.max), ideal: isFinite(Number(x.ideal)) && Number(x.ideal) > 0 ? Number(x.ideal) : Math.sqrt(Number(x.min) * Number(x.max)) };
       if (Number(x.pkMin) > 0) { r.pkMin = Number(x.pkMin); r.pkMax = Number(x.pkMax) >= r.pkMin ? Number(x.pkMax) : r.pkMin; }
+      if (Number(x.pnMin) > 0) r.pnMin = Number(x.pnMin);
       r.texto = String(x.texto || "").trim() || textoRegla(r); return r; };
     Object.keys(REGLAS_FERT).forEach((k) => delete REGLAS_FERT[k]); ORDEN_REGLAS.length = 0; Object.keys(REGLAS_CULTIVO).forEach((k) => delete REGLAS_CULTIVO[k]);
     lista.forEach((x) => { const r = arma(x); if (x.cultivo) (REGLAS_CULTIVO[x.cultivo] = REGLAS_CULTIVO[x.cultivo] || []).push(Object.assign({ clave: x.clave }, r)); else { REGLAS_FERT[x.clave] = r; ORDEN_REGLAS.push(x.clave); } });
@@ -654,6 +657,8 @@
       // regla interna P:K (recuperación de pitahaya): fósforo igual o ligeramente mayor que potasio
       if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0;
         if (pk <= 0) pen += 20; else if (pk < regla.pkMin) pen += ln(regla.pkMin / pk) * 6; else if (pk > regla.pkMax) pen += ln(pk / regla.pkMax) * 8; }
+      // regla P:N (floración): fósforo igual o mayor que nitrógeno (pnMin ya trae la holgura)
+      if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; if (pn <= 0) pen += 20; else if (pn < regla.pnMin) pen += ln(regla.pnMin / pn) * 6; }
       pen += (kgNo / masa) * 1.2 + (grupo.length - 1) * 0.05;
       // con requerimiento de la etapa: que cada elemento se acerque a lo que se pide (evita sobrar fósforo, por ejemplo)
       if (sReq > 0) pen += ["n", "p", "k"].reduce((s, e) => s + Math.abs(a[e] - (num(req[e]) || 0)), 0) / sReq * 1.5;
@@ -662,6 +667,7 @@
         // dentro de la regla con la holgura permitida (N:K y, si la hay, P:K)
         if (!(r >= regla.min / mg - 1e-9 && r <= regla.max * mg + 1e-9)) return;
         if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0; if (!(pk >= regla.pkMin / mg - 1e-9 && pk <= regla.pkMax * mg + 1e-9)) return; }
+        if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; if (!(pn >= regla.pnMin - 1e-9)) return; }
         const costo = grupo.reduce((s, x, i) => s + q[i] * 25 * x.precioKg, 0) + cExtra, prom = costo / ((masa + kgExtra) / 50);
         if (prom <= co.tope + 1e-6) { if (!mejor || pen < mejor.pen - 1e-9 || (Math.abs(pen - mejor.pen) < 1e-9 && prom < mejor.prom)) mejor = Object.assign(arma(), { costo, prom }); }
         else if (!barata || prom < barata.prom - 1e-9) barata = Object.assign(arma(), { costo, prom, excede: true });
@@ -687,6 +693,7 @@
     const r = a.k > 0 ? a.n / a.k : a.n > 0 ? 99 : 0, ln = Math.log;
     let nk = r <= 0 ? 20 : r < regla.min / mg ? ln(regla.min / mg / r) : r > regla.max * mg ? ln(r / (regla.max * mg)) : 0;
     if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0; nk += pk <= 0 ? 20 : pk < regla.pkMin / mg ? ln(regla.pkMin / mg / pk) : pk > regla.pkMax * mg ? ln(pk / (regla.pkMax * mg)) : 0; }
+    if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; nk += pn <= 0 ? 20 : pn < regla.pnMin ? ln(regla.pnMin / pn) : 0; }
     const okCosto = !(o.tope > 0) || (c.prom !== null && c.prom <= o.tope + 1e-6);
     // penalización técnica (desempate): elemento mayor, cercanía al ideal N:K, uso de Soli y número de productos
     let pen = 0; if (regla.mayor) { const m = a[regla.mayor]; pen += ["n", "p", "k"].filter((e) => e !== regla.mayor).reduce((t, e) => t + Math.max(0, a[e] - m) / (m + 1) * 6, 0); }
