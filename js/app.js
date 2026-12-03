@@ -3607,10 +3607,10 @@
   function vNoEncontrado() { pintar(`${barra("No encontrado", "", "#/")}<main class="cont"><div class="vacio">Esta información ya no está disponible. Puede que tu asesor la haya actualizado.</div><a class="btn" href="#/">Ir al inicio</a></main>`, "inicio"); }
 
   // ------------------------------------------------------------ router
-  // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría y receta
+  // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría rápida (vuelve al paso 1) y receta
   function limpiarTrabajo() {
     ui.calc = {}; ui.fertTipo = "suelo"; ui.recVia = {};
-    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas", "recAsis", "recCultTxt"].forEach((k) => { delete ui[k]; });
+    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas", "recAsis", "recCultTxt", "asisPaso", "asisAreaEd", "asisUltEd"].forEach((k) => { delete ui[k]; });
     guardarUI();
     S.set("mezcla", []); S.set("recFert", null);
     ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;
@@ -3691,7 +3691,7 @@
       if (ocultaDesde && Date.now() - ocultaDesde >= PAUSA_BUSQUEDA && limpiarBusqueda() && (location.hash || "#/") === "#/") { router(); window.scrollTo(0, 0); }
       ocultaDesde = 0;
       const ult = Number(S.get("ultima_actividad", 0)) || 0; marcar();
-      if (ult && Date.now() - ult > PAUSA_LIMPIA) { limpiarTrabajo(); if (/^#\/(calcular|calcfert|receta|mezcla)/.test(location.hash)) router(); }
+      if (ult && Date.now() - ult > PAUSA_LIMPIA) { limpiarTrabajo(); if (/^#\/(calcular|calcfert|receta|mezcla|asesoria)/.test(location.hash)) { router(); window.scrollTo(0, 0); } }
     });
     router();
     if ("serviceWorker" in navigator && location.protocol === "https:") {
