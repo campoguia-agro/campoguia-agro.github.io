@@ -654,3 +654,5 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .a2-res{display:flex;flex-direction:column;gap:8px}
 .a2-res:empty{display:none}
 .a2-res .item{border-radius:18px}
+.op2-asis-datos{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--borde);border-radius:16px;padding:10px 12px;font-size:14px;color:var(--suave)}
+.op2-asis-datos b{color:var(--texto)}
