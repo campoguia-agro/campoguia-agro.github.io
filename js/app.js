@@ -3210,9 +3210,9 @@
     const tecLotes = esTecnico();
     function tarjetaLote(l) {
           const ult = regs.find((r) => r.lote_id === l.id), et = etLote(l) ? { nombre: etLote(l) } : null, c = cultivo(l.cultivo_id) || (l.cultivo_texto ? { id: "", nombre: l.cultivo_texto } : null);
-          const cHa = costoHaLote(l, regs);
+          const cHa = costoHaLote(l, regsVista(regs.filter((r) => r.lote_id === l.id), l));
           const enCar = al.some((a) => a.tipo === "carencia" && a.lote_id === l.id);
-          const costoLote = L.resumenCostos(regs.filter((r) => r.lote_id === l.id)).total;
+          const costoLote = L.resumenCostos(regsVista(regs.filter((r) => r.lote_id === l.id), l)).total;
           if (tecLotes) return `<div class="card lote-tec" style="gap:6px;box-shadow:none;border:1px solid var(--borde)">
             <a href="#/lote/${h(l.id)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:10px"><span class="ico-lote" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;color:var(--verde)">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${h(l.nombre)}${c ? " · " + h(c.nombre) : ""}</b><span class="mini">${l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""}${phaLote(l) ? " · " + L.fmt(phaLote(l), 0) + " pl/ha" : ""}</span></span></div>
             <div class="chips" style="gap:6px">${et ? `<span class="pill verde">${h(et.nombre)}</span>` : ""}${enCar ? `<span class="pill claro-rojo">En carencia</span>` : ""}${l.sector ? `<span class="pill gris">${h(l.sector)}</span>` : ""}<span class="pill gris">${ult ? "Última: " + h(ult.actividad) + " · " + fechaCorta(ult.fecha) : "Sin registros"}</span><span class="pill claro-ambar">Costo: ${dinero(costoLote || 0)}</span></div></a>
@@ -3332,7 +3332,7 @@
     const l = D.lotes().find((x) => x.id === id); if (!l) return vNoEncontrado();
     if (q.v === "prox") return vLoteProx(l);
     const desde = esFecha(q.d) ? q.d : "", hasta = esFecha(q.h) ? q.h : "";
-    const todosLote = D.registros().filter((r) => r.lote_id === id && !r.borrado);
+    const todosLote = regsVista(D.registros().filter((r) => r.lote_id === id && !r.borrado), l), propioL = lotePropio(l);
     const todos = todosLote.filter((r) => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
     const filtro = FILTROS_LOTE.some(([k]) => k === q.f) ? q.f : "todo";
     const g = (r) => L.grupoActividad(r.actividad);
@@ -3390,14 +3390,14 @@
           <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande" style="color:var(--texto)">${dinero(rc.total)}</span>${ha ? `<span class="mini">${ha === 1 ? "por ha" : dinero(rc.total / ha) + " por ha"}</span>` : ""}</div>
           <div class="grid2">
             <div class="dato"><span>Insumos</span><b>${dinero(rc.insumos)}</b>${ha ? `<span class="mini">${ha === 1 ? "por ha" : dinero(rc.insumos / ha) + "/ha"}</span>` : ""}</div>
-            <div class="dato"><span>Mano de obra</span><b>${dinero(rc.mano_obra)}</b><span class="mini">${rc.jornales ? L.fmt(rc.jornales) + " jornal" + (rc.jornales === 1 ? "" : "es") : "Sin jornales"}${ha && rc.mano_obra ? " · " + (ha === 1 ? "por ha" : dinero(rc.mano_obra / ha) + "/ha") : ""}</span></div>
+            ${propioL ? `<div class="dato"><span>Mano de obra</span><b>${dinero(rc.mano_obra)}</b><span class="mini">${rc.jornales ? L.fmt(rc.jornales) + " jornal" + (rc.jornales === 1 ? "" : "es") : "Sin jornales"}${ha && rc.mano_obra ? " · " + (ha === 1 ? "por ha" : dinero(rc.mano_obra / ha) + "/ha") : ""}</span></div>` : ""}
           </div>
           ${rc.total > 0 ? `<div class="barra-costos" aria-hidden="true">${acts.map(([k, v], i) => `<span style="width:${(v.costo / rc.total) * 100}%;background:${colores[i % colores.length]}"></span>`).join("")}</div>` : ""}
           ${acts.map(([k, v], i) => `<div class="fila" style="font-size:13.5px"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${colores[i % colores.length]};flex-shrink:0"></span>${h(k)}</span><b>${dinero(v.costo)}</b></div>`).join("") || `<span class="mini">${desde || hasta ? "No hay registros con costos en este periodo." : "Aún no hay registros con costos en este lote."}</span>`}
         </section>
         <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
         <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
-        <div class="chips">${FILTROS_LOTE.map(([k, t]) => `<a class="chip ${filtro === k ? "sel" : ""}" href="${h(url({ f: k === "todo" ? "" : k }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
+        <div class="chips">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<a class="chip ${filtro === k ? "sel" : ""}" href="${h(url({ f: k === "todo" ? "" : k }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${grupos.length} actividad${grupos.length === 1 ? "" : "es"}</span><span>${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b></span></div>` : ""}
         <div class="lista">${grupos.map(tarjetaG).join("") || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : filtro === "mo" ? "Aún no hay registros con mano de obra. Al registrar una actividad, llena personas y pago diario." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}</div>
         <details class="card"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
@@ -3414,6 +3414,11 @@
   }
 
   // ------------------------------------------------------------ REGISTRAR APLICACIÓN
+  // técnico: un lote es suyo solo si está registrado con su cédula; en los lotes de sus agricultores no se anotan mano de obra, clima, aplicador ni maquinaria
+  const cedDig = (c) => String(c || "").replace(/\D/g, "");
+  const lotePropio = (l) => !esTecnico() || !!(l && cedDig(l.agricultor_cedula) && cedDig(l.agricultor_cedula) === cedDig(D.sesion.perfil.cedula));
+  const sinMO = (r) => Object.assign({}, r, { personas: null, pago_diario: null, dias_trabajo: null, costo_mano_obra: null, aplicador: null, clima: null });
+  const regsVista = (regs, l) => (lotePropio(l) ? regs : regs.map(sinMO));
   const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Maquinaria y equipos", "Otra"];
   const esMaq = (a) => /^(Máquinas|Maquinas|Maquinaria) y equipos$/i.test(a || "");
   const nuevoId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)));
@@ -3500,7 +3505,8 @@
         diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "", equipo: esMaq(ed.actividad) ? ed.producto_nombre || "" : "", costoMaq: esMaq(ed.actividad) && ed.costo !== null && ed.costo !== undefined ? String(ed.costo) : "", tipoGasto: esMaq(ed.actividad) ? ed.objetivo || "Mantenimiento" : undefined,
         lineas: eds.map((r) => ({ producto_id: r.producto_id, producto_nombre: r.producto_nombre || "", dosis: r.dosis, unidad: r.unidad || "", costo: r.costo !== null && r.costo !== undefined ? r.costo : "", manual: true })) });
     }
-    const loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
+    let loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
+    const propioSel = () => lotePropio(lotes.find((x) => x.id === loteSel));
     const volver = ed ? "#/lote/" + ed.lote_id : q.lote ? "#/lote/" + q.lote : "#/lotes";
     function linea(x, i) {
       const p = P(x.producto_id);
@@ -3518,7 +3524,8 @@
     }
     let primera = true;
     function pintarForm() {
-      const y0 = window.scrollY, lab = esLabor(st.actividad) || esMaq(st.actividad);
+      const y0 = window.scrollY, lab = esLabor(st.actividad) || esMaq(st.actividad), propio = propioSel();
+      const acts = propio ? ACTIVIDADES : ACTIVIDADES.filter((a) => !esMaq(a));
       pintar(`${barra(ed ? "Editar registro" : "Nuevo registro", "Actividades y costos de la finca", volver)}
         <form class="cont" id="fr" novalidate>
           <datalist id="lista-productos">${(I.c.productos || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${h(p.nombre)}">`).join("")}</datalist>
@@ -3526,7 +3533,7 @@
           <datalist id="labores">${LABORES.map((x) => `<option value="${h(x)}">`).join("")}</datalist>
           <div class="grid2"><label class="campo">Lote<select name="lote" required><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${l.id === loteSel ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
           <label class="campo">Fecha<input name="fecha" type="date" value="${hoy()}" max="${hoy()}" required></label></div>
-          <div class="campo">Actividad<div class="chips" role="group" aria-label="Actividad">${ACTIVIDADES.concat(ACTIVIDADES.includes(st.actividad) ? [] : [st.actividad]).map((a) => `<button type="button" class="chip ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${h(a)}</button>`).join("")}</div></div>
+          <div class="campo">Actividad<div class="chips" role="group" aria-label="Actividad">${acts.concat(acts.includes(st.actividad) ? [] : [st.actividad]).map((a) => `<button type="button" class="chip ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${h(a)}</button>`).join("")}</div></div>
           <label class="campo">Objetivo de la ${lab ? "labor" : "aplicación"}<input name="objetivo" list="objetivos" autocomplete="off" value="${h(st.objetivo || "")}" placeholder="${lab ? "Ej. Sanidad del cultivo" : L.grupoActividad(st.actividad) === "fertilizacion" ? "Ej. Floración" : "Ej. Control de avispas"}"><small>Opcional. Escribe para qué la hiciste.</small></label>
           <datalist id="objetivos">${objetivosPara(st.actividad, loteSel).map((x) => `<option value="${h(x)}">`).join("")}</datalist>
           ${esMaq(st.actividad) ? `<label class="campo">¿Qué máquina o equipo?<input name="equipo" autocomplete="off" placeholder="Ej. Motoguadaña, bomba de mochila, motofumigadora" value="${h(st.equipo || "")}"></label>
@@ -3536,7 +3543,7 @@
           <div class="etq">Productos aplicados</div>
           <div class="lista" id="lineas">${st.lineas.map(linea).join("")}</div>
           <button type="button" class="btn sec chico" id="masLinea">+ Agregar otro producto de la mezcla</button>`}
-          <div class="card" style="gap:10px">
+          ${propio ? `<div class="card" style="gap:10px">
             <div class="fila"><b style="font-size:14px">Mano de obra</b><span class="mini">${lab ? "" : "Opcional"}</span></div>
             <label class="campo">${lab ? "¿Quién trabajó?" : "¿Quién aplicó?"}<input name="aplicador" value="${h(st.aplicador !== undefined ? st.aplicador : S.get("ultimo_aplicador", ""))}" placeholder="Nombre o nombres"></label>
             <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -3547,7 +3554,7 @@
             <div class="fila" style="font-size:14px"><span>Costo de mano de obra</span><b id="costoMO">—</b></div>
             <small class="mini">Pago diario por persona. Si trabajaron medio día, pon 0,5 en días.</small>
           </div>
-          <div class="campo">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>
+          <div class="campo">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>` : ""}
           <label class="campo">Observaciones<textarea name="obs" placeholder="Ej.: se vio menos daño en flores"></textarea></label>
           <div class="card"><label class="fila" style="font-weight:600;font-size:14px">Recordarme la próxima ${lab ? "labor" : "aplicación"}<input type="checkbox" name="rec" checked style="width:24px;height:24px;accent-color:var(--verde)"></label>
             <label class="campo">En cuántos días<span class="unido"><input name="dias" inputmode="numeric" value="${h(S.get("ultimos_dias", 7))}"><span>días</span></span></label>
@@ -3576,9 +3583,12 @@
         $("#objetivos").innerHTML = objetivosPara(st.actividad, f.lote.value).map((x) => `<option value="${h(x)}">`).join("");
         f.objetivo.placeholder = L.grupoActividad(st.actividad) === "fertilizacion" ? "Ej. Floración" : esLabor(st.actividad) ? "Ej. Sanidad del cultivo" : "Ej. Control de avispas";
       }
-      f.lote.addEventListener("change", refrescarObjetivos);
-      const pintarMO = () => { const c = L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value); $("#costoMO").textContent = c !== null ? dinero(c) : "—"; };
-      ["personas", "pago", "diasT"].forEach((k) => f[k].addEventListener("input", pintarMO)); pintarMO();
+      // al cambiar de lote: si pasa de un lote propio a uno de agricultor (o al revés) cambian los campos
+      f.lote.addEventListener("change", () => { const antes = propioSel(); loteSel = f.lote.value;
+        if (propioSel() !== antes) { leerLineas(); guardarCampos(); if (!propioSel() && esMaq(st.actividad)) st.actividad = "Fumigación planta"; pintarForm(); restaurarCampos(); return; }
+        refrescarObjetivos(); });
+      const pintarMO = () => { if (!f.personas) return; const c = L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value); $("#costoMO").textContent = c !== null ? dinero(c) : "—"; };
+      if (f.personas) ["personas", "pago", "diasT"].forEach((k) => f[k].addEventListener("input", pintarMO)); pintarMO();
       $$("[data-clima]").forEach((b) => b.addEventListener("click", () => { st.clima = b.dataset.clima; $$("[data-clima]").forEach((x) => x.classList.toggle("sel", x === b)); }));
       if (f.cargas) f.cargas.addEventListener("input", () => {
         leerLineas(); st.cargas = f.cargas.value; const n = Number(String(f.cargas.value).replace(",", "."));
@@ -3616,13 +3626,13 @@
         if (esSacos(st.actividad)) lineas.forEach((x) => { if (String(x.costo || "").trim()) return; const p = porNombre(x.producto_nombre), c = Number(String(x.dosis || "").replace(",", "."));
           if (p && p.pvp && c > 0) x.costo = (Math.round((/kg/.test(x.unidad || "") && !/sacos/.test(x.unidad || "") ? c / 50 : c) * Number(p.pvp) * 100) / 100).toFixed(2); });
         if (!lab && !lineas.length && st.actividad !== "Otra") { err.textContent = "Escribe al menos un producto."; return; }
-        const mo = L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value);
-        if (f.personas.value.trim() && mo === null) { err.textContent = "Para la mano de obra llena personas, pago diario y días con números."; return; }
+        const conMO = !!f.personas, mo = conMO ? L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value) : null;
+        if (conMO && f.personas.value.trim() && mo === null) { err.textContent = "Para la mano de obra llena personas, pago diario y días con números."; return; }
         const n = (v) => (v === "" || v === undefined || v === null ? null : Number(String(v).replace(",", ".")));
         const dias = f.rec.checked ? parseInt(f.dias.value, 10) : null;
-        S.set("ultimo_aplicador", f.aplicador.value); if (dias) S.set("ultimos_dias", dias); if (f.pago.value.trim()) S.set("ultimo_pago", f.pago.value.trim());
-        const base = { lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: st.actividad, objetivo: f.objetivo.value.trim() || null, aplicador: f.aplicador.value.trim() || null, clima: st.clima, observaciones: f.obs.value.trim() || null };
-        const manoObra = mo !== null ? { personas: n(f.personas.value), pago_diario: n(f.pago.value), dias_trabajo: n(f.diasT.value) || 1, costo_mano_obra: mo } : {};
+        if (conMO) { S.set("ultimo_aplicador", f.aplicador.value); if (f.pago.value.trim()) S.set("ultimo_pago", f.pago.value.trim()); } if (dias) S.set("ultimos_dias", dias);
+        const base = { lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: st.actividad, objetivo: f.objetivo.value.trim() || null, aplicador: conMO ? f.aplicador.value.trim() || null : null, clima: conMO ? st.clima : null, observaciones: f.obs.value.trim() || null };
+        const manoObra = !conMO ? { personas: null, pago_diario: null, dias_trabajo: null, costo_mano_obra: null } : mo !== null ? { personas: n(f.personas.value), pago_diario: n(f.pago.value), dias_trabajo: n(f.diasT.value) || 1, costo_mano_obra: mo } : {};
         if (maq) { base.objetivo = st.tipoGasto || "Mantenimiento"; }
         const lista = (lineas.length ? lineas : [maq ? { producto_nombre: f.equipo.value.trim(), costo: f.costoMaq.value } : lab ? { producto_nombre: f.labor.value.trim() } : {}]).map((x, i) => {
           const p = lab ? null : P(x.producto_id);
@@ -3652,7 +3662,7 @@
     function guardarCampos() {
       const f = $("#fr"); if (!f) return;
       if (f.cargas) st.cargas = f.cargas.value; if (f.labor) st.labor = f.labor.value; if (f.equipo) { st.equipo = f.equipo.value; st.costoMaq = f.costoMaq.value; }
-      st.objetivo = f.objetivo.value; st.aplicador = f.aplicador.value; st.personas = f.personas.value; st.pago = f.pago.value; st.diasT = f.diasT.value;
+      st.objetivo = f.objetivo.value; if (f.personas) { st.aplicador = f.aplicador.value; st.personas = f.personas.value; st.pago = f.pago.value; st.diasT = f.diasT.value; }
       campos = { lote: f.lote.value, fecha: f.fecha.value, obs: f.obs.value, rec: f.rec.checked, dias: f.dias.value, antes: f.antes.value };
     }
     function restaurarCampos() { const f = $("#fr"); if (!f || !campos.fecha) return; f.lote.value = campos.lote; f.fecha.value = campos.fecha; f.obs.value = campos.obs; f.rec.checked = campos.rec; f.dias.value = campos.dias; if (campos.antes !== undefined) f.antes.value = campos.antes; }
