@@ -604,6 +604,14 @@
   // regla del costo: promedio máximo por saco de 50 kg de la mezcla al suelo y holgura permitida en N:K / P:K para cumplirlo
   let COSTO_TOPE = 50, COSTO_MARGEN = 0.1, TOL_KG = 15;
   const etapaCritica = (regla) => !!regla && CRITICAS.includes(regla.clave);
+  // regla del elemento de la etapa (obligatoria, como N:K): el elemento «mayor» debe ser el más presente (empate vale) y, en
+  // floración, fósforo ≥ pnMin × nitrógeno. Devuelve 0 si cumple; si no, cuánto falla (escala logarítmica)
+  function fallaElemento(regla, a) {
+    if (!regla) return 0; let f = 0;
+    if (regla.mayor) { const m = a[regla.mayor] || 0; ["n", "p", "k"].forEach((e) => { if (e !== regla.mayor && a[e] > m + 1e-6) f += m > 0 ? Math.log(a[e] / m) : 5; }); }
+    if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; if (pn < regla.pnMin - 1e-9) f += pn > 0 ? Math.log(regla.pnMin / pn) : 5; }
+    return f;
+  }
   // ---- reglas editables desde el admin (ajuste «reglas_fert»): se guardan como lista y aquí se rearman
   const NOM_EL = { n: "nitrógeno", p: "fósforo", k: "potasio" };
   const txtNK = (r) => { r = Number(r); if (!isFinite(r) || r <= 0) return ""; const f = (x) => String(Math.round(x * 100) / 100).replace(".", ","); return r >= 1 ? f(r) + ":1" : "1:" + f(1 / r); };
@@ -652,6 +660,7 @@
       grupo.forEach((x, i) => { const kg = q[i] * 25; if (!x.soli) kgNo += kg; a.n += kg * x.npk.n / 100; a.p += kg * x.npk.p / 100; a.k += kg * x.npk.k / 100; });
       let pen = 0;
       if (regla.mayor) { const m = a[regla.mayor]; pen = ["n", "p", "k"].filter((e) => e !== regla.mayor).reduce((s, e) => s + Math.max(0, a[e] - m) / (m + 1) * 6, 0); }
+      const fe = fallaElemento(regla, a); if (fe > 0) pen += 10 + fe * 20; // regla del elemento: obligatoria
       const r = a.k > 0 ? a.n / a.k : a.n > 0 ? 99 : 0;
       if (r <= 0) pen += 20; else { if (r < regla.min) pen += ln(regla.min / r) * 4; else if (r > regla.max) pen += ln(r / regla.max) * 4; pen += Math.abs(ln(r / regla.ideal)) * 0.4; }
       // regla interna P:K (recuperación de pitahaya): fósforo igual o ligeramente mayor que potasio
@@ -667,7 +676,7 @@
         // dentro de la regla con la holgura permitida (N:K y, si la hay, P:K)
         if (!(r >= regla.min / mg - 1e-9 && r <= regla.max * mg + 1e-9)) return;
         if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0; if (!(pk >= regla.pkMin / mg - 1e-9 && pk <= regla.pkMax * mg + 1e-9)) return; }
-        if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; if (!(pn >= regla.pnMin - 1e-9)) return; }
+        if (fallaElemento(regla, a) > 0) return;
         const costo = grupo.reduce((s, x, i) => s + q[i] * 25 * x.precioKg, 0) + cExtra, prom = costo / ((masa + kgExtra) / 50);
         if (prom <= co.tope + 1e-6) { if (!mejor || pen < mejor.pen - 1e-9 || (Math.abs(pen - mejor.pen) < 1e-9 && prom < mejor.prom)) mejor = Object.assign(arma(), { costo, prom }); }
         else if (!barata || prom < barata.prom - 1e-9) barata = Object.assign(arma(), { costo, prom, excede: true });
@@ -693,7 +702,7 @@
     const r = a.k > 0 ? a.n / a.k : a.n > 0 ? 99 : 0, ln = Math.log;
     let nk = r <= 0 ? 20 : r < regla.min / mg ? ln(regla.min / mg / r) : r > regla.max * mg ? ln(r / (regla.max * mg)) : 0;
     if (regla.pkMin) { const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? 99 : 0; nk += pk <= 0 ? 20 : pk < regla.pkMin / mg ? ln(regla.pkMin / mg / pk) : pk > regla.pkMax * mg ? ln(pk / (regla.pkMax * mg)) : 0; }
-    if (regla.pnMin) { const pn = a.n > 0 ? a.p / a.n : a.p > 0 ? 99 : 0; nk += pn <= 0 ? 20 : pn < regla.pnMin ? ln(regla.pnMin / pn) : 0; }
+    nk += fallaElemento(regla, a);
     const okCosto = !(o.tope > 0) || (c.prom !== null && c.prom <= o.tope + 1e-6);
     // penalización técnica (desempate): elemento mayor, cercanía al ideal N:K, uso de Soli y número de productos
     let pen = 0; if (regla.mayor) { const m = a[regla.mayor]; pen += ["n", "p", "k"].filter((e) => e !== regla.mayor).reduce((t, e) => t + Math.max(0, a[e] - m) / (m + 1) * 6, 0); }
@@ -753,42 +762,68 @@
     if ((!mejor || mejor.clave.exc > 1e-6) && (o.maxProductos || 4) >= 4) tam(4, 1);
     return mejor;
   }
-  // ---- completar la mezcla del técnico: sus fertilizantes quedan fijos (kg/ha) y se agregan hasta «maxAgregar» (3)
-  // fertilizantes en partes de 25 kg (½ saco) para cubrir lo que falta de N, P₂O₅, K₂O y S, con las mismas prioridades
-  // de la sugerida: 1) ± tol kg por elemento, 2) N:K (y P:K) de la etapa con holgura, 3) saco promedio ≤ tope, siempre ≥ 1 saco de Soli.
-  // fijos: [{ id, npk, s, soli, precioKg, kg }]; productos: candidatos { id, npk, s, soli, precioKg }; o: { tol, margen, tope, kgMax, maxAgregar }
+  // ---- completar la mezcla del técnico: sus fertilizantes se mantienen (nunca se quitan ni se cambian por otros), pero sus
+  // sacos pueden subir o bajar de ½ en ½ (mínimo ½ saco); se agregan hasta «maxAgregar» (3) fertilizantes. Prioridades, como en
+  // la sugerida: 1) ± tol kg por elemento, 2) reglas de la etapa (N:K, P:K, elemento más presente / P ≥ N) con holgura,
+  // 3) saco promedio ≤ tope; siempre ≥ 1 saco de Soli (sumando el del técnico). Los fijos con «fijo: true» (sulfato de
+  // magnesio de etapas críticas) no cambian.
+  // fijos: [{ id, npk, s, soli, precioKg, kg, fijo }]; productos: candidatos { id, npk, s, soli, precioKg }; o: { tol, margen, tope, kgMax, maxAgregar }
   function completarMezcla(regla, req, fijos, productos, o) {
     if (!regla || !req) return null;
     const R = { n: num(req.n) || 0, p: num(req.p) || 0, k: num(req.k) || 0, s: num(req.s) || 0 };
-    const ex = { n: 0, p: 0, k: 0, s: 0, kg: 0, costo: 0 }; let soliKg = 0, sinPrecio = false;
-    fijos.forEach((x) => { const kg = Number(x.kg) || 0, np = x.npk || { n: 0, p: 0, k: 0 }; ex.kg += kg; ex.n += kg * np.n / 100; ex.p += kg * np.p / 100; ex.k += kg * np.k / 100; ex.s += kg * (x.s || 0) / 100;
-      if (x.soli) soliKg += kg; if (x.precioKg > 0) ex.costo += kg * x.precioKg; else sinPrecio = true; });
+    const ex = { n: 0, p: 0, k: 0, s: 0, kg: 0, costo: 0 }; let sinPrecio = false;
+    const quietos = fijos.filter((x) => x.fijo), suyos = fijos.filter((x) => !x.fijo && x.npk);
+    // sin fórmula NPK (no se puede ajustar): queda igual, como extra
+    fijos.filter((x) => !x.fijo && !x.npk).forEach((x) => quietos.push(x));
+    quietos.forEach((x) => { const kg = Number(x.kg) || 0, np = x.npk || { n: 0, p: 0, k: 0 }; ex.kg += kg; ex.n += kg * np.n / 100; ex.p += kg * np.p / 100; ex.k += kg * np.k / 100; ex.s += kg * (x.s || 0) / 100;
+      if (x.precioKg > 0) ex.costo += kg * x.precioKg; else sinPrecio = true; });
+    if (suyos.some((x) => !(x.precioKg > 0))) sinPrecio = true;
     const oo = Object.assign({}, o, { tope: sinPrecio ? 0 : o.tope }); // si un fertilizante puesto no tiene precio, no se aplica el tope de costo
+    const soliQuieto = quietos.filter((x) => x.soli).reduce((t, x) => t + (Number(x.kg) || 0), 0);
     const usados = new Set(fijos.map((x) => String(x.id)));
     const lista = productos.filter((x) => x.npk && !usados.has(String(x.id)));
-    const maxP = Math.max(0, Math.floor(((o.kgMax || 500) - ex.kg) / 25)), maxN = o.maxAgregar || 3;
-    const faltaSoli = soliKg < 50 - 1e-6;
-    const objetivo = ["n", "p", "k", "s"].map((e) => R[e] - ex[e]);
-    // la mezcla completa: lo del técnico (como «extra») + lo agregado; masa y kg sin Soli cuentan todo
-    const evaluar = (grupo, q) => { const c = armarMezcla(grupo, q, ex); c.masa += ex.kg; c.kgNo += ex.kg - soliKg; return Object.assign(c, { clave: claveMezcla(c, regla, R, oo) }); };
-    let mejor = evaluar([], []);
-    if (faltaSoli) mejor.clave.exc += 1e3; // sin 1 saco de Soli no cumple: cualquier opción con Soli gana
+    const maxP = Math.max(2, Math.floor(((o.kgMax || 600) - ex.kg) / 25)), maxN = o.maxAgregar || 3;
+    const hayCandSoli = suyos.some((x) => x.soli) || lista.some((x) => x.soli) || soliQuieto >= 50 - 1e-6;
+    const evaluar = (grupo, q) => { const c = armarMezcla(grupo, q, ex); c.masa += ex.kg; c.kgNo += quietos.filter((x) => !x.soli).reduce((t, x) => t + (Number(x.kg) || 0), 0);
+      return Object.assign(c, { clave: claveMezcla(c, regla, R, oo), q: q.slice(), grupo }); };
+    const soliOk = (grupo, q) => soliQuieto + grupo.reduce((t, x, i) => t + (x.soli ? q[i] * 25 : 0), 0) >= 50 - 1e-6;
+    // punto de partida: lo que puso el técnico, tal cual
+    const q0 = suyos.map((x) => Math.max(1, Math.round((Number(x.kg) || 25) / 25)));
+    let mejor = evaluar(suyos, q0); const inicial = mejor;
+    if (!soliOk(suyos, q0)) mejor.clave.exc += 1e3; // sin 1 saco de Soli no cumple: cualquier opción con Soli gana
     const probar = (grupo, q) => { const tot = q.reduce((t, x) => t + x, 0); if (!tot || tot > maxP) return;
-      if (faltaSoli && !grupo.some((x, i) => x.soli && soliKg + q[i] * 25 >= 50 - 1e-6)) return;
+      if (hayCandSoli && !soliOk(grupo, q)) return;
       const c = evaluar(grupo, q); if (compararClave(c.clave, mejor.clave) < 0) mejor = c; };
+    const objetivo = ["n", "p", "k", "s"].map((e) => Math.max(0, R[e] - ex[e]));
+    // los del técnico van siempre en el grupo (mínimo 1 parte = ½ saco); se prueban los redondeos vecinos del ajuste por mínimos cuadrados
     const grupoMC = (grupo, rango) => {
       const A = ["n", "p", "k", "s"].map((e) => grupo.map((x) => 25 * (e === "s" ? x.s || 0 : x.npk[e]) / 100));
-      let q = resolverMC(A, objetivo.map((v) => Math.max(0, v))); if (!q) q = grupo.map(() => 1);
-      const ops = q.map((x, i) => { const f = Math.floor(Math.max(1, x)), lo = faltaSoli && grupo[i].soli ? Math.max(1, Math.ceil((50 - soliKg) / 25)) : 1, s0 = new Set();
-        for (let d = -rango + 1; d <= rango; d++) if (f + d >= 1) s0.add(Math.max(lo, f + d)); s0.add(lo); return [...s0]; });
+      let q = resolverMC(A, objetivo); if (!q) q = grupo.map(() => 1);
+      const ops = q.map((x, i) => { const f = Math.floor(Math.max(1, x)), s0 = new Set(), rg = i < suyos.length ? 1 : rango;
+        for (let d = -rg + 1; d <= rg; d++) if (f + d >= 1) s0.add(f + d);
+        if (i < suyos.length) s0.add(q0[i]); // también su cantidad original
+        if (grupo[i].soli) s0.add(Math.max(1, Math.ceil((50 - soliQuieto) / 25)));
+        s0.add(1); return [...s0]; });
       const rec = (i, act) => { if (i === grupo.length) return probar(grupo, act.slice()); for (const v of ops[i]) { act.push(v); rec(i + 1, act); act.pop(); } }; rec(0, []);
     };
-    const tam = (k, rango) => { const sel = []; const rec = (desde) => { if (sel.length === k) { if (!faltaSoli || sel.some((x) => x.soli)) grupoMC(sel.slice(), rango); return; }
-      for (let i = desde; i < lista.length; i++) { sel.push(lista[i]); rec(i + 1); sel.pop(); } }; rec(0); };
-    for (let k = 1; k <= Math.min(maxN, 3); k++) tam(k, k === 3 ? 1 : 2);
-    const agregados = mejor.items || [];
+    if (suyos.length) grupoMC(suyos.slice(), 2);
+    // 1 fertilizante agregado: se prueban todos y se ordenan por lo bien que completan; para 2 y 3 se usan los mejores
+    // (así el cálculo tarda poco en el celular aunque haya muchos fertilizantes de otras marcas)
+    const puntaje = new Map();
+    lista.forEach((x) => { const antes = mejor; mejor = { clave: { exc: 1e9, nk: 1e9, okCosto: false, pen: 1e9, prom: 1e9 } };
+      grupoMC(suyos.concat([x]), 2); puntaje.set(x, mejor); mejor = compararClave(mejor.clave, antes.clave) < 0 ? mejor : antes; });
+    const orden = lista.slice().sort((x, y) => compararClave(puntaje.get(x).clave, puntaje.get(y).clave));
+    const perfecta = () => mejor.clave.exc < 1e-6 && mejor.clave.nk < 1e-9 && mejor.clave.okCosto;
+    const tam = (k, rango, top) => { const base = orden.slice(0, top), sel = []; const rec = (desde) => { if (sel.length === k) { grupoMC(suyos.concat(sel), rango); return; }
+      for (let i = desde; i < base.length; i++) { sel.push(base[i]); rec(i + 1); sel.pop(); } }; rec(0); };
+    if (maxN >= 2) tam(2, 2, suyos.length > 1 ? 14 : 20);
+    if (maxN >= 3 && !perfecta()) tam(3, 1, suyos.length > 1 ? 9 : 12);
+    const kgDe = (i) => mejor.q[i] * 25;
+    const ajustes = suyos.map((x, i) => ({ id: x.id, kgHa: kgDe(i), antes: Number(x.kg) || 0 }));
+    const agregados = mejor.grupo.slice(suyos.length).map((x, j) => ({ id: x.id, kgHa: kgDe(suyos.length + j) })).filter((x) => x.kgHa > 0);
     const fuera = ["n", "p", "k", "s"].filter((e) => Math.abs(mejor.clave.d[e]) > (o.tol || 0) + 1e-6).map((e) => ({ e, d: mejor.clave.d[e] }));
-    return { agregados, aporte: mejor.aporte, prom: mejor.prom, clave: mejor.clave, fuera, nkFuera: mejor.clave.nk > 1e-9, okCosto: mejor.clave.okCosto, sinSoli: faltaSoli && !agregados.some((x) => (lista.find((y) => String(y.id) === String(x.id)) || {}).soli) };
+    return { agregados, ajustes, aporte: mejor.aporte, prom: mejor.prom, clave: mejor.clave, fuera, nkFuera: mejor.clave.nk > 1e-9, okCosto: mejor.clave.okCosto,
+      sinSoli: !soliOk(mejor.grupo, mejor.q), igual: mejor === inicial };
   }
   // costo promedio por saco de 50 kg de una mezcla (kg/ha por producto) + extra (magnesio): null si falta algún precio
   function promedioSaco(items, precioKg, extraKg, extraCosto) {
@@ -959,6 +994,6 @@
   }
   const api = { fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
