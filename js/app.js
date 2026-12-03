@@ -2522,11 +2522,17 @@
           mz.push({ producto_id: String(p.id).startsWith("f:") ? p.id : Number(p.id), suelo: true, dosis_ha: Math.round(kgHa * 10) / 10 }); });
         (r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: String(x.p.id).startsWith("f:") ? x.p.id : Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
         S.set("mezcla", mz); S.set("recFert", a.cultivo && etapa(a.etapa) ? { cultivo: (cultivo(a.cultivo) || {}).nombre || "", cid: a.cultivo, etapa: etapaNom(a.etapa), appsEt: appsDe(etapa(a.etapa)), siguiente: "", proposito: propositoDe(a.cultivo, etapaNom(a.etapa)), frec: (frecPlan(a.cultivo) || {}).txt || "", apps: (frecPlan(a.cultivo) || {}).apps || 0, per: (frecPlan(a.cultivo) || {}).per || "" } : null);
-        if (phaAsis(a) > 0) ui.recPha = String(Math.round(phaAsis(a)));
-        if (!a.cultivo && a.cultivoTxt) ui.recCult = a.cultivoTxt;
+        // la receta abre con todo lo que se escribió en la asesoría (cultivo, etapa, problemas, hectáreas, plantas, equipo y última aplicación)
+        ui.recPha = phaAsis(a) > 0 ? String(Math.round(phaAsis(a))) : "";
+        const cNomA = (cultivo(a.cultivo) || {}).nombre || a.cultivoTxt || "";
+        if (esTecnico()) { if (!(ui.recCult || "").trim()) ui.recCult = cNomA; }
+        else { ui.recLote = ""; ui.recCultivo = a.cultivo || ""; ui.recCultTxt = a.cultivo ? "" : a.cultivoTxt || ""; if (!a.cultivo && a.cultivoTxt) ui.recCult = a.cultivoTxt; }
+        const ultA = a.ultimos.map((id) => (prodUlt(id, a) || {}).nombre).filter(Boolean).join(" + ");
+        ui.recAsis = { etapa: etapaNom(a.etapa), problemas: r.prs.map((p) => p.nombre + (p.tipo === "nutricion" ? "" : " (daño " + nivelDe(a, p.id) + ")")).join(", "), ultima: [ultA, a.fecha ? fechaCorta(a.fecha) : ""].filter(Boolean).join(" · ") };
         ui.autoPDF = true;
         if (sinPha.length) setTimeout(() => toast(sinPha.join(", ") + " va por planta: agrégalo desde el plan de fertilización con tus plantas por ha"), 1800);
         if (cargas) ui.mezclaCargas = String(Math.round(cargas * 10) / 10).replace(".", ",");
+        else if (ha > 0 && ui.vol === "tanque") ui.mezclaCargas = String(Math.round(ha * 100) / 100).replace(".", ","); // sin tanques por ha: 1 tanque por ha
         if (ha > 0) ui.mezclaHa = String(ha).replace(".", ",");
         ui.asisAbierto = false; ui.recModo = "propia"; guardarUI(); vistaAsis = null;
         if (location.hash.startsWith("#/receta")) vMezcla(); else location.hash = "#/receta";
@@ -2623,7 +2629,9 @@
       const fuera = dz > 0 && !ops.some((o) => Math.abs(o - v) < 1e-6);
       return `<label class="campo" style="margin-top:4px">Sacos por ha<select data-sac="${idx(x)}">${fuera ? `<option value="" selected>${h(L.fmt(dz, 1))} kg (calculado)</option>` : ""}${ops.map((o) => `<option value="${o}" ${!fuera && Math.abs(o - v) < 1e-6 ? "selected" : ""}>${fracTxt(o)} ${o > 1 ? "sacos" : "saco"} de ${L.fmt(kgS)} kg</option>`).join("")}</select></label>`; };
     const selVia = (x) => (tec ? `<select data-via="${PR(x.producto_id).id}" aria-label="Vía de aplicación">${VIAS.map((o) => `<option ${o === viaDe(x) ? "selected" : ""}>${o}</option>`).join("")}</select>` : "");
-    const cultSel = tec ? "" : (ui.recCultivo && cultivo(ui.recCultivo) ? ui.recCultivo : (lote && lote.cultivo_id) || ui.cultivo || "");
+    const cultSel = tec ? "" : (ui.recCultivo && cultivo(ui.recCultivo) ? ui.recCultivo : ui.recCultTxt ? "" : (lote && lote.cultivo_id) || ui.cultivo || "");
+    const cultNom = (cultivo(cultSel) || {}).nombre || (tec ? "" : ui.recCultTxt || "");
+    const ra = ui.recOrigen === "asesoria" && ui.recAsis ? ui.recAsis : null; // lo que escribió en la asesoría rápida
     let n = 0;
     // receta del agricultor (Opción 2): lista numerada con para qué es cada producto, dosis, total y PDF
     const paraDe = (x) => { const p = PR(x.producto_id) || {}; if (x.para) return x.para; if (esSuelo(x)) return "Al suelo";
@@ -2696,7 +2704,7 @@
         <div class="grid2"><button class="btn sec" id="reg">Registrar</button><button class="btn sec" id="vaciar">Nueva receta</button></div>`;
       return `${cab}<main class="cont op2-cont">${pasos}${cuerpo}</main>`;
     }
-    const bloqueMisDatos = !tec && op2Ag() && !ui.recEditar ? `<button type="button" class="op2-datos-chips" id="recEdit">${[(cultivo(cultSel) || {}).nombre || "", L.fmt(haSuelo, 2) + " ha", hayTanque || !haySuelo ? (esTq ? L.fmt(cargas, 1) + " tanques" : L.fmt(cargas, 1) + " " + (cargas === 1 ? "bomba" : "bombas")) : (pha ? L.fmt(pha, 0) + " pl/ha" : "")].filter(Boolean).map((t, i) => `<span class="${i ? "" : "v"}">${h(t)}</span>`).join("")}${ic.editar}</button>`
+    const bloqueMisDatos = !tec && op2Ag() && !ui.recEditar ? `<button type="button" class="op2-datos-chips" id="recEdit">${[cultNom, ra && ra.etapa ? ra.etapa : "", L.fmt(haSuelo, 2) + " ha", hayTanque || !haySuelo ? (esTq ? L.fmt(cargas, 1) + " tanques" : L.fmt(cargas, 1) + " " + (cargas === 1 ? "bomba" : "bombas")) : "", pha ? L.fmt(pha, 0) + " pl/ha" : ""].filter(Boolean).map((t, i) => `<span class="${i ? "" : "v"}">${h(t)}</span>`).join("")}${ic.editar}</button>${ra && (ra.problemas || ra.ultima) ? `<div class="op2-asis-datos">${ra.problemas ? `<span><b>Problemas:</b> ${h(ra.problemas)}</span>` : ""}${ra.ultima ? `<span><b>Última aplicación:</b> ${h(ra.ultima)}</span>` : ""}</div>` : ""}`
       : !tec && op1() && !ui.recEditar ? sec(1, "Mis datos", `<div class="op1-resumen"><span>${h([lote ? lote.nombre : "", (cultivo(cultSel) || {}).nombre || "", L.fmt(haSuelo, 2) + " ha", pha ? L.fmt(pha, 0) + " pl/ha" : "", esTq ? L.fmt(tqHa, 1) + " tanques de " + TANQUE() + " L por ha" : "Bomba " + BOMBA() + " L × " + L.fmt(cargas, 1)].filter(Boolean).join(" · "))}</span><button type="button" class="btn sec chico" id="recEdit">Editar</button></div>`) :
         sec(1, tec ? "Datos del agricultor" : "Mis datos", `
           ${tec ? `${lotes.length ? `<label class="campo">Lote del agricultor<select id="recLoteT"><option value="">— Escribir los datos a mano —</option>${agricultoresTec().map((a) => `<optgroup label="${h(a.nombre || "Mis lotes")}">${a.lotes.map((l) => `<option value="${h(l.id)}" ${lote && String(l.id) === String(lote.id) ? "selected" : ""}>${h([l.nombre, cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</option>`).join("")}</optgroup>`).join("")}</select><small>Llena agricultor, cultivo, hectáreas y plantas por ha. <a href="#/lotes?nuevo=1">+ Crear lote de un agricultor</a></small></label>`
@@ -2765,15 +2773,15 @@
     cambio("cargas", "mezclaCargas");
     cambio("haSuelo", "mezclaHa", (v) => { if (esTq) ui.mezclaCargas = coma(tqHa * num(v)); });   // con tanque se mantienen los tanques por ha
     const cHa = $("#cargasHa"); if (cHa) cHa.addEventListener("change", () => { ui.mezclaCargas = coma(num(cHa.value) * (haSuelo > 0 ? haSuelo : 1)); guardarUI(); re(); });
-    const iTq = cHa ? cHa.closest("label").querySelector("[data-info]") : null; if (iTq) iTq.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(iTq.dataset.info); }); cambio("recPha", "recPha"); cambio("recCultivo", "recCultivo");
-    cambio("recLote", "recLote", (v) => { const l = lotes.find((x) => String(x.id) === String(v)); if (!l) return;
+    const iTq = cHa ? cHa.closest("label").querySelector("[data-info]") : null; if (iTq) iTq.addEventListener("click", (e) => { e.preventDefault(); UI.avisar(iTq.dataset.info); }); cambio("recPha", "recPha"); cambio("recCultivo", "recCultivo", () => { ui.recCultTxt = ""; });
+    cambio("recLote", "recLote", (v) => { const l = lotes.find((x) => String(x.id) === String(v)); if (!l) return; ui.recCultTxt = "";
       if (l.cultivo_id) ui.recCultivo = l.cultivo_id; if (l.hectareas) ui.mezclaHa = String(l.hectareas);
       if (l.plantas && Number(l.hectareas)) ui.recPha = String(Math.round(Number(l.plantas) / Number(l.hectareas))); });
     const rlt = $("#recLoteT"); if (rlt) rlt.addEventListener("change", () => { const l = lotes.find((x) => String(x.id) === String(rlt.value));
       if (l) aplicarLoteReceta(l); else ui.recLote = ""; guardarUI(); re(); });
     [["recAgr", "recAgr"], ["recTel", "recTel"], ["recCult", "recCult"], ["recInd", "recInd"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.addEventListener("input", () => { ui[k] = el.value; guardarUI(); }); });
     $$("[data-via]").forEach((sl) => sl.addEventListener("change", () => { ui.recVia[sl.dataset.via] = sl.value; guardarUI(); }));
-    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
+    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; delete ui.recAsis; delete ui.recCultTxt; if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
     const reg = $("#reg"); if (reg) reg.addEventListener("click", () => {
       prefill = { actividad: hayTanque ? "Fumigación planta" : "Fertilización al suelo", lineas: m.map((x) => { const dz = dzDe(x);
         return esSuelo(x) ? { producto_id: x.producto_id, dosis: dz, unidad: "kg/ha" } : { producto_id: x.producto_id, dosis: dz !== null ? Math.round(dz * f * 10) / 10 : null, unidad: PR(x.producto_id).unidad + "/" + volL() + " L" }; }) };
@@ -2792,7 +2800,8 @@
       const nomPer = [per.nombres, per.apellidos].filter(Boolean).join(" ");
       return { marca: NOMBRE, logo: tec ? logoPDF() : null, institucion: tec ? per.institucion || "" : "", titulo: tec ? "Receta técnica" : "Mi receta", deAgricultor: !tec, fecha: ahora.toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }),
         tecnico: tec ? nomPer : "", telefonoTecnico: tec && tel ? "Cel. " + tel : "", agricultor: tec ? [(ui.recAgr || "").trim(), (ui.recTel || "").trim() ? "Cel. " + (ui.recTel || "").trim() : ""].filter(Boolean).join(" · ") : nomPer,
-        cultivo: tec ? (ui.recCult || "").trim() : [lote ? lote.nombre : "", (cultivo(cultSel) || {}).nombre || ""].filter(Boolean).join(" · "),
+        cultivo: tec ? (ui.recCult || "").trim() : [lote ? lote.nombre : "", cultNom, ra && ra.etapa ? "etapa " + ra.etapa.toLowerCase() : ""].filter(Boolean).join(" · "),
+        extra: ra ? [tec && ra.etapa ? ["Etapa", ra.etapa] : null, ra.problemas ? ["Problemas", ra.problemas] : null, ra.ultima ? ["Última aplic.", ra.ultima] : null].filter(Boolean) : [],
         equipo: [hayTanque ? `${L.fmt(cargas, 1)} ${cargas === 1 ? equipo.replace(/^tanques/, "tanque").replace(/^bombas/, "bomba") : equipo}` : "", haySuelo ? `${L.fmt(haSuelo, 2)} ha al suelo` + (pha ? ` · ${L.fmt(pha, 0)} plantas/ha` : "") : ""].filter(Boolean).join(" · "),
         productos: tanqueM.map((x) => { const p = PR(x.producto_id), c = compra[idx(x)];
           return { nombre: p.nombre, ia: p.concentracion || p.ingrediente_activo || "", dosis: `${fmtD(x)} por ${volTxt()}`, via: viaDe(x), total: c.total !== null ? L.cantidad(c.total, p.unidad) + " en total" : "Ver etiqueta" }; }),
@@ -3601,7 +3610,7 @@
   // borra lo que se estaba trabajando: calculadora de dosis, mezclas de fertilizantes, asesoría y receta
   function limpiarTrabajo() {
     ui.calc = {}; ui.fertTipo = "suelo"; ui.recVia = {};
-    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas"].forEach((k) => { delete ui[k]; });
+    ["asis", "asisAbierto", "ph", "recPaso", "recInd", "recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "recEditar", "recOrigen", "autoPDF", "mezclaHa", "mezclaCargas", "recAsis", "recCultTxt"].forEach((k) => { delete ui[k]; });
     guardarUI();
     S.set("mezcla", []); S.set("recFert", null);
     ["mezcla", "req", "apps", "reparto", "nivel", "inicio"].forEach((k) => { SIM[k] = {}; }); SIM.nuevo = null;

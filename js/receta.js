@@ -40,7 +40,7 @@
 
     // datos de la receta
     const datos = (d.deAgricultor ? [] : [["Técnico", d.tecnico + (d.telefonoTecnico ? " · " + d.telefonoTecnico : "")]].concat(d.institucion ? [["Institución", d.institucion]] : [])).concat([["Agricultor", d.agricultor || "________________________________"],
-      ["Cultivo / lote", d.cultivo || "________________________________"], ["Aplicación", d.equipo || ""]]);
+      ["Cultivo / lote", d.cultivo || "________________________________"], ["Aplicación", d.equipo || ""]]).concat(Array.isArray(d.extra) ? d.extra : []);
     fill([245, 246, 241]); doc.roundedRect(M, y, AN, datos.length * 6.5 + 4, 2, 2, "F");
     let yy = y + 6.5;
     datos.forEach(([k, v]) => { fuente("bold", 10); color(SUAVE); doc.text(k + ":", M + 4, yy); fuente("normal", 10); color(TEXTO); doc.text(lineas(v, AN - 40)[0] || "", M + 36, yy); yy += 6.5; });
