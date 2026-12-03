@@ -656,3 +656,20 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .a2-res .item{border-radius:18px}
 .op2-asis-datos{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--borde);border-radius:16px;padding:10px 12px;font-size:14px;color:var(--suave)}
 .op2-asis-datos b{color:var(--texto)}
+/* Asesoría rápida · fertilización: total arriba, elemento, balance y propósito */
+.a2-fert-res{background:var(--verde);color:#fff;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.a2-fert-res small{font-size:13px;color:#C9DDD0}
+.a2-fert-res>b{font-size:18px;line-height:1.35}
+.a2-gpl{background:#fff;color:var(--verde);border-radius:12px;padding:8px 10px;margin-top:6px;font-size:14.5px}
+.a2-dato{background:var(--fondo);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--suave)}
+.a2-dato b{font-size:15px;color:var(--texto)}
+.a2-ok{color:var(--verde);font-weight:600}.a2-al{color:#b26a00;font-weight:600}
+.a2-bal{gap:10px;padding:12px}
+.a2-prop{display:flex;gap:10px;align-items:flex-start;background:var(--verde-claro);border-radius:14px;padding:10px 12px}
+.a2-prop svg{width:22px;height:22px;flex-shrink:0;color:var(--verde)}
+.a2-prop div{display:flex;flex-direction:column;gap:2px}.a2-prop b{font-size:14px;color:var(--verde)}.a2-prop span{font-size:13.5px;line-height:1.45}
+.a2-aportes{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:0 12px}
+.a2-aportes>summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+.a2-aportes>summary::-webkit-details-marker{display:none}
+.a2-aportes>summary::after{content:"▾";color:var(--suave)}.a2-aportes[open]>summary::after{content:"▴"}
+.a2-aportes[open]{display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
