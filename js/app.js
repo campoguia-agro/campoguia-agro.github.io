@@ -1030,23 +1030,23 @@
   const interpIA = (r) => {
     const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
     // los multisitio (FRAC M) reaccionan donde caen: son de contacto aunque su log Kow diga otra cosa
-    const sol = r._multi ? ["claro-ambar", "Contacto", "Multisitio: actúa donde cae, no se mueve dentro de la planta."]
-      : kow === null ? null : kow < 0 ? ["verde", "Muy sistémico", "Muy soluble en agua: le cuesta atravesar la cera de la hoja (usar coadyuvante); dentro viaja muy bien en la savia."]
-      : kow < 1 ? ["verde", "Sistémico", "Entra con algo de dificultad y se mueve bien por el xilema."]
-      : kow <= 2.5 ? ["verde", "Sistémico equilibrado", "Atraviesa bien la hoja y sube por el xilema."]
-      : kow <= 4 ? ["azul", "Translaminar", "Log Kow 2,5 a 4: penetra en la hoja y se mueve poco (sistémico local)."]
-      : ["claro-ambar", "Contacto", "Muy afín a las grasas: queda atrapado en la cera de la hoja y no se mueve."];
+    const sol = r._multi ? ["claro-ambar", "Contacto", "Multisitio: actúa donde cae."]
+      : kow === null ? null : kow < 0 ? ["verde", "Muy sistémico", "Usar coadyuvante; viaja bien en la savia."]
+      : kow < 1 ? ["verde", "Sistémico", "Se mueve bien por xilema."]
+      : kow <= 2.5 ? ["verde", "Sistémico equilibrado", "Entra bien y sube por xilema."]
+      : kow <= 4 ? ["azul", "Translaminar", "Penetra la hoja, se mueve poco."]
+      : ["claro-ambar", "Contacto", "Queda en la cera de la hoja."];
     const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
-    const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable: se movería solo por xilema."]
-      : /base/.test(t) ? ["azul", "Solo xilema", "Base: no haría trampa iónica hacia el floema."]
-      : n < 2.5 ? ["azul", "Xilema + floema moderado", "pKa menor de 2,5: floema moderado si se acidifica el pH de la mezcla."]
-      : n <= 6 ? ["verde", "Floema · trampa iónica", "pKa 2,5 a 6: se movería por floema y entraría a flores y frutos."]
-      : ["azul", "Solo xilema", "pKa mayor de 6: casi no se disociaría al pH de la planta; se comportaría como no disociable."];
+    const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable."]
+      : /base/.test(t) ? ["azul", "Solo xilema", "Base: sin trampa iónica."]
+      : n < 2.5 ? ["azul", "Xilema + floema moderado", "Acidificar la mezcla."]
+      : n <= 6 ? ["verde", "Floema · trampa iónica", "Llega a flores y frutos."]
+      : ["azul", "Solo xilema", "pKa > 6: no se disocia."];
     const kv = r.koc !== null && r.koc !== undefined && r.koc !== "" ? Number(r.koc) : r.kfoc !== null && r.kfoc !== undefined && r.kfoc !== "" ? Number(r.kfoc) : null;
-    const sue = kv === null ? null : kv < 50 ? ["claro-ambar", "Muy móvil", "Koc menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)."]
-      : kv <= 150 ? ["verde", "Ideal para drench", "Koc 50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces."]
-      : kv <= 500 ? ["claro-ambar", "Leve retención", "Koc 150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica."]
-      : ["claro-rojo", "Muy retenido", "Koc mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench."];
+    const sue = kv === null ? null : kv < 50 ? ["claro-ambar", "Muy móvil", "Riesgo de lavado."]
+      : kv <= 150 ? ["verde", "Ideal para drench", "Queda en el bulbo de raíces."]
+      : kv <= 500 ? ["claro-ambar", "Leve retención", "Baja eficacia con mucha M.O."]
+      : ["claro-rojo", "Muy retenido", "No recomendable para drench."];
     return [["Solubilidad", sol], ["Movimiento", mov], ["Suelo", sue]].filter((x) => x[1]);
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
