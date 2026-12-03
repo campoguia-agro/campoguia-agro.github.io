@@ -1493,7 +1493,7 @@
       <div class="grid2"><button class="btn sec chico" id="simAdd">+ Agregar fertilizante</button><button class="btn sec chico" id="simReset" ${mod ? "" : "disabled"}>✨ Sugerir mezcla</button></div>
       ${(() => { const listos = filas.filter((f) => f.ref && prodFert(f.ref)).length, R = requiereEtapa(et, c);
         return `<button class="btn chico" id="simComp" ${listos && R ? "" : "disabled"}>🧩 Completar mezcla</button>
-        <span class="mini">${R ? (listos ? "Deja fijos los fertilizantes que pusiste y agrega hasta 3 más (Ecuaquímica y otras marcas) para completar los kg/ha que faltan, con la regla de la etapa, el tope de costo y al menos 1 saco de Soli." : "Pon uno o más fertilizantes con sus sacos y toca «Completar mezcla»: la app agrega lo que falta.") : "Esta etapa no tiene requerimiento por aplicación: usa «Sugerir mezcla»."}</span>`; })()}
+        <span class="mini">${R ? (listos ? "Mantiene los fertilizantes que pusiste (puede cambiar sus sacos) y agrega hasta 3 más (Ecuaquímica y otras marcas) para cumplir el requerimiento con las reglas de la etapa, el tope de costo y al menos 1 saco de Soli." : "Pon uno o más fertilizantes con sus sacos y toca «Completar mezcla»: la app agrega lo que falta.") : "Esta etapa no tiene requerimiento por aplicación: usa «Sugerir mezcla»."}</span>`; })()}
       ${nv ? `<div class="card sim-nuevo"><b>Nuevo fertilizante de otra marca</b><span class="mini">Se guarda en la base para que tú y otros técnicos lo encuentren después.</span>
         <label class="campo">Nombre comercial<input id="nvNom" value="${h(nv.nombre)}" maxlength="80"></label>
         <span class="mini">Fórmula (%)</span><div class="grid3"><label class="campo">N<input id="nvN" inputmode="decimal"></label><label class="campo">P₂O₅<input id="nvP" inputmode="decimal"></label><label class="campo">K₂O<input id="nvK" inputmode="decimal"></label></div>
@@ -1510,7 +1510,7 @@
     const filas = editarSim(et), R = requiereEtapa(et, c), regla = L.reglaDeEtapa(et.nombre, et.cultivo_id);
     if (!R || !regla) { toast("Esta etapa no tiene requerimiento por aplicación."); return rv(); }
     const cat = I.c, deFila = (f) => { const p = prodFert(f.ref); if (!p) return null; const kg = f.sacos * L.kgSacoDe(p);
-      return { id: p.id, npk: L.npkDe(p) || { n: 0, p: 0, k: 0 }, s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p), kg }; };
+      return { id: p.id, npk: L.npkDe(p) || null, s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p), kg, fijo: esMgP(p) }; };
     // etapa crítica: ½ saco de sulfato de magnesio, como en la sugerida (si el técnico no lo puso)
     const kies = L.etapaCritica(regla) ? (cat.productos || []).find((p) => p.activo !== false && /sulfato de magnesio/i.test(p.nombre)) : null;
     let mgNuevo = false;
@@ -1519,10 +1519,16 @@
     const pool = candidatosCosto(cat).filter((x) => !esMgP(prodFert(x.id)));
     const r = L.completarMezcla(regla, R, fijos, pool, { tol: L.tolKg() || 15, margen: L.costoMargen(), tope: L.costoTope(), kgMax: 600, maxAgregar: 3 });
     if (!r) { toast("No se pudo completar la mezcla."); return rv(); }
+    // los fertilizantes del técnico se quedan, con los sacos que calculó la app (de ½ en ½, mínimo ½)
+    let cambiados = 0;
+    (r.ajustes || []).forEach((it) => { const f = filas.find((x) => x.ref && String(x.ref) === String(it.id)); if (!f) return; const p = prodFert(f.ref);
+      const sac = Math.max(0.5, Math.round(it.kgHa / L.kgSacoDe(p) * 2) / 2); if (Math.abs(sac - f.sacos) > 1e-9) { f.sacos = sac; cambiados++; } });
     r.agregados.forEach((it) => { const p = prodFert(it.id); if (!p) return; filas.push({ ref: p.id, nombre: p.nombre, sacos: Math.max(0.5, Math.round(it.kgHa / L.kgSacoDe(p) * 2) / 2) }); });
     const NOM = { n: "N", p: "P₂O₅", k: "K₂O", s: "S" }, n = r.agregados.length + (mgNuevo ? 1 : 0);
     const aviso = r.fuera.length ? ` Aún queda fuera de ± ${L.fmt(L.tolKg() || 15)} kg: ${r.fuera.map((x) => NOM[x.e] + (x.d > 0 ? " sobra " : " falta ") + L.fmt(Math.abs(x.d), 1)).join(", ")}.` : "";
-    toast(n ? `Se ${n === 1 ? "agregó 1 fertilizante" : "agregaron " + n + " fertilizantes"} para completar la mezcla.${aviso}` : r.fuera.length ? `Con los fertilizantes disponibles no se logró mejorar tu mezcla.${aviso}` : "Tu mezcla ya cumple el requerimiento: no hace falta agregar nada.");
+    const reglas = r.nkFuera ? " La mezcla no logra cumplir todas las reglas de la etapa (N:K o elemento)." : "";
+    const hecho = [n ? (n === 1 ? "se agregó 1 fertilizante" : "se agregaron " + n + " fertilizantes") : "", cambiados ? (cambiados === 1 ? "se ajustaron los sacos de 1 de tus fertilizantes" : "se ajustaron los sacos de " + cambiados + " de tus fertilizantes") : ""].filter(Boolean).join(" y ");
+    toast(hecho ? hecho.charAt(0).toUpperCase() + hecho.slice(1) + " para completar la mezcla." + aviso + reglas : r.fuera.length || r.nkFuera ? `Con los fertilizantes disponibles no se logró mejorar tu mezcla.${aviso}${reglas}` : "Tu mezcla ya cumple el requerimiento y las reglas: no hace falta cambiar nada.");
     rv();
   }
   const editarSim = (et) => { if (!SIM.mezcla[et.id]) SIM.mezcla[et.id] = filasSim(et.id).map((f) => Object.assign({}, f)); return SIM.mezcla[et.id]; };
