@@ -734,3 +734,33 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .ml-propios{border-style:dashed}
 .ml-luego>summary{list-style:none;cursor:pointer}.ml-luego>summary::-webkit-details-marker{display:none}
 .ml-luego[open]>summary a{display:none}
+
+/* Mis lotes del técnico · Opción 1 «Prioridades del día» (dic 2026) */
+.ml-nuevo{height:44px;padding:0 18px;border-radius:22px;background:var(--verde);color:#fff;font-size:15px}
+.ml-nuevo svg{width:18px;height:18px}
+.ml-st{gap:8px}
+.ml-st>*{min-height:76px;border-radius:18px;justify-content:center;align-items:center;font-size:12.5px}
+.ml-st b{font-family:"Space Grotesk",Inter,sans-serif;font-size:26px;line-height:1.1}
+.ml-st button.al{background:var(--rojo-fondo);border-color:#F2B8B0;color:var(--rojo)}.ml-st button.al b{color:var(--rojo)}
+.ml-tabs{background:#E8EBE3;border:0;border-radius:24px;padding:5px;gap:6px}
+.ml-tabs button{min-height:46px;border-radius:20px;font-size:15px}
+.ml-tabs button.sel{background:#fff;color:var(--verde);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ml-cj{border-radius:20px;padding:14px;gap:12px}
+.ml-av{width:46px;height:46px;border-radius:23px;background:#ECEEE8;color:var(--suave)}
+.ml-av.r{background:var(--rojo-fondo);color:var(--rojo)}.ml-av.a{background:var(--ambar-fondo);color:var(--ambar)}.ml-av.v{background:var(--verde-claro);color:var(--verde)}
+.ml-tx b{font-size:16px}.ml-tx small{font-size:13.5px}
+.ml-rw .pill{font-size:12.5px;padding:5px 10px;border-radius:12px}
+.ml-cj .pill.claro-ambar{background:var(--rojo-fondo);color:var(--rojo)}
+.ml-cj .pill.op2-hoy{background:var(--ambar-fondo);color:var(--ambar)}
+.op2-sec.rojo span{color:var(--rojo)}
+.ml-bt{gap:8px}.ml-bt .btn{border-radius:14px;min-height:48px;font-size:15px}
+.ml-filtros{gap:8px}
+.ml-filtros button{min-height:44px;padding:0 16px;border-radius:22px;font-size:14.5px}
+.ml-filtros button.sel{background:var(--verde-claro);border-color:var(--verde);color:var(--verde-2)}
+.ml-lote{padding:12px;border-radius:16px;gap:10px}
+.ml-ic{width:40px;height:40px}
+.ml-acc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ml-acc .btn{border-radius:12px;min-height:46px}
+.ml-mas[open]{grid-column:1/-1;order:3}
+.ml-pie{justify-content:flex-start;gap:20px}
+.ml-pie a{min-height:44px;font-size:14.5px}
