@@ -292,7 +292,7 @@
       const g1 = (productos[i].grupo || "").toUpperCase().trim(), g2 = (productos[j].grupo || "").toUpperCase().trim();
       const skip = ["", "S/C", "MULTISITIO", "HORMONAL", "FERTILIZANTE", "ENMIENDA", "EDAFICO", "…"];
       if (g1 && g1 === g2 && !skip.includes(g1) && productos[i].categoria === productos[j].categoria)
-        out.push({ nivel: "precaucion", nota: `Mismo grupo de modo de acción (${productos[i].grupo}): no suman control y favorecen la resistencia.`, a: Number(productos[i].id), b: Number(productos[j].id) });
+        out.push({ mismoGrupo: true, nivel: "precaucion", nota: `Mismo grupo de modo de acción (${productos[i].grupo}): no suman control y favorecen la resistencia.`, a: Number(productos[i].id), b: Number(productos[j].id) });
     }
     const enTanque = productos.filter((p) => !["granulado", "cebo"].includes(p.formulacion));
     if (enTanque.length > 4) out.push({ nivel: "precaucion", nota: "Más de 4 productos en un tanque aumenta el riesgo de incompatibilidad y quemaduras.", a: null, b: null });
@@ -938,6 +938,124 @@
     });
     return out;
   }
+  // mecanismo de acción por código: [corto, explicación]
+  const MECANISMO = {
+    "FRAC 1": ["Inhibe la división celular (β-tubulina)", "Impide que se forme el huso en la mitosis y el hongo no puede multiplicar sus células."],
+    "FRAC 2": ["Altera la señal osmótica (MAP quinasa)", "Desajusta el control de agua de la célula; frena germinación y crecimiento del micelio."],
+    "FRAC 3": ["Inhibidor de la síntesis de ergosterol (DMI)", "Sin ergosterol el hongo no puede formar bien su membrana y deja de crecer."],
+    "FRAC 4": ["Inhibe la síntesis de ARN", "Bloquea la ARN polimerasa I de los oomicetos y frena su crecimiento."],
+    "FRAC 5": ["Inhibidor de la síntesis de esteroles (aminas)", "Altera la membrana del hongo en pasos distintos a los de los triazoles."],
+    "FRAC 7": ["Inhibidor de la respiración, complejo II (SDHI)", "Bloquea la enzima succinato deshidrogenasa y el hongo se queda sin energía."],
+    "FRAC 9": ["Inhibe la síntesis de metionina y proteínas", "Frena la producción de aminoácidos que el hongo necesita para crecer e invadir."],
+    "FRAC 11": ["Inhibidor de la respiración, complejo III (QoI)", "Corta la producción de energía; actúa sobre todo al germinar las esporas."],
+    "FRAC 12": ["Altera la señal osmótica (MAP quinasa)", "Interfiere en el control de agua de la célula y detiene el micelio."],
+    "FRAC 13": ["Altera la señal celular (oídios)", "Impide que la espora del oídio reconozca la hoja y forme la estructura de infección."],
+    "FRAC 14": ["Daña lípidos de la membrana", "Provoca oxidación de las membranas del hongo."],
+    "FRAC 17": ["Inhibidor de la síntesis de esteroles (3-ceto reductasa)", "Altera la membrana y frena el tubo germinativo y el micelio."],
+    "FRAC 20": ["Inhibe la división celular", "Bloquea la mitosis, con acción específica sobre Rhizoctonia."],
+    "FRAC 21": ["Inhibidor de la respiración, complejo III (QiI)", "Corta la energía del oomiceto en un sitio distinto al de las estrobilurinas."],
+    "FRAC 22": ["Inhibe la división celular (β-tubulina)", "Detiene la mitosis de los oomicetos."],
+    "FRAC 24": ["Inhibe la síntesis de proteínas", "Actúa en los ribosomas y frena el desarrollo del patógeno."],
+    "FRAC 25": ["Inhibe la síntesis de proteínas (bacterias)", "Altera los ribosomas bacterianos."],
+    "FRAC 27": ["Modo de acción no definido", "Es translaminar, con acción preventiva y curativa corta sobre oomicetos."],
+    "FRAC 28": ["Afecta la permeabilidad de la membrana", "Reduce el crecimiento del micelio y la formación de esporas de oomicetos."],
+    "FRAC 29": ["Desacopla la producción de energía", "El hongo respira pero no logra producir ATP."],
+    "FRAC 32": ["Inhibe la síntesis de ADN y ARN", "Frena el crecimiento de hongos de suelo."],
+    "FRAC 40": ["Inhibe la formación de la pared celular (celulosa)", "El oomiceto no puede construir su pared al germinar y crecer."],
+    "FRAC 41": ["Inhibe la síntesis de proteínas (bacterias)", "Bloquea los ribosomas bacterianos."],
+    "FRAC 43": ["Deslocaliza proteínas del citoesqueleto", "Desorganiza la estructura interna de la célula del oomiceto."],
+    "FRAC 45": ["Inhibidor de la respiración, complejo III (QoSI)", "Corta la energía en un sitio distinto al de las estrobilurinas."],
+    "FRAC 49": ["Inhibe una proteína transportadora de lípidos (OSBP)", "Altera membranas y almacenamiento de lípidos en oomicetos."],
+    "FRAC 50": ["Altera el citoesqueleto (actina)", "Impide el desarrollo normal del micelio del oídio."],
+    "FRAC M01": ["Multisitio de contacto", "El cobre daña muchas proteínas y enzimas a la vez; protege antes de la infección."],
+    "FRAC M02": ["Multisitio de contacto", "El azufre interfiere en varios procesos, sobre todo la respiración."],
+    "FRAC M03": ["Multisitio de contacto", "Inactiva muchas enzimas a la vez; protege antes de la infección."],
+    "FRAC M04": ["Multisitio de contacto", "Reacciona con muchas enzimas; evita que las esporas germinen."],
+    "FRAC M05": ["Multisitio de contacto", "Inactiva muchas enzimas a la vez; protege antes de la infección."],
+    "FRAC P01": ["Activa las defensas de la planta", "No mata directamente al patógeno: prepara a la planta para resistirlo."],
+    "FRAC P07": ["Fosfonatos: acción directa y de defensa", "Frenan al oomiceto y estimulan las defensas de la planta."],
+    "FRAC BM01": ["Biológico de múltiples efectos", "Extractos que afectan paredes y membranas e inducen defensas."],
+    "FRAC BM02": ["Biológico de múltiples efectos", "Compite por espacio, produce sustancias antimicrobianas e induce defensas."],
+    "FRAC U06": ["Modo de acción desconocido", "Se usa en rotación contra oídios."],
+    "FRAC U18": ["Modo de acción no definido", "Frena el crecimiento de Rhizoctonia."],
+    "IRAC 1A": ["Inhibidor de la acetilcolinesterasa", "El impulso nervioso no se apaga: el insecto se sobreexcita y muere."],
+    "IRAC 1B": ["Inhibidor de la acetilcolinesterasa", "El impulso nervioso no se apaga: el insecto se sobreexcita y muere."],
+    "IRAC 2A": ["Bloquea el canal de cloro (GABA)", "El sistema nervioso se sobreexcita."],
+    "IRAC 2B": ["Bloquea el canal de cloro (GABA)", "El sistema nervioso se sobreexcita."],
+    "IRAC 3A": ["Modulador del canal de sodio", "Mantiene abierto el canal del nervio: parálisis rápida (efecto de volteo)."],
+    "IRAC 4A": ["Modulador del receptor nicotínico", "Imita a la acetilcolina y sobreestimula el sistema nervioso."],
+    "IRAC 4C": ["Modulador del receptor nicotínico", "Sobreestimula el sistema nervioso en el mismo receptor que el grupo 4."],
+    "IRAC 5": ["Activador alostérico del receptor nicotínico", "Excita el sistema nervioso en un sitio distinto al de los neonicotinoides."],
+    "IRAC 6": ["Modulador del canal de cloro (glutamato)", "Paraliza músculos y nervios; el insecto o ácaro deja de alimentarse."],
+    "IRAC 7B": ["Imita la hormona juvenil", "Impide que el insecto complete su desarrollo."],
+    "IRAC 7C": ["Imita la hormona juvenil", "Impide la muda a adulto y la eclosión de huevos."],
+    "IRAC 9B": ["Afecta órganos sensoriales (canal TRPV)", "El insecto deja de alimentarse."],
+    "IRAC 10A": ["Inhibidor del crecimiento de ácaros", "Afecta huevos y estados jóvenes (síntesis de quitina)."],
+    "IRAC 10B": ["Inhibidor del crecimiento de ácaros", "Afecta huevos y mudas (síntesis de quitina)."],
+    "IRAC 11A": ["Rompe la pared del intestino", "Las toxinas de Bt perforan el intestino de la larva; debe ingerirlas."],
+    "IRAC 12A": ["Inhibe la producción de energía (ATP sintasa)", "La plaga se queda sin energía."],
+    "IRAC 12B": ["Inhibe la producción de energía (ATP sintasa)", "El ácaro se queda sin energía."],
+    "IRAC 12C": ["Inhibe la producción de energía (ATP sintasa)", "El ácaro se queda sin energía."],
+    "IRAC 12D": ["Inhibe la producción de energía (ATP sintasa)", "El ácaro se queda sin energía."],
+    "IRAC 13": ["Desacopla la producción de energía", "La célula gasta reservas sin producir ATP."],
+    "IRAC 14": ["Bloquea el canal del receptor nicotínico", "El impulso nervioso no pasa y la plaga se paraliza."],
+    "IRAC 15": ["Inhibidor de la síntesis de quitina", "La larva no logra mudar; no mata adultos."],
+    "IRAC 16": ["Inhibidor de la síntesis de quitina (chupadores)", "Las ninfas no logran mudar."],
+    "IRAC 17": ["Altera la muda (dípteros)", "Las larvas de moscas no completan su desarrollo."],
+    "IRAC 18": ["Imita la hormona de la muda", "Provoca una muda adelantada y mortal en larvas."],
+    "IRAC 19": ["Agonista del receptor de octopamina", "Altera el comportamiento y la alimentación."],
+    "IRAC 20B": ["Inhibe la respiración, complejo III", "El ácaro se queda sin energía."],
+    "IRAC 20D": ["Inhibe la respiración, complejo III", "El ácaro se queda sin energía."],
+    "IRAC 21A": ["Inhibe la respiración, complejo I (METI)", "El ácaro se queda sin energía."],
+    "IRAC 22A": ["Bloquea el canal de sodio", "El insecto deja de comer y se paraliza."],
+    "IRAC 22B": ["Bloquea el canal de sodio", "El insecto deja de comer y se paraliza."],
+    "IRAC 23": ["Inhibe la síntesis de lípidos", "Frena el desarrollo y la reproducción."],
+    "IRAC 25A": ["Inhibe la respiración, complejo II", "El ácaro se queda sin energía."],
+    "IRAC 28": ["Modulador del receptor de rianodina", "Vacía el calcio de los músculos: la plaga deja de comer y se paraliza."],
+    "IRAC 29": ["Altera órganos sensoriales", "El insecto chupador deja de alimentarse."],
+    "IRAC 30": ["Modulador alostérico del canal de cloro (GABA)", "Sobreexcita el sistema nervioso en un sitio nuevo."],
+    "IRAC UN": ["Modo de acción desconocido", "Productos como azadiractina: repelencia, menor alimentación y alteración de la muda."],
+    "IRAC UNF": ["Hongo entomopatógeno", "El hongo penetra e infecta a la plaga."],
+    "IRAC N-UN": ["Nematicida de acción no definida", "Paraliza al nematodo y reduce su alimentación."],
+    "HRAC 1": ["Inhibidor de la ACCasa (síntesis de lípidos)", "La gramínea no puede formar membranas nuevas."],
+    "HRAC 2": ["Inhibidor de la ALS (aminoácidos)", "La maleza no produce valina, leucina e isoleucina y detiene su crecimiento."],
+    "HRAC 3": ["Inhibe la división celular (microtúbulos)", "Detiene el desarrollo de raíces de plántulas."],
+    "HRAC 4": ["Auxina sintética", "Desordena el crecimiento: tallos y hojas se retuercen."],
+    "HRAC 5": ["Inhibidor de la fotosíntesis (fotosistema II)", "Bloquea el transporte de electrones y se queman las hojas."],
+    "HRAC 6": ["Inhibidor de la fotosíntesis (fotosistema II)", "Bloquea la fotosíntesis, principalmente por contacto."],
+    "HRAC 9": ["Inhibidor de la EPSPS (aminoácidos)", "La planta no produce aminoácidos aromáticos y muere lentamente."],
+    "HRAC 10": ["Inhibidor de la glutamina sintetasa", "Acumula compuestos tóxicos y quema el tejido tratado."],
+    "HRAC 13": ["Inhibe la síntesis de pigmentos (carotenoides)", "Las malezas nacen blancas."],
+    "HRAC 14": ["Inhibidor de la PPO", "Rompe las membranas con la luz: quemado rápido."],
+    "HRAC 15": ["Inhibe ácidos grasos de cadena muy larga", "Impide que emerjan las plántulas."],
+    "HRAC 22": ["Desvía electrones del fotosistema I", "Quema en pocas horas el tejido verde."],
+    "HRAC 27": ["Inhibidor de la HPPD (pigmentos)", "Blanquea las hojas."],
+    "HRAC 29": ["Inhibe la síntesis de celulosa", "Frena la germinación y el crecimiento de raíces."],
+  };
+  const mecanismos = (grupo) => codigosGrupo(grupo).map((c) => { const m = MECANISMO[c]; return m ? { codigo: c, corto: m[0], explica: m[1] } : null; }).filter(Boolean);
+  // pares de productos que repiten código de modo de acción (multisitios y biológicos no cuentan)
+  const codigosRiesgo = (p) => codigosGrupo(p && p.grupo).filter((c) => !/^(FRAC (M|BM)|IRAC (UN|11))/.test(c));
+  function gruposRepetidos(productos) {
+    const out = [];
+    for (let i = 0; i < productos.length; i++) for (let j = i + 1; j < productos.length; j++) {
+      const c = codigosRiesgo(productos[i]).filter((x) => codigosRiesgo(productos[j]).includes(x));
+      if (c.length) out.push({ a: productos[i], b: productos[j], codigos: Array.from(new Set(c)) });
+    }
+    return out;
+  }
+  // cambios posibles para «sale»: misma categoría y mismo objetivo, sin repetir códigos de lo que queda (no aplica a herbicidas)
+  function sugerirCambio(sale, mezcla, productos) {
+    if (/herbic/i.test(sale.categoria || "")) return [];
+    const usados = new Set(); mezcla.filter((p) => p !== sale).forEach((p) => codigosGrupo(p.grupo).forEach((c) => usados.add(c)));
+    // objetivo: clase de hongo en fungicidas; en plagas, el tipo escrito en «controla»
+    const objetivos = (p) => { const k = clasesFuncionales(p); return k.length ? k : ["chupador", "masticador", "raspador", "acaro", "hormiga"].filter((w) => String(p.control || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(w)); };
+    const clases = objetivos(sale), ids = new Set(mezcla.map((p) => String(p.id)));
+    if (!clases.length) return [];
+    const conDosis = (p) => [p.dosis_min, p.dosis_max].some((v) => v !== null && v !== undefined && v !== "");
+    return (productos || []).filter((p) => p.activo !== false && !p.no_sugerir && !ids.has(String(p.id)) && p.categoria === sale.categoria && conDosis(p) && codigosRiesgo(p).length && !codigosGrupo(p.grupo).some((c) => usados.has(c)))
+      .map((p) => ({ p, n: objetivos(p).filter((k) => clases.includes(k)).length })).filter((x) => x.n === clases.length)
+      .sort((x, y) => x.p.nombre.localeCompare(y.p.nombre)).slice(0, 2).map((x) => x.p);
+  }
   // grupos funcionales que cumple el producto (vacío = no aplica)
   function coincideGrupos(producto, grupos) {
     const cods = codigosGrupo(producto && producto.grupo), ia = String((producto && producto.ingrediente_activo) || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -992,7 +1110,7 @@
       .sort((a, b) => a.ef - b.ef || a.ef2 - b.ef2 || b.n - a.n || (b.dosis ? 1 : 0) - (a.dosis ? 1 : 0) || (a.ef === 999 ? a.i - b.i : a.p.nombre.localeCompare(b.p.nombre)))
       .map((x) => x.p);
   }
-  const api = { fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
+  const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, costoManoObra, grupoActividad, alertas, grupoResistencia,
     distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;

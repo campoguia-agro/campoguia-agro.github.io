@@ -1213,6 +1213,8 @@
   }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
+  // solo técnico: mecanismo de acción de cada ingrediente, corto y ampliable al tocar
+  const cajaMecanismo = (p) => !esTecnico() || !p ? "" : L.mecanismos(p.grupo).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item"><b>${h(m.codigo)}:</b> ${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("");
   function tarjetaProducto(p, rec, etiqueta) {
     const dv = dosisVol(p, rec), d = L.dosisDe(p, rec);
     return `<article class="card">
@@ -1220,7 +1222,7 @@
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
         <b style="font-size:18px">${h(p.nombre)}</b>
         ${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
-        ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}</div>
+        ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}${cajaMecanismo(p)}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
       ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
@@ -1413,7 +1415,7 @@
     const multi = (p) => /fungic|bacteric|desinfec/i.test(p.categoria || "") && (L.esMultisitio(p) || /preventiv/i.test(p.categoria || ""));
     const fila = (p) => `<details class="card port-item" data-cat="${h(p.categoria || "Otros")}" data-cls="${h(clsDe.get(p.id).join("|"))}" data-txt="${h(sinTilde([p.nombre, p.ingrediente_activo, p.concentracion, p.categoria, multi(p) ? String(p.control || "").replace(/\b(oomicet|ascomicet|basidiomicet|deuteromicet)\w*/gi, "") : p.control, p.grupo, L.textoBusquedaGrupo(p.grupo), clsDe.get(p.id).map((k) => CLS_TXT[k]).join(" "), multi(p) ? "multisitio multisitios amplio espectro preventivo preventivos protectante protectantes de contacto" : ""].filter(Boolean).join(" ")))}" style="padding:0">
         <summary style="padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;list-style:none">
-          <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${h(p.nombre)}</b><em class="port-tag">${h(p.categoria || "Otros")}</em></span>${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}${L.nombresGrupo(p.grupo).length ? `<span class="mini" style="color:var(--verde)">${h(L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + "))} · ${h(p.grupo)}</span>` : ""}${multi(p) || clsDe.get(p.id).length ? `<span class="mini"><b>Controla:</b> ${h([multi(p) ? "Amplio espectro, multisitio (todos los grupos de hongos)" : ""].concat(clsDe.get(p.id).map((k) => CLS_NOM[k])).filter(Boolean).join(" · "))}</span>` : ""}</span>
+          <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${h(p.nombre)}</b><em class="port-tag">${h(p.categoria || "Otros")}</em></span>${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}${L.nombresGrupo(p.grupo).length ? `<span class="mini" style="color:var(--verde)">${h(L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + "))} · ${h(p.grupo)}</span>` : ""}${esTecnico() && L.mecanismos(p.grupo).length ? `<span class="mini">${h(Array.from(new Set(L.mecanismos(p.grupo).map((m) => m.corto))).join(" + "))}</span>` : ""}${multi(p) || clsDe.get(p.id).length ? `<span class="mini"><b>Controla:</b> ${h([multi(p) ? "Amplio espectro, multisitio (todos los grupos de hongos)" : ""].concat(clsDe.get(p.id).map((k) => CLS_NOM[k])).filter(Boolean).join(" · "))}</span>` : ""}</span>
           ${p.pvp !== null && p.pvp !== undefined ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex-shrink:0"><b style="white-space:nowrap;font-size:14px">${dinero(precioLista(p).precio)}</b>${precioLista(p).pres ? `<span class="mini" style="white-space:nowrap">${h(precioLista(p).pres)}</span>` : ""}${(p.presentaciones || []).length > 1 ? `<span class="mini" style="white-space:nowrap">+${p.presentaciones.length - 1} ${p.presentaciones.length > 2 ? "presentaciones" : "presentación"}</span>` : ""}</span>` : ""}</summary>
         <div class="port-ficha" data-id="${p.id}" style="padding:0 6px 6px"></div></details>`;
     pintar(`${barra("Portafolio", prods.length + " productos", "#/")}
@@ -2096,7 +2098,7 @@
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
           <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>
           ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
-          ${esTecR ? cajaControla(p) : ""}${cajaPropsIA(p)}</div>${esTecR ? "" : cajaQueEs(p)}`}
+          ${cajaMecanismo(p)}${esTecR ? cajaControla(p) : ""}${cajaPropsIA(p)}</div>${esTecR ? "" : cajaQueEs(p)}`}
         ${bloqueDosis}
         ${finOp()}${secOp(2, "Tu dosis de " + p.nombre + " por:")}
         ${bloqueDatos}
@@ -2593,7 +2595,12 @@
     const f = volL() / TANQUE();
     const esSuelo = (x) => !!x.suelo || (PR(x.producto_id) || {}).modo_aplicacion === "suelo_ha";
     const tanqueM = m.filter((x) => !esSuelo(x)), sueloM = m.filter(esSuelo), prodsT = tanqueM.map((x) => PR(x.producto_id));
-    const rev = L.revisarMezcla(prodsT, I.c.compatibilidad || []);
+    let rev = L.revisarMezcla(prodsT, I.c.compatibilidad || []);
+    // técnico: avisa si se repite un código FRAC / IRAC / HRAC y propone un cambio
+    if (esTecnico()) rev = rev.filter((r) => !r.mismoGrupo).concat(L.gruposRepetidos(prodsT).map((x) => {
+      const alt = L.sugerirCambio(x.b, prodsT, I.c.productos);
+      return { nivel: "precaucion", a: x.a.id, b: x.b.id, nota: `Repiten ${x.codigos.join(" y ")} (riesgo de resistencia). ` + (alt.length ? `Sugerencia: cambia ${x.b.nombre} por ${alt.map((p) => p.nombre + " (" + p.grupo + ")").join(" o ")}.` : `Cambia ${x.b.nombre} por un producto de otro grupo.`) };
+    }));
     const orden = L.ordenMezcla(prodsT);
     const nombre = (id) => (PR(id) || {}).nombre || "";
     const dzDe = (x) => { const v = esSuelo(x) ? x.dosis_ha : x.dosis_tanque; return v !== null && v !== undefined ? v : L.dosisDe(PR(x.producto_id)).min; };
