@@ -765,11 +765,10 @@
   function vInicioOp2() {
     const perfil = D.sesion.perfil, online = navigator.onLine !== false, pend = D.hayPendientes();
     const lotes = D.lotes(), regs = D.registros(), h0 = hoy(), al = L.alertas(regs, lotes, h0);
-    const c = cultivo(ui.cultivo) || cultivos()[0] || {};
     const ha = lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0);
     const mes = L.cuentas(regs.filter((r) => String(r.fecha).slice(0, 7) === h0.slice(0, 7))), anio = L.cuentas(regs.filter((r) => String(r.fecha).slice(0, 4) === h0.slice(0, 4)));
     const car = al.filter((a) => a.tipo === "carencia"), toca = al.filter((a) => a.tipo === "recordatorio")[0];
-    pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()} <i class="op2-punto ${online ? (pend ? "env" : "") : "off"}"></i></span><b>${h(nombreCorto())}</b></div>
+    pintar(`<header class="op2-hola">${btnMenu("op2-redondo")}<img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()} <i class="op2-punto ${online ? (pend ? "env" : "") : "off"}"></i></span><b>${h(nombreCorto())}</b></div>
         <a class="op2-redondo wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener" aria-label="WhatsApp a mi asesor">${ic.wa}</a>
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <main class="cont op2-cont">
@@ -785,15 +784,13 @@
           ${tileAg("#/cuentas", IC.cuentas, "Mis cuentas", "Cuánto gasto y gano")}
           ${tileAg("#/lotes", IC.finca, "Mi finca", "Lotes y actividades")}
         </div>
-        ${c.id ? `<a class="ag-resumen" href="#/cultivo/${h(c.id)}">${IC.manual}<span><b>Manual de mi cultivo</b><small>${h(c.nombre)} · ${(I.problemas[c.id] || []).length} temas</small></span>${ic.flecha}</a>` : ""}
-        ${cultivos().length > 1 ? `<div class="op2-cultivos ag-cults" role="group" aria-label="Mi cultivo">${cultivos().map((x) => `<button type="button" data-c2="${h(x.id)}" class="${x.id === c.id ? "sel" : ""}" aria-pressed="${x.id === c.id}"><span>${icoCult(x.id)}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}</div>` : ""}
         <div class="ag-grid tres">
           ${tileAg("#/calcular", IC.fumigar, "Calcular dosis", "")}
           ${tileAg("#/asesoria", IC.plan, "¿Qué le pongo?", "")}
           ${tileAg("#/receta", IC.foliar, "Mi mezcla", "")}
         </div>
       </main>`, "inicio");
-    $$("[data-c2]").forEach((b) => b.addEventListener("click", () => { ui.cultivo = b.dataset.c2; guardarUI(); const y = window.scrollY; vInicioOp2(); window.scrollTo(0, y); }));
+    conectarMenu();
   }
 
   // Tengo un problema: cultivo → tipo de problema (con foto) → ficha con productos y dosis
