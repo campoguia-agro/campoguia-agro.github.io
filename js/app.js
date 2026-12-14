@@ -3528,8 +3528,8 @@
     const filtro = FILTROS_LOTE.some(([k]) => k === q.f) ? q.f : "todo";
     const g = (r) => L.grupoActividad(r.actividad);
     const regs = todos.filter((r) => filtro === "todo" ? true : filtro === "fum" ? g(r) === "fumigacion" : filtro === "fer" ? g(r) === "fertilizacion" : filtro === "otra" ? g(r) === "otra" : filtro === "maq" ? g(r) === "maquinaria" : Number(r.costo_mano_obra) > 0);
-    const url = (cambios) => { const o = Object.assign({ f: filtro === "todo" ? "" : filtro, d: desde, h: hasta }, cambios); return `#/lote/${encodeURIComponent(id)}?` + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"); };
-    const per = periodos(), perSel = per.find(([d0, h0]) => d0 === desde && h0 === hasta);
+    const porFechas = q.p === "f" || !!desde || !!hasta; // sin elegir nada se ve todo
+    const url = (cambios) => { const o = Object.assign({ f: filtro === "todo" ? "" : filtro, d: desde, h: hasta, p: porFechas ? "f" : "" }, cambios); return `#/lote/${encodeURIComponent(id)}?` + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"); };
     const rc = L.resumenCostos(todos), et = etLote(l) ? { nombre: etLote(l) } : null, c = cultLote(l) ? { nombre: cultLote(l) } : null, ha = Number(l.hectareas) || 0;
     const colores = ["#1F5E3B", "#7FB08F", "#C9A574", "#163C5C", "#B0306A", "#4A5650", "#8A6D3B", "#5B7FA6"];
     const acts = Object.entries(rc.por).filter(([, v]) => v.costo > 0).sort((a, b) => b[1].costo - a[1].costo);
@@ -3580,11 +3580,8 @@
       <main class="cont">${tabsLote(l, "reg")}${esTecnico() ? cajaVisitasLote(l) : ""}
         ${esTecnico() ? `<div class="card" style="gap:6px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
           <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>` : ""}
-        <section class="card" style="gap:8px">
-          <div class="etq">Periodo</div>
-          <div class="chips">${per.map(([d0, h0, t]) => `<a class="chip ${perSel && perSel[2] === t ? "sel" : ""}" href="${h(url({ d: d0, h: h0 }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
-          <div class="grid2"><label class="campo">Desde<input type="date" id="fDesde" value="${h(desde)}" max="${hoy()}"></label><label class="campo">Hasta<input type="date" id="fHasta" value="${h(hasta)}" max="${hoy()}"></label></div>
-        </section>
+        <label class="campo">Periodo<select id="fPer"><option value="">Todo</option><option value="f" ${porFechas ? "selected" : ""}>Elegir fechas</option></select></label>
+        ${porFechas ? `<div class="grid2"><label class="campo">Desde<input type="date" id="fDesde" value="${h(desde)}" max="${hoy()}"></label><label class="campo">Hasta<input type="date" id="fHasta" value="${h(hasta)}" max="${hoy()}"></label></div>` : ""}
         ${cargasDe(todos) ? `<section class="card" style="gap:4px"><div class="fila"><span class="etq">Total aplicado</span><b>${h(cargasDe(todos))}</b></div></section>` : ""}
         ${propioL ? `<section class="card">
           <div class="fila"><span class="etq">Costo de producción</span><span class="mini">${desde || hasta ? (desde ? fechaCorta(desde) : "Inicio") + " – " + (hasta ? fechaCorta(hasta) : "hoy") : fechas.length ? fechaCorta(fechas[0]) + " – " + fechaCorta(fechas[fechas.length - 1]) : ""}</span></div>
@@ -3598,15 +3595,17 @@
         </section>` : ""}
         <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
         <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
-        <div class="chips">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<a class="chip ${filtro === k ? "sel" : ""}" href="${h(url({ f: k === "todo" ? "" : k }))}" style="text-decoration:none;display:inline-flex;align-items:center">${t}</a>`).join("")}</div>
+        <label class="campo">Tipo de actividad<select id="fTipo">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></label>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${grupos.length} actividad${grupos.length === 1 ? "" : "es"}</span><span>${propioL ? `${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b>` : ""}</span></div>` : ""}
         <div class="lista">${grupos.map(tarjetaG).join("") || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : filtro === "mo" ? "Aún no hay registros con mano de obra. Al registrar una actividad, llena personas y pago diario." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}</div>
         <details class="card"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
       </main>`, "lotes");
     $("#xls").addEventListener("click", () => exportarExcel(todos, `Costos_y_registros_${l.nombre.replace(/[^\w-]+/g, "_")}${desde || hasta ? "_" + (desde || "inicio") + "_a_" + (hasta || hoy()) : ""}.xlsx`, ha));
     const cambiarFechas = () => { const d0 = $("#fDesde").value, h0 = $("#fHasta").value; if (d0 && h0 && d0 > h0) { toast("La fecha «Desde» debe ser anterior a «Hasta»."); return; } mantenerScroll = window.scrollY; location.hash = url({ d: d0, h: h0 }); };
-    $$(".chips a.chip").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); mantenerScroll = window.scrollY; setTimeout(() => { mantenerScroll = null; }, 600); location.hash = a.getAttribute("href"); }));
-    $("#fDesde").addEventListener("change", cambiarFechas); $("#fHasta").addEventListener("change", cambiarFechas);
+    const irSin = (cambios) => { mantenerScroll = window.scrollY; setTimeout(() => { mantenerScroll = null; }, 600); location.hash = url(cambios); };
+    $("#fPer").addEventListener("change", (e) => irSin(e.target.value ? { p: "f" } : { p: "", d: "", h: "" }));
+    $("#fTipo").addEventListener("change", (e) => irSin({ f: e.target.value === "todo" ? "" : e.target.value }));
+    ["#fDesde", "#fHasta"].forEach((x) => { const e = $(x); if (e) e.addEventListener("change", cambiarFechas); });
     $$("[data-delg]").forEach((b) => b.addEventListener("click", async () => { const ids = b.dataset.delg.split(",");
       if (await UI.confirmar(`¿Eliminar esta actividad con sus ${ids.length} productos?`, { ok: "Eliminar", peligro: true })) { ids.forEach((x) => D.borrarRegistro(x)); vLote(id, q); } }));
     $$("[data-del]").forEach((b) => b.addEventListener("click", async () => { if (await UI.confirmar("¿Eliminar este registro?", { ok: "Eliminar", peligro: true })) { D.borrarRegistro(b.dataset.del); vLote(id, q); } }));
