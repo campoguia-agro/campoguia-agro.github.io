@@ -3818,7 +3818,7 @@
     if (ed) {
       Object.assign(st, { cargas: ed.cargas ? String(ed.cargas).replace(".", ",") : "", tipoEq: ed.equipo_carga || (eds.some((r) => /\/bomba/.test(r.unidad || "")) ? "bomba" : "tanque"), actividad: esMaq(ed.actividad) ? "Maquinaria y equipos" : ed.actividad || "Otra", clima: ed.clima || "", objetivo: ed.objetivo || "", aplicador: ed.aplicador || "",
         personas: ed.personas !== null && ed.personas !== undefined ? String(ed.personas) : "", pago: ed.pago_diario !== null && ed.pago_diario !== undefined ? String(ed.pago_diario) : "",
-        diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "", equipo: esMaq(ed.actividad) ? ed.producto_nombre || "" : "", costoMaq: esMaq(ed.actividad) && ed.costo !== null && ed.costo !== undefined ? String(ed.costo) : "", tipoGasto: esMaq(ed.actividad) ? ed.objetivo || "Mantenimiento" : undefined,
+        diasT: ed.dias_trabajo ? String(ed.dias_trabajo) : "1", labor: esLabor(ed.actividad) ? ed.producto_nombre || "" : "", equipo: esMaq(ed.actividad) ? ed.producto_nombre || "" : "", costoMaq: esMaq(ed.actividad) && ed.costo !== null && ed.costo !== undefined ? String(ed.costo) : "", tipoGasto: esMaq(ed.actividad) ? ed.objetivo || "Mantenimiento" : undefined, moMaq: esMaq(ed.actividad) && Number(ed.costo_mano_obra) > 0,
         lineas: eds.map((r) => ({ producto_id: r.producto_id, producto_nombre: r.producto_nombre || "", dosis: r.dosis, unidad: r.unidad || "", costo: r.costo !== null && r.costo !== undefined ? r.costo : "", manual: true })) });
     }
     let loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
@@ -3878,7 +3878,7 @@
           <div data-paso="2" style="display:contents"></div><div class="ag-paso2" data-paso="2">
           ${esMaq(st.actividad) ? `<label class="campo">¿Qué máquina o equipo?<input name="equipo" autocomplete="off" placeholder="Ej. Motoguadaña, bomba de mochila, motofumigadora" value="${h(st.equipo || "")}"></label>
           <div class="campo">Tipo de gasto<div class="chips">${["Compra", "Mantenimiento", "Reparación", "Combustible", "Repuestos"].map((t) => `<button type="button" class="chip ${(st.tipoGasto || "Mantenimiento") === t ? "sel" : ""}" data-tg="${t}">${t}</button>`).join("")}</div></div>
-          <label class="campo">Costo $<input name="costoMaq" inputmode="decimal" value="${h(st.costoMaq || "")}" placeholder="0,00"></label>` : lab ? `<label class="campo">¿Qué labor hiciste?<input name="labor" list="labores" autocomplete="off" placeholder="Ej. Poda, deshierbe, cosecha" value="${h(st.labor || "")}"></label>` : `
+          <label class="campo">Costo total $<input name="costoMaq" inputmode="decimal" value="${h(st.costoMaq || "")}" placeholder="0,00"><small>Si el taller te cobró todo en un solo pago, ponlo aquí.</small></label>` : lab ? `<label class="campo">¿Qué labor hiciste?<input name="labor" list="labores" autocomplete="off" placeholder="Ej. Poda, deshierbe, cosecha" value="${h(st.labor || "")}"></label>` : `
           ${esSacos(st.actividad) ? "" : `<div class="campo">¿Con qué aplicaste?<div class="seg" role="group" aria-label="Equipo">${[["tanque", "Tanque de " + L.fmt(TANQUE()) + " L"], ["bomba", "Bomba de " + L.fmt(BOMBA()) + " L"]].map(([k, t]) => `<button type="button" data-eq="${k}" class="${st.tipoEq === k ? "sel" : ""}" aria-pressed="${st.tipoEq === k}">${t}</button>`).join("")}</div></div>
           <label class="campo">${st.tipoEq === "bomba" ? "¿Cuántas bombas" : "¿Cuántos tanques"} aplicaste?<span class="unido"><input name="cargas" inputmode="decimal" value="${h(st.cargas || "")}" placeholder="Ej. 3"><span>${st.tipoEq}s</span></span><small>Con esto y la dosis se calculan el total usado y las fundas o envases.</small></label>`}
           <div class="etq">Productos aplicados</div>
@@ -3886,7 +3886,9 @@
           <button type="button" class="btn sec chico" id="masLinea">+ Agregar otro producto de la mezcla</button>`}
           </div>
           ${propio ? `<div class="card" data-paso="3" style="gap:10px">
-            <div class="fila"><b style="font-size:14px">Mano de obra</b><span class="mini">${lab ? "" : "Opcional"}</span></div>
+            <div class="fila"><b style="font-size:14px">Mano de obra</b><span class="mini">${lab && !esMaq(st.actividad) ? "" : "Opcional"}</span></div>
+            ${esMaq(st.actividad) ? `<div class="campo">¿Pagaste mano de obra aparte?<div class="seg" role="group" aria-label="Mano de obra aparte">${[["", "No"], ["si", "Sí"]].map(([k, t]) => `<button type="button" data-momaq="${k}" class="${(st.moMaq ? "si" : "") === k ? "sel" : ""}" aria-pressed="${(st.moMaq ? "si" : "") === k}">${t}</button>`).join("")}</div></div>` : ""}
+            <div id="moCampos" style="display:${esMaq(st.actividad) && !st.moMaq ? "none" : "flex"};flex-direction:column;gap:10px">
             <label class="campo">${lab ? "¿Quién trabajó?" : "¿Quién aplicó?"}<input name="aplicador" value="${h(st.aplicador !== undefined ? st.aplicador : S.get("ultimo_aplicador", ""))}" placeholder="Nombre o nombres"></label>
             <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
               <label class="campo">Personas<input name="personas" inputmode="numeric" value="${h(st.personas || "")}" placeholder="Ej. 2"></label>
@@ -3895,6 +3897,7 @@
             </div>
             <div class="fila" style="font-size:14px"><span>Costo de mano de obra</span><b id="costoMO">—</b></div>
             <small class="mini">Pago diario por persona. Si trabajaron medio día, pon 0,5 en días.</small>
+            </div>
           </div>
           <div class="campo" data-paso="3">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>` : ""}
           <label class="campo" data-paso="3">Observaciones<textarea name="obs" placeholder="Ej.: se vio menos daño en flores"></textarea></label>
@@ -3937,6 +3940,8 @@
         if (propioSel() !== antes) { leerLineas(); guardarCampos(); if (!propioSel() && esMaq(st.actividad)) st.actividad = "Fumigación planta"; pintarForm(); restaurarCampos(); return; }
         refrescarObjetivos(); });
       const pintarMO = () => { if (!f.personas) return; const c = L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value); $("#costoMO").textContent = c !== null ? dinero(c) : "—"; };
+      $$("[data-momaq]").forEach((b) => b.addEventListener("click", () => { st.moMaq = !!b.dataset.momaq; $("#moCampos").style.display = st.moMaq ? "flex" : "none";
+        $$("[data-momaq]").forEach((x) => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); }); }));
       if (f.personas) ["personas", "pago", "diasT"].forEach((k) => f[k].addEventListener("input", pintarMO)); pintarMO();
       $$("[data-clima]").forEach((b) => b.addEventListener("click", () => { st.clima = b.dataset.clima; $$("[data-clima]").forEach((x) => x.classList.toggle("sel", x === b)); }));
       // total, fundas y costo se recalculan sin importar en qué orden se llene el formulario
@@ -4003,12 +4008,12 @@
         if (esSacos(st.actividad)) lineas.forEach((x) => { if (String(x.costo || "").trim()) return; const p = porNombre(x.producto_nombre), c = Number(String(x.dosis || "").replace(",", "."));
           if (p && p.pvp && c > 0) x.costo = (Math.round((/kg/.test(x.unidad || "") && !/sacos/.test(x.unidad || "") ? c / 50 : c) * Number(p.pvp) * 100) / 100).toFixed(2); });
         if (!lab && !lineas.length && st.actividad !== "Otra") { err.textContent = "Escribe al menos un producto."; return; }
-        const conMO = !!f.personas, mo = conMO ? L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value) : null;
+        const conMO = !!f.personas && !(maq && !st.moMaq), mo = conMO ? L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value) : null;
         if (conMO && f.personas.value.trim() && mo === null) { err.textContent = "Para la mano de obra llena personas, pago diario y días con números."; return; }
         const n = (v) => (v === "" || v === undefined || v === null ? null : Number(String(v).replace(",", ".")));
         const dias = f.rec.checked ? parseInt(f.dias.value, 10) : null;
         if (conMO) { S.set("ultimo_aplicador", f.aplicador.value); if (f.pago.value.trim()) S.set("ultimo_pago", f.pago.value.trim()); } if (dias) S.set("ultimos_dias", dias);
-        const base = { lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: st.actividad, objetivo: f.objetivo.value.trim() || null, aplicador: conMO ? f.aplicador.value.trim() || null : null, clima: conMO ? st.clima : null, observaciones: f.obs.value.trim() || null };
+        const base = { lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: st.actividad, objetivo: f.objetivo.value.trim() || null, aplicador: conMO ? f.aplicador.value.trim() || null : null, clima: f.personas ? st.clima : null, observaciones: f.obs.value.trim() || null };
         if (f.cargas) { const nc = numTxt(f.cargas.value) || null; base.cargas = nc; base.equipo_carga = nc ? st.tipoEq : null; S.set("ultimo_equipo_carga", st.tipoEq); }
         else { base.cargas = null; base.equipo_carga = null; }
         const manoObra = !conMO ? { personas: null, pago_diario: null, dias_trabajo: null, costo_mano_obra: null } : mo !== null ? { personas: n(f.personas.value), pago_diario: n(f.pago.value), dias_trabajo: n(f.diasT.value) || 1, costo_mano_obra: mo } : {};
