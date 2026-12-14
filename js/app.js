@@ -454,6 +454,7 @@
     `<header class="barra"><a class="icono-btn" href="${h(atras || "#/")}" aria-label="Volver">${ic.atras}</a><div class="t">${sub ? `<small>${h(sub)}</small>` : ""}<strong>${h(titulo)}</strong></div></header>`;
   function nav(sel) {
     const it = [["#/", "Inicio", ic.casa, "inicio"], ...(esTecnico() ? [["#/portafolio", "Portafolio", ic.portafolio, "portafolio"]] : []), ["#/calcular", "Dosis", ic.calc, "calcular"], ["#/receta", esTecnico() ? "Recetar" : "Receta", ic.mezcla, "mezcla"], ["#/lotes", "Mis lotes", ic.lotes, "lotes"]];
+    if (op2Ag()) return `<nav class="nav nav-ag" aria-label="Principal">${[["#/", "Inicio", Iconos.inicio, "inicio"], ["#/registrar", "Anotar", Iconos.anotar, "anotar"], ["#/ayuda", "Problema", Iconos.problema, "ayuda"], ["#/cuentas", "Cuentas", Iconos.cuentas, "cuentas"], ["#/lotes", "Mi finca", Iconos.finca, "lotes"]].map(([href, t, i, k]) => `<a href="${href}" class="${sel === k ? "sel" : ""}" ${sel === k ? 'aria-current="page"' : ""}>${i}${t}</a>`).join("")}</nav>`;
     if (op2Ses()) return `<nav class="nav-op2" aria-label="Principal">${it.map(([href, t, i, k]) => `<a href="${href}" class="${sel === k ? "sel" : ""}" ${sel === k ? 'aria-current="page"' : `aria-label="${t}"`}>${i}${sel === k ? `<span>${t}</span>` : ""}</a>`).join("")}</nav>`;
     return `<nav class="nav" aria-label="Principal" style="grid-template-columns:repeat(${it.length},1fr)">${it.map(([href, t, i, k]) => `<a href="${href}" class="${sel === k ? "sel" : ""}" ${sel === k ? 'aria-current="page"' : ""}>${i}${t}</a>`).join("")}</nav>`;
   }
@@ -749,27 +750,148 @@
 
   // ------------------------------------------------------------ INICIO
   // Inicio del agricultor en la Opción 2: saludo, cultivos en círculos y «¿Qué necesitas hoy?»
+  // ------------------------------------------------------------ PANEL DEL AGRICULTOR
+  const IC = window.Iconos || {};
+  const COSECHA = "Cosecha y venta";
+  const UNIDADES_COSECHA = ["gaveta", "caja", "kilo", "quintal", "saco", "libra", "unidad"];
+  const plural = (u, n) => (n === 1 ? u : u === "unidad" ? "unidades" : u === "quintal" ? "quintales" : u + "s");
+  const icoCult = (cid) => ICONO_CULTIVO[cid] || IC.general || ic.hoja;
+  const ACT_AG = [["Fumigación planta", "Fumigar planta"], ["Fumigación suelo", "Fumigar suelo"], ["Fertilización al suelo", "Abonar el suelo"], ["Fertilización foliar", "Abono foliar"],
+    ["Herbicida", "Herbicida"], ["Labor cultural", "Labor o jornal"], ["Enmienda", "Enmienda"], ["Maquinaria y equipos", "Máquinas"], ["Otra", "Otra"]];
+  const nombreCorto = () => String((D.sesion.perfil || {}).nombres || "").split(" ")[0];
+  const cabAg = (titulo, sub, extra) => `<header class="ag-cab"><div class="t">${sub ? `<small>${sub}</small>` : ""}<h1>${titulo}</h1></div>${extra || ""}<a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>`;
+  const tileAg = (href, icono, titulo, sub, cls) => `<a class="ag-tile ${cls || ""}" href="${href}">${icono}<b>${titulo}</b>${sub ? `<small>${sub}</small>` : ""}</a>`;
+
   function vInicioOp2() {
     const perfil = D.sesion.perfil, online = navigator.onLine !== false, pend = D.hayPendientes();
-    const al = L.alertas(D.registros(), D.lotes(), hoy()).slice(0, 2), nombre = (perfil.nombres || "").split(" ")[0], c = cultivo(ui.cultivo) || {};
-    const OPS = [["Mi cultivo tiene un problema", ic.buscar, ""], ["¿Qué le pongo esta semana?", ic.asis || ic.alerta, "#/asesoria"], ["Calcular una dosis", ic.calc, "#/calcular"], ["Anotar lo que hice", ic.editar, "#/registrar"]];
-    const op = 0; // las opciones con enlace llevan directo a su pestaña; solo «Mi cultivo tiene un problema» se queda en Inicio con el buscador
-    pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()} <i class="op2-punto ${online ? (pend ? "env" : "") : "off"}" title="${online ? (pend ? "Enviando…" : "En línea") : "Sin conexión"}"></i></span><b>${h(nombre)}</b></div>
+    const lotes = D.lotes(), regs = D.registros(), h0 = hoy(), al = L.alertas(regs, lotes, h0);
+    const c = cultivo(ui.cultivo) || cultivos()[0] || {};
+    const ha = lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0);
+    const mes = L.cuentas(regs.filter((r) => String(r.fecha).slice(0, 7) === h0.slice(0, 7))), anio = L.cuentas(regs.filter((r) => String(r.fecha).slice(0, 4) === h0.slice(0, 4)));
+    const car = al.filter((a) => a.tipo === "carencia"), toca = al.filter((a) => a.tipo === "recordatorio")[0];
+    pintar(`<header class="op2-hola"><img src="icons/logo-app.png" alt="" width="46" height="46"><div class="t"><span>${saludoOp2()} <i class="op2-punto ${online ? (pend ? "env" : "") : "off"}"></i></span><b>${h(nombreCorto())}</b></div>
         <a class="op2-redondo wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener" aria-label="WhatsApp a mi asesor">${ic.wa}</a>
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
-      <div class="op2-cultivos" role="group" aria-label="Mi cultivo">${cultivos().map((x) => `<button type="button" data-c2="${h(x.id)}" class="${x.id === ui.cultivo ? "sel" : ""}" aria-pressed="${x.id === ui.cultivo}"><span>${ICONO_CULTIVO[x.id] || ic.hoja}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}</div>
       <main class="cont op2-cont">
-        ${al.map((a) => `<a href="#/lotes" class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${h(a.lote)}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></a>`).join("")}
+        ${lotes.length ? `<a class="ag-resumen" href="#/lotes">${IC.finca}<span><b>Mi finca</b><small>${lotes.length} lote${lotes.length === 1 ? "" : "s"}${ha ? " · " + L.fmt(ha) + " ha" : ""}</small></span>${ic.flecha}</a>`
+        : `<a class="ag-resumen vacia" href="#/lotes?nuevo=1">${IC.finca}<span><b>Empieza aquí: crea tu primer lote</b><small>Así puedes anotar gastos y ventas</small></span>${ic.flecha}</a>`}
+        ${car.map((a) => `<a href="#/lotes" class="op2-alerta rojo"><b>${h(a.lote)}: no cosechar</b><span>Espera hasta el ${fechaCorta(a.fecha)}</span></a>`).join("")}
+        ${toca ? `<a class="ag-hoy" href="#/lote/${h(toca.lote_id)}?v=prox">${IC.actividad(toca.actividad)}<span><small>${toca.dias === 0 ? "HOY TOCA" : toca.dias > 0 ? "TOCA EN " + toca.dias + (toca.dias === 1 ? " DÍA" : " DÍAS") : "ATRASADA"}</small><b>${h(toca.actividad)}</b><i>${h(toca.lote)}${toca.producto ? " · " + h(toca.producto) : ""}</i></span>${ic.flecha}</a>` : ""}
+        <a class="ag-plata" href="#/cuentas"><div><small>Gastado este mes</small><b>${dinero(mes.gasto)}</b></div><div><small>${anio.ingreso ? (anio.ganancia >= 0 ? "Ganancia del año" : "Falta recuperar") : "Ventas del año"}</small><b class="${anio.ingreso && anio.ganancia < 0 ? "neg" : "pos"}">${anio.ingreso ? dinero(Math.abs(anio.ganancia)) : "Anotar"}</b></div></a>
         ${cardInstalar()}
-        <h1 class="op2-pregunta">¿Qué necesitas hoy?</h1>
-        <div class="op2-ops" role="radiogroup" aria-label="¿Qué necesitas hoy?">${OPS.map(([t, i2], k) => `<button type="button" role="radio" aria-checked="${k === op}" data-op="${k}" class="${k === op ? "sel" : ""}"><span class="ico">${i2}</span><b>${h(t)}</b><span class="chk">${ic.check}</span></button>`).join("")}</div>
-        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Ej. lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
-        ${c.id ? `<a class="op2-manual" href="#/cultivo/${h(c.id)}"><span>${ICONO_CULTIVO[c.id] || ic.hoja}</span><b>Manual de ${h(c.nombre)}</b><small>${(I.problemas[c.id] || []).length} temas</small>${ic.flecha}</a>` : ""}
+        <div class="ag-grid">
+          ${tileAg("#/registrar", IC.anotar, "Anotar lo que hice", "Gastos y cosecha", "dest")}
+          ${tileAg("#/ayuda", IC.problema, "Tengo un problema", "Plagas y enfermedades", "dest")}
+          ${tileAg("#/cuentas", IC.cuentas, "Mis cuentas", "Cuánto gasto y gano")}
+          ${tileAg("#/lotes", IC.finca, "Mi finca", "Lotes y actividades")}
+        </div>
+        ${c.id ? `<a class="ag-resumen" href="#/cultivo/${h(c.id)}">${IC.manual}<span><b>Manual de mi cultivo</b><small>${h(c.nombre)} · ${(I.problemas[c.id] || []).length} temas</small></span>${ic.flecha}</a>` : ""}
+        ${cultivos().length > 1 ? `<div class="op2-cultivos ag-cults" role="group" aria-label="Mi cultivo">${cultivos().map((x) => `<button type="button" data-c2="${h(x.id)}" class="${x.id === c.id ? "sel" : ""}" aria-pressed="${x.id === c.id}"><span>${icoCult(x.id)}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}</div>` : ""}
+        <div class="ag-grid tres">
+          ${tileAg("#/calcular", IC.fumigar, "Calcular dosis", "")}
+          ${tileAg("#/asesoria", IC.plan, "¿Qué le pongo?", "")}
+          ${tileAg("#/receta", IC.foliar, "Mi mezcla", "")}
+        </div>
       </main>`, "inicio");
-    $$("[data-c2]").forEach((b) => b.addEventListener("click", () => { ui.cultivo = b.dataset.c2; guardarUI(); vInicioOp2(); }));
-    $$("[data-op]").forEach((b) => b.addEventListener("click", () => { const k = Number(b.dataset.op); if (OPS[k][2]) { location.hash = OPS[k][2]; return; } const i2 = $("#consulta"); if (i2) i2.focus(); }));
+    $$("[data-c2]").forEach((b) => b.addEventListener("click", () => { ui.cultivo = b.dataset.c2; guardarUI(); const y = window.scrollY; vInicioOp2(); window.scrollTo(0, y); }));
+  }
+
+  // Tengo un problema: cultivo → tipo de problema (con foto) → ficha con productos y dosis
+  let ayudaTipo = null;
+  const TEMAS_AG = [["plaga", "Plagas", "Insectos y ácaros"], ["enfermedad", "Enfermedades", "Manchas, pudriciones"], ["maleza", "Malezas", "Monte y hierbas"], ["nutricion", "Nutrición", "Amarillamiento, falta de abono"]];
+  function vAyuda() {
+    const perfil = D.sesion.perfil, c = cultivo(ui.cultivo) || cultivos()[0] || {}, todos = I.problemas[c.id] || [];
+    const lista = ayudaTipo ? todos.filter((p) => p.tipo === ayudaTipo) : [];
+    pintar(`${cabAg("Tengo un problema", "Elige tu cultivo y lo que ves")}
+      <div class="op2-cultivos" role="group" aria-label="Cultivo">${cultivos().map((x) => `<button type="button" data-c3="${h(x.id)}" class="${x.id === c.id ? "sel" : ""}" aria-pressed="${x.id === c.id}"><span>${icoCult(x.id)}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}</div>
+      <main class="cont op2-cont">
+        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
+        <div class="ag-grid">${TEMAS_AG.map(([k, t, s]) => `<button type="button" data-tema="${k}" class="ag-tile ${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
+        ${ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : `<span class="ag-mini">${IC[p.tipo] || IC.general}</span>`}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`).join("") || `<div class="vacio">Todavía no hay fichas de este tema.</div>`}</div>` : ""}
+        <a class="ag-resumen" href="#/asesoria">${IC.plan}<span><b>¿Qué le pongo esta semana?</b><small>4 preguntas y te recomienda</small></span>${ic.flecha}</a>
+        <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
+      </main>`, "ayuda");
+    $$("[data-c3]").forEach((b) => b.addEventListener("click", () => { ui.cultivo = b.dataset.c3; guardarUI(); vAyuda(); }));
+    $$("[data-tema]").forEach((b) => b.addEventListener("click", () => { ayudaTipo = ayudaTipo === b.dataset.tema ? null : b.dataset.tema; vAyuda(); const t = $("#temas"); if (t) t.scrollIntoView({ block: "nearest" }); }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
+
+  // Cosecha y venta: lo que entra, para saber si se gana
+  function vCosecha(q) {
+    const lotes = D.lotes();
+    if (!lotes.length) { toast("Primero crea un lote"); location.hash = "#/lotes?nuevo=1"; return; }
+    const ed = q.editar ? D.registros().find((r) => r.id === q.editar) : null;
+    const loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
+    let uni = (ed && ed.cantidad_unidad) || S.get("ultima_unidad_cosecha", "gaveta");
+    const v = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
+    pintar(`${barra(ed ? "Editar cosecha" : "Cosecha y venta", "Anota lo que sacaste y vendiste", "#/")}
+      <form class="cont" id="fc" novalidate>
+        <div class="ag-cab-ico">${IC.cosecha}</div>
+        <div class="grid2"><label class="campo">Lote<select name="lote"><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${l.id === loteSel ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
+        <label class="campo">Fecha<input name="fecha" type="date" value="${h(ed ? ed.fecha : hoy())}" max="${hoy()}"></label></div>
+        <div class="campo">¿En qué mides tu cosecha?<div class="chips">${UNIDADES_COSECHA.map((u) => `<button type="button" class="chip ${uni === u ? "sel" : ""}" data-uni="${u}" aria-pressed="${uni === u}">${u}</button>`).join("")}</div></div>
+        <div class="grid2"><label class="campo">¿Cuánto cosechaste?<input name="cantidad" inputmode="decimal" value="${h(v(ed && ed.cantidad))}" placeholder="Ej. 12"></label>
+        <label class="campo"><span id="lblPrecio">Precio por ${uni} $</span><input name="precio" inputmode="decimal" value="${h(ed && ed.cantidad && ed.ingreso ? v(Math.round((ed.ingreso / ed.cantidad) * 100) / 100) : "")}" placeholder="0,00"></label></div>
+        <div class="ag-total"><span>Total de la venta</span><b id="totalVenta">—</b></div>
+        <details class="card" ${ed && ed.costo_mano_obra ? "open" : ""}><summary>¿Pagaste jornales para cosechar?</summary>
+          <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px"><label class="campo">Personas<input name="personas" inputmode="numeric" value="${h(v(ed && ed.personas))}"></label>
+          <label class="campo">Pago diario $<input name="pago" inputmode="decimal" value="${h(ed ? v(ed.pago_diario) : S.get("ultimo_pago", ""))}"></label>
+          <label class="campo">Días<input name="diasT" inputmode="decimal" value="${h(v((ed && ed.dias_trabajo) || 1))}"></label></div></details>
+        <label class="campo">Observaciones<textarea name="obs" placeholder="Ej.: se vendió en Puyo">${h((ed && ed.observaciones) || "")}</textarea></label>
+        <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
+        <button class="btn op2-grande" type="submit">${ed ? "Guardar cambios" : "Guardar cosecha"}</button>
+      </form>`, "anotar");
+    const f = $("#fc");
+    const total = () => { const c = numTxt(f.cantidad.value), p = numTxt(f.precio.value); return c && p ? Math.round(c * p * 100) / 100 : null; };
+    const pintarT = () => { const t = total(); $("#totalVenta").textContent = t === null ? "—" : dinero(t); };
+    f.cantidad.addEventListener("input", pintarT); f.precio.addEventListener("input", pintarT); pintarT();
+    $$("[data-uni]").forEach((b) => b.addEventListener("click", () => { uni = b.dataset.uni; $$("[data-uni]").forEach((x) => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); }); $("#lblPrecio").textContent = "Precio por " + uni + " $"; }));
+    f.addEventListener("submit", (e) => {
+      e.preventDefault(); const err = $("#err");
+      if (!f.lote.value) { err.textContent = "Elige el lote."; return; }
+      if (!numTxt(f.cantidad.value)) { err.textContent = "Escribe cuánto cosechaste."; return; }
+      const mo = f.personas.value.trim() ? L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value) : null;
+      if (f.personas.value.trim() && mo === null) { err.textContent = "Para los jornales llena personas, pago diario y días."; return; }
+      S.set("ultima_unidad_cosecha", uni);
+      const id = ed ? ed.id : nuevoId();
+      D.guardarRegistros([Object.assign({}, ed || {}, { id, grupo: (ed && ed.grupo) || nuevoId(), lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: COSECHA,
+        producto_nombre: "Cosecha", cantidad: numTxt(f.cantidad.value), cantidad_unidad: uni, ingreso: total(), costo: null,
+        personas: mo === null ? null : numTxt(f.personas.value), pago_diario: mo === null ? null : numTxt(f.pago.value), dias_trabajo: mo === null ? null : numTxt(f.diasT.value) || 1, costo_mano_obra: mo,
+        observaciones: f.obs.value.trim() || null, borrado: false })]);
+      toast("Cosecha guardada"); location.hash = "#/cuentas";
+    });
+  }
+
+  // Mis cuentas: gasto, ventas, ganancia y costo por unidad
+  let cuPer = "anio", cuLote = "";
+  function vCuentas() {
+    const lotes = D.lotes(), h0 = hoy(), l = lotes.find((x) => x.id === cuLote) || null;
+    const corte = cuPer === "mes" ? h0.slice(0, 7) : cuPer === "anio" ? h0.slice(0, 4) : "";
+    const regs = D.registros().filter((r) => (!l || r.lote_id === l.id) && String(r.fecha).startsWith(corte));
+    const q = L.cuentas(regs), rc = L.resumenCostos(regs), max = Math.max(q.gasto, q.ingreso, 1);
+    const acts = Object.entries(rc.por).filter(([, v]) => v.costo > 0).sort((a, b) => b[1].costo - a[1].costo);
+    const cos = Object.entries(q.unidades);
+    pintar(`${cabAg("Mis cuentas", "Cuánto gasto y cuánto gano", `<span class="ag-cab-ic">${IC.cuentas}</span>`)}
+      <main class="cont op2-cont">
+        <div class="chips">${[["mes", "Este mes"], ["anio", "Este año"], ["todo", "Todo"]].map(([k, t]) => `<button type="button" class="chip ${cuPer === k ? "sel" : ""}" data-per="${k}">${t}</button>`).join("")}</div>
+        ${lotes.length > 1 ? `<div class="chips"><button type="button" class="chip ${!l ? "sel" : ""}" data-cl="">Toda la finca</button>${lotes.map((x) => `<button type="button" class="chip ${l && l.id === x.id ? "sel" : ""}" data-cl="${h(x.id)}">${h(x.nombre)}</button>`).join("")}</div>` : ""}
+        <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? "Vas ganando" : "Te falta recuperar") : "Has gastado"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
+        <section class="card" style="gap:8px">
+          <div class="ag-barra"><span>${IC.cosecha}Ventas</span><i><s class="v" style="width:${(q.ingreso / max) * 100}%"></s></i><b>${dinero(q.ingreso)}</b></div>
+          <div class="ag-barra"><span>${IC.abono}Gastos</span><i><s class="g" style="width:${(q.gasto / max) * 100}%"></s></i><b>${dinero(q.gasto)}</b></div>
+        </section>
+        ${q.costoUnidad !== null ? `<div class="ag-grid"><div class="ag-dato"><small>Te cuesta producir 1 ${h(q.unidad)}</small><b>${dinero(q.costoUnidad)}</b></div><div class="ag-dato"><small>Vendes 1 ${h(q.unidad)} en</small><b>${q.precioUnidad === null ? "—" : dinero(q.precioUnidad)}</b></div></div>` : ""}
+        ${cos.length ? `<span class="mini">Cosechado: ${h(cos.map(([u, v]) => L.fmt(v.cantidad) + " " + plural(u, v.cantidad)).join(" y "))}</span>` : `<div class="aviso azul">${ic.alerta}<div>Anota tu cosecha para saber cuánto ganas y cuánto te cuesta producir.</div></div>`}
+        <a class="btn op2-grande" href="#/cosecha${l ? "?lote=" + encodeURIComponent(l.id) : ""}">${ic.mas}Anotar cosecha o venta</a>
+        <div class="op2-sec"><span>¿En qué se fue la plata?</span></div>
+        <section class="card" style="gap:10px">${acts.map(([k, v]) => `<div class="ag-gasto">${IC.actividad(k)}<div><span><b>${h(k)}</b><em>${dinero(v.costo)} · ${L.fmt((v.costo / rc.total) * 100, 0)} %</em></span><i><s style="width:${(v.costo / rc.total) * 100}%"></s></i></div></div>`).join("") || `<span class="mini">Sin gastos en este periodo.</span>`}
+          ${rc.mano_obra ? `<span class="mini">De ese total, mano de obra: <b>${dinero(rc.mano_obra)}</b></span>` : ""}</section>
+      </main>`, "cuentas");
+    $$("[data-per]").forEach((b) => b.addEventListener("click", () => { cuPer = b.dataset.per; vCuentas(); }));
+    $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { cuLote = b.dataset.cl; vCuentas(); }));
+  }
+  const edadCultivo = (l) => { if (!l.fecha_siembra) return ""; const m = Math.floor(L.diasEntre(l.fecha_siembra, hoy()) / 30.44); return m < 0 ? "" : m < 1 ? "recién sembrado" : m < 24 ? m + (m === 1 ? " mes" : " meses") : Math.floor(m / 12) + " años"; };
+
   // Inicio del técnico en la Opción 2: agricultores en círculos y «¿Qué vas a hacer hoy?»
   const agrSel = () => { const ags = agricultoresTec().filter((a) => a.nombre); return ags.find((a) => sinTilde(a.nombre) === ui.agrSel) || ags[0] || null; };
   function vInicioOp2Tec() {
@@ -968,19 +1090,19 @@
     pintar(`${barra(c.nombre, "Manual técnico del cultivo", "#/")}
       <main class="cont">
         <div class="grid2">
-          ${boton("#/plan/" + h(cid), ic.escudo, "Plan sanitario", "Qué aplicar en cada fase", tienePlan)}
-          ${boton("#/fertilizacion/" + h(cid), ic.gota, "Plan de fertilización", "Suelo, foliar y enmiendas", tieneFert)}
+          ${boton("#/plan/" + h(cid), op2Ag() ? `<span class="ag-manual-bt">${Iconos.plan}</span>` : ic.escudo, "Plan sanitario", "Qué aplicar en cada fase", tienePlan)}
+          ${boton("#/fertilizacion/" + h(cid), op2Ag() ? `<span class="ag-manual-bt">${Iconos.abono}</span>` : ic.gota, "Plan de fertilización", "Suelo, foliar y enmiendas", tieneFert)}
         </div>
         <div class="etq" style="margin-top:4px">Información del cultivo, problemas y su manejo</div>
-        <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${t}</button>`).join("")}</div>
+        <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${op2Ag() ? Iconos[k] : ""}${t}</button>`).join("")}</div>
         <label class="campo"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar en el manual…"></label>
-        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
+        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
       </main>`, "inicio");
     $$("[data-t]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY; ui.tipo = b.dataset.t; guardarUI(); vCultivo(cid); window.scrollTo(0, y); }));
     $("#buscar").addEventListener("input", (e) => {
       const q = e.target.value.trim();
       if (q) { // buscar en todos los temas del cultivo, sin importar tildes ni errores de escritura
-        const fila = (p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h((TIPOS.find((t) => t[0] === p.tipo) || [])[1] || "")} · ${h(p.descripcion || "")}</span></div>${ic.flecha}</a>`;
+        const fila = (p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h((TIPOS.find((t) => t[0] === p.tipo) || [])[1] || "")} · ${h(p.descripcion || "")}</span></div>${ic.flecha}</a>`;
         const hallados = todos.filter((p) => L.coincideTexto(q, p.nombre + " " + (p.descripcion || "") + " " + (p.clasificacion || "")));
         if (hallados.length) { $("#probs").innerHTML = hallados.map(fila).join(""); return; }
         if (q.length < 3) { $("#probs").innerHTML = `<div class="vacio">Sin resultados.</div>`; return; }
@@ -3099,6 +3221,7 @@
       <label class="campo">Nombre del lote<input name="nombre" required value="${h(lo.nombre || "Lote " + ((tecL && pr.agr ? D.lotes().filter((x) => sinTilde(agrLote(x)) === sinTilde(pr.agr)).length : D.lotes().length) + 1))}"></label>
       <div class="grid2"><div class="campo busca-prod"><label for="loteCult">Cultivo</label><input id="loteCult" name="cultivo_txt" autocomplete="off" placeholder="Escribe el cultivo" value="${h(cTxt)}"><div id="sugLoteC" class="sugerencias" hidden></div></div>
       <label class="campo">Etapa actual<select name="etapa_txt"><option value="">—</option>${ETAPAS_LOTE.map((e) => `<option ${etTxt === e ? "selected" : ""}>${e}</option>`).join("")}</select></label></div>
+      <label class="campo">Fecha de siembra (opcional)<input name="fecha_siembra" type="date" value="${h(lo.fecha_siembra || "")}" max="${hoy()}"></label>
       <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${(lo.provincia || (l ? "" : per.provincia)) === x ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
       <label class="campo">Sector<input name="sector" value="${h(lo.sector || (l ? "" : per.sector || ""))}" placeholder="Ej. San José"></label></div>
       <div class="grid2"><label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(lo.hectareas !== undefined && lo.hectareas !== null ? lo.hectareas : "")}"></label>
@@ -3146,7 +3269,7 @@
       const etx = f.etapa_txt.value, k = ETAPAS_LOTE.indexOf(etx), lst = cm ? I.etapasLote[cm.id] || [] : [];
       const lote = D.guardarLote(Object.assign({}, l || {}, gps, { nombre: f.nombre.value.trim() || "Lote", cultivo_id: cm ? cm.id : null, cultivo_texto: txt || null,
         etapa_txt: etx || null, etapa_id: k >= 0 && lst.length ? Number(lst[Math.min(k, lst.length - 1)].id) : null, provincia: f.provincia.value || null, sector: f.sector.value.trim() || null,
-        hectareas: haV, plantas: phaV && haV ? Math.round(phaV * haV) : null }, agr));
+        hectareas: haV, plantas: phaV && haV ? Math.round(phaV * haV) : null, fecha_siembra: f.fecha_siembra.value || null }, agr));
       toast("Lote guardado"); despues(lote);
     });
     const c = $("#cancelar"); if (c) c.addEventListener("click", () => despues(null));
@@ -3166,21 +3289,24 @@
     const prox = ultimasActividades(rl).filter((r) => r.proxima_fecha).map((r) => ({ r, dias: L.diasEntre(hoy(), r.proxima_fecha), cada: L.diasEntre(r.fecha, r.proxima_fecha) })).sort((a, b) => a.dias - b.dias);
     const colG = (a) => { const g = L.grupoActividad ? L.grupoActividad(a) : ""; return g === "fertilizacion" ? "suelo" : g === "fumigacion" ? "fum" : "lab"; };
     const alL = al.filter((a) => a.lote_id === l.id && a.tipo === "carencia");
-    pintar(`<header class="op2-cab"><h1>Mis lotes</h1><a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
+    pintar(`${cabAg("Mi finca", lotes.length + " lote" + (lotes.length === 1 ? "" : "s"), `<span class="ag-cab-ic">${Iconos.finca}</span>`)}
       <div class="op2-lotes" role="group" aria-label="Elegir lote">${lotes.map((x) => { const cx = cultivo(x.cultivo_id); return `<button type="button" data-lsel="${h(x.id)}" class="${x.id === l.id ? "sel" : ""}" aria-pressed="${x.id === l.id}"><span>${cx && ICONO_CULTIVO[cx.id] ? ICONO_CULTIVO[cx.id] : ic.hoja}</span>${h(x.nombre)}</button>`; }).join("")}
         <a href="#/lotes?nuevo=1" class="op2-nuevo" aria-label="Nuevo lote">${ic.mas}</a></div>
       <main class="cont op2-cont">
         ${deslizable(l.id, `<a class="op2-hero" href="#/lote/${h(l.id)}"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span>
-          <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>invertido</span>${Number(l.plantas) > 0 ? `<span><b>${L.fmt(Number(l.plantas), 0)}</b>plantas</span>` : ""}</div></a>`)}
+          <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}${edadCultivo(l) ? " · " + edadCultivo(l) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>invertido</span>${Number(l.plantas) > 0 ? `<span><b>${L.fmt(Number(l.plantas), 0)}</b>plantas</span>` : ""}</div></a>`)}
         <span class="desl-pista">Desliza el lote a la izquierda para eliminarlo</span>
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
+        ${c ? `<div class="ag-grid tres">${tileAg("#/plan/" + h(c.id), Iconos.plan, "Plan sanitario", "")}${tileAg("#/fertilizacion/" + h(c.id), Iconos.abono, "Plan de abono", "")}${tileAg("#/cultivo/" + h(c.id), Iconos.manual, "Manual", "")}</div>` : ""}
         <div class="op2-sec"><span>Próximas actividades</span>${prox.length ? `<a href="#/lote/${h(l.id)}?v=prox">Ver todas</a>` : ""}</div>
-        <div class="op2-lista">${prox.slice(0, 3).map(({ r, dias, cada }) => `<a class="op2-item" href="#/lote/${h(l.id)}?v=prox"><span class="op2-num ${colG(r.actividad)}">${h(String(r.actividad || "?").slice(0, 2))}</span><div class="tx"><b>${h(r.actividad)}${L.grupoActividad(r.actividad) === "labor" && r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b><span>${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""}</span></div><span class="pill ${dias < 0 ? "claro-ambar" : dias === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></a>`).join("") || `<div class="vacio">Sin actividades programadas. Marca «Recordarme la próxima» al anotar una actividad.</div>`}</div>
+        <div class="op2-lista">${prox.slice(0, 3).map(({ r, dias, cada }) => `<a class="op2-item" href="#/lote/${h(l.id)}?v=prox"><span class="op2-num ag">${Iconos.actividad(r.actividad)}</span><div class="tx"><b>${h(r.actividad)}${L.grupoActividad(r.actividad) === "labor" && r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b><span>${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""}</span></div><span class="pill ${dias < 0 ? "claro-ambar" : dias === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></a>`).join("") || `<div class="vacio">Sin actividades programadas. Marca «Recordarme la próxima» al anotar una actividad.</div>`}</div>
         <div class="op2-sec"><span>Últimos registros</span>${grupos.length ? `<a href="#/lote/${h(l.id)}">Ver todo y costos</a>` : ""}</div>
         <div class="op2-lista">${grupos.slice(0, 3).map((g) => { const r0 = g.r[0], prods = g.r.map((x) => x.producto_nombre).filter(Boolean).slice(0, 2).join(" + "), cg = colG(r0.actividad);
-          return `<a class="op2-item" href="#/lote/${h(l.id)}"><span class="op2-num ${cg}">${h(String(r0.actividad || "?").slice(0, 2))}</span><div class="tx"><b>${h(r0.actividad)}</b><span>${h([prods, cargasDe(g.r), fechaCorta(r0.fecha)].filter(Boolean).join(" · "))}</span></div><b class="op2-dosis">${dinero(L.resumenCostos(g.r).total)}</b></a>`; }).join("") || `<div class="vacio">Aún no anotas actividades en este lote.</div>`}</div>
+          return `<a class="op2-item" href="#/lote/${h(l.id)}"><span class="op2-num ag">${Iconos.actividad(r0.actividad)}</span><div class="tx"><b>${h(r0.actividad)}</b><span>${h([prods, cargasDe(g.r), fechaCorta(r0.fecha)].filter(Boolean).join(" · "))}</span></div><b class="op2-dosis">${r0.actividad === COSECHA && r0.ingreso ? "+" + dinero(r0.ingreso) : dinero(L.resumenCostos(g.r).total)}</b></a>`; }).join("") || `<div class="vacio">Aún no anotas actividades en este lote.</div>`}</div>
         <a class="btn op2-grande" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a>
+        <a class="btn sec op2-grande" href="#/cosecha?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar cosecha o venta</a>
       </main>`, "lotes");
+    $$('a[href^="#/plan/"],a[href^="#/fertilizacion/"]').forEach((a) => a.addEventListener("click", () => { if (l.etapa_id && c) { ui.cultivo = c.id; ui.etapa[c.id] = l.etapa_id; guardarUI(); } }));
     $$("[data-lsel]").forEach((b) => b.addEventListener("click", () => { ui.loteSel = b.dataset.lsel; guardarUI(); vLotesOp2(); }));
     activarDeslizar(() => { ui.loteSel = null; guardarUI(); router(); });
   }
@@ -3308,6 +3434,7 @@
       Personas: vacio(r.personas), "Pago diario $": vacio(r.pago_diario), "Días trabajados": vacio(r.costo_mano_obra ? r.dias_trabajo || 1 : ""),
       "Costo insumos $": vacio(r.costo), "Costo mano de obra $": vacio(r.costo_mano_obra), "Costo total $": Math.round(((Number(r.costo) || 0) + (Number(r.costo_mano_obra) || 0)) * 100) / 100,
       "Carencia hasta": r.carencia_hasta || "", "Próxima aplicación": r.proxima_fecha || "", Observaciones: r.observaciones || "",
+      "Cantidad cosechada": vacio(r.cantidad), "Unidad cosecha": r.cantidad_unidad || "", "Venta $": vacio(r.ingreso),
       "Ubicación lote": lote(r.lote_id).latitud ? mapaURL(lote(r.lote_id).latitud, lote(r.lote_id).longitud) : "" }));
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(filas);
@@ -3416,6 +3543,13 @@
         <div class="fila" style="justify-content:flex-end;gap:8px"><a class="btn sec chico" href="#/registrar?editar=${encodeURIComponent(r0.id)}">Editar</a><button class="btn peligro chico" data-delg="${h(rs.map((r) => r.id).join(","))}">Eliminar</button></div>
       </div>`; };
     const tarjeta = (r) => {
+      if (r.actividad === COSECHA) return `<div class="card" style="gap:4px">
+        <div class="fila"><span style="font-size:12px;font-weight:700;color:var(--verde);text-transform:uppercase">Cosecha · ${fechaCorta(r.fecha)}</span><b style="color:var(--verde)">${r.ingreso ? "+" + dinero(r.ingreso) : ""}</b></div>
+        <b style="font-size:14.5px">${h(L.fmt(Number(r.cantidad)))} ${h(plural(r.cantidad_unidad || "unidad", Number(r.cantidad)))}</b>
+        ${r.costo_mano_obra ? `<span class="mini">Jornales: ${dinero(r.costo_mano_obra)}</span>` : ""}
+        ${r.observaciones ? `<span class="mini">“${h(r.observaciones)}”</span>` : ""}
+        <div class="fila" style="justify-content:flex-end;gap:8px">${esTecnico() ? "" : `<a class="btn sec chico" href="#/cosecha?editar=${encodeURIComponent(r.id)}">Editar</a>`}<button class="btn peligro chico" data-del="${h(r.id)}">Eliminar</button></div>
+      </div>`;
       const ci = Number(r.costo) || 0, cm = Number(r.costo_mano_obra) || 0, monto = filtro === "mo" ? cm : ci + cm;
       const esLabor = L.grupoActividad(r.actividad) === "labor";
       return `<div class="card" style="gap:4px">
@@ -3610,19 +3744,30 @@
           ${propioSel() ? `<label class="campo">Precio $<input data-k="presPrecio" inputmode="decimal" value="${h(x.presPrecio || "")}" placeholder="0,00"></label>` : ""}</div>`}`;
     }
     let primera = true;
+    const pasos = op2Ag() && !ed; let paso = 1;
+    function irPaso(n, subir) {
+      paso = Math.min(3, Math.max(1, n));
+      $$("#fr [data-paso]").forEach((e) => { e.hidden = pasos && Number(e.dataset.paso) !== paso; });
+      $$("[data-ir]").forEach((b) => { const k = Number(b.dataset.ir); b.classList.toggle("hecho", k <= paso); b.classList.toggle("act", k === paso); });
+      const at = $("#pAtras"), sg = $("#pSig"), gd = $("#fr button[type=submit]");
+      if (at) { at.hidden = paso === 1; sg.hidden = paso === 3; gd.hidden = paso !== 3; }
+      if (subir) window.scrollTo(0, 0);
+    }
     function pintarForm() {
       const y0 = window.scrollY, lab = esLabor(st.actividad) || esMaq(st.actividad), propio = propioSel();
       const acts = propio ? ACTIVIDADES : ACTIVIDADES.filter((a) => !esMaq(a));
       pintar(`${barra(ed ? "Editar registro" : "Nuevo registro", "Actividades y costos de la finca", volver)}
         <form class="cont" id="fr" novalidate>
+          ${pasos ? `<div class="ag-pasos">${["¿Qué hiciste?", lab ? "Detalle" : "¿Qué usaste?", "Guardar"].map((t, i) => `<button type="button" data-ir="${i + 1}"><i></i>${t}</button>`).join("")}</div>` : ""}
           <datalist id="lista-productos">${(I.c.productos || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${h(p.nombre)}">`).join("")}</datalist>
           <datalist id="unidades"><option value="cc/bomba"><option value="g/bomba"><option value="cc/tanque"><option value="g/tanque"><option value="g/planta"><option value="kg/ha"><option value="L/ha"></datalist>
           <datalist id="labores">${LABORES.map((x) => `<option value="${h(x)}">`).join("")}</datalist>
-          <div class="grid2"><label class="campo">Lote<select name="lote" required><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${l.id === loteSel ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
+          <div class="grid2" data-paso="1"><label class="campo">Lote<select name="lote" required><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${l.id === loteSel ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
           <label class="campo">Fecha<input name="fecha" type="date" value="${hoy()}" max="${hoy()}" required></label></div>
-          <div class="campo">Actividad<div class="chips" role="group" aria-label="Actividad">${acts.concat(acts.includes(st.actividad) ? [] : [st.actividad]).map((a) => `<button type="button" class="chip ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${h(a)}</button>`).join("")}</div></div>
-          <label class="campo">Objetivo de la ${lab ? "labor" : "aplicación"}<input name="objetivo" list="objetivos" autocomplete="off" value="${h(st.objetivo || "")}" placeholder="${lab ? "Ej. Sanidad del cultivo" : L.grupoActividad(st.actividad) === "fertilizacion" ? "Ej. Floración" : "Ej. Control de avispas"}"><small>Opcional. Escribe para qué la hiciste.</small></label>
+          <div class="campo" data-paso="1">${pasos ? "Toca lo que hiciste" : "Actividad"}${op2Ag() ? `<div class="ag-acts" role="group" aria-label="Actividad">${ACT_AG.filter(([a]) => acts.includes(a) || a === st.actividad).map(([a, t]) => `<button type="button" class="chip ag-tile ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${Iconos.actividad(a)}${h(t)}</button>`).join("")}${ed ? "" : `<a class="ag-tile" href="#/cosecha${loteSel ? "?lote=" + encodeURIComponent(loteSel) : ""}">${Iconos.cosecha}Cosecha y venta</a>`}</div>` : `<div class="chips" role="group" aria-label="Actividad">${acts.concat(acts.includes(st.actividad) ? [] : [st.actividad]).map((a) => `<button type="button" class="chip ${st.actividad === a ? "sel" : ""}" data-act="${h(a)}" aria-pressed="${st.actividad === a}">${h(a)}</button>`).join("")}</div>`}</div>
+          <label class="campo" data-paso="3">Objetivo de la ${lab ? "labor" : "aplicación"}<input name="objetivo" list="objetivos" autocomplete="off" value="${h(st.objetivo || "")}" placeholder="${lab ? "Ej. Sanidad del cultivo" : L.grupoActividad(st.actividad) === "fertilizacion" ? "Ej. Floración" : "Ej. Control de avispas"}"><small>Opcional. Escribe para qué la hiciste.</small></label>
           <datalist id="objetivos">${objetivosPara(st.actividad, loteSel).map((x) => `<option value="${h(x)}">`).join("")}</datalist>
+          <div data-paso="2" style="display:contents"></div><div class="ag-paso2" data-paso="2">
           ${esMaq(st.actividad) ? `<label class="campo">¿Qué máquina o equipo?<input name="equipo" autocomplete="off" placeholder="Ej. Motoguadaña, bomba de mochila, motofumigadora" value="${h(st.equipo || "")}"></label>
           <div class="campo">Tipo de gasto<div class="chips">${["Compra", "Mantenimiento", "Reparación", "Combustible", "Repuestos"].map((t) => `<button type="button" class="chip ${(st.tipoGasto || "Mantenimiento") === t ? "sel" : ""}" data-tg="${t}">${t}</button>`).join("")}</div></div>
           <label class="campo">Costo $<input name="costoMaq" inputmode="decimal" value="${h(st.costoMaq || "")}" placeholder="0,00"></label>` : lab ? `<label class="campo">¿Qué labor hiciste?<input name="labor" list="labores" autocomplete="off" placeholder="Ej. Poda, deshierbe, cosecha" value="${h(st.labor || "")}"></label>` : `
@@ -3631,7 +3776,8 @@
           <div class="etq">Productos aplicados</div>
           <div class="lista" id="lineas">${st.lineas.map(linea).join("")}</div>
           <button type="button" class="btn sec chico" id="masLinea">+ Agregar otro producto de la mezcla</button>`}
-          ${propio ? `<div class="card" style="gap:10px">
+          </div>
+          ${propio ? `<div class="card" data-paso="3" style="gap:10px">
             <div class="fila"><b style="font-size:14px">Mano de obra</b><span class="mini">${lab ? "" : "Opcional"}</span></div>
             <label class="campo">${lab ? "¿Quién trabajó?" : "¿Quién aplicó?"}<input name="aplicador" value="${h(st.aplicador !== undefined ? st.aplicador : S.get("ultimo_aplicador", ""))}" placeholder="Nombre o nombres"></label>
             <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -3642,16 +3788,23 @@
             <div class="fila" style="font-size:14px"><span>Costo de mano de obra</span><b id="costoMO">—</b></div>
             <small class="mini">Pago diario por persona. Si trabajaron medio día, pon 0,5 en días.</small>
           </div>
-          <div class="campo">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>` : ""}
-          <label class="campo">Observaciones<textarea name="obs" placeholder="Ej.: se vio menos daño en flores"></textarea></label>
-          <div class="card"><label class="fila" style="font-weight:600;font-size:14px">Recordarme la próxima ${lab ? "labor" : "aplicación"}<input type="checkbox" name="rec" checked style="width:24px;height:24px;accent-color:var(--verde)"></label>
+          <div class="campo" data-paso="3">${lab ? "Clima" : "Clima al aplicar"}<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLIMAS.map((c) => `<button type="button" class="chip ${st.clima === c ? "sel" : ""}" data-clima="${c}" aria-pressed="${st.clima === c}" style="padding:8px 2px;font-size:13px">${c}</button>`).join("")}</div></div>` : ""}
+          <label class="campo" data-paso="3">Observaciones<textarea name="obs" placeholder="Ej.: se vio menos daño en flores"></textarea></label>
+          <div class="card" data-paso="3"><label class="fila" style="font-weight:600;font-size:14px">Recordarme la próxima ${lab ? "labor" : "aplicación"}<input type="checkbox" name="rec" checked style="width:24px;height:24px;accent-color:var(--verde)"></label>
             <label class="campo">En cuántos días<span class="unido"><input name="dias" inputmode="numeric" value="${h(S.get("ultimos_dias", 7))}"><span>días</span></span></label>
             <label class="campo">Avisarme en el teléfono<select name="antes">${ANTES.map(([v, t]) => `<option value="${v}" ${(ed ? avisoDe(ed.id) : String(S.get("ultimo_antes", "1"))) === v ? "selected" : ""}>${t}</option>`).join("")}</select><small>Te llega una notificación cuando abras la app ese día. Permite las notificaciones cuando el teléfono te lo pida.</small></label></div>
           <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
+          ${pasos ? `<div class="ag-botones"><button type="button" class="btn sec" id="pAtras">Atrás</button><button type="button" class="btn" id="pSig">Siguiente</button></div>` : ""}
           <button class="btn" type="submit">${ed ? "Guardar cambios" : "Guardar registro"}</button>
-        </form>`, "lotes");
+        </form>`, op2Ag() ? "anotar" : "lotes");
       if (!primera) window.scrollTo(0, y0); primera = false; // al agregar o quitar productos la pantalla no salta
       conectarForm();
+      if (pasos) {
+        $$("[data-ir]").forEach((b) => b.addEventListener("click", () => irPaso(Number(b.dataset.ir), true)));
+        $("#pAtras").addEventListener("click", () => irPaso(paso - 1, true));
+        $("#pSig").addEventListener("click", () => { if (!$("#fr").lote.value) { $("#err").textContent = "Elige el lote."; return; } $("#err").textContent = ""; irPaso(paso + 1, true); });
+        irPaso(paso);
+      }
     }
     function leerLineas() {
       $$("#lineas [data-l]").forEach((card) => { const i = Number(card.dataset.l); $$("[data-k]", card).forEach((el) => { st.lineas[i][el.dataset.k] = el.value; }); });
@@ -3715,6 +3868,7 @@
       });
       f.addEventListener("submit", (e) => {
         e.preventDefault(); leerLineas();
+        if (pasos && paso < 3) { $("#pSig").click(); return; }
         const err = $("#err");
         if (!f.lote.value) { err.textContent = "Elige el lote."; return; }
         st.lineas.forEach((x) => { const p = porNombre(x.producto_nombre); x.producto_id = p ? p.id : null; });
@@ -3917,6 +4071,9 @@
       case "lotes": return vLotes(q);
       case "lote": return vLote(seg[1], q);
       case "registrar": return vRegistrar(q);
+      case "ayuda": return esTecnico() ? vNoEncontrado() : vAyuda();
+      case "cuentas": return esTecnico() ? vNoEncontrado() : vCuentas();
+      case "cosecha": return esTecnico() ? vNoEncontrado() : vCosecha(q);
       case "visita": return vVisita(q);
       case "perfil": return vPerfil();
       default: return vNoEncontrado();

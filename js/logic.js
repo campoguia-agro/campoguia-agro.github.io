@@ -368,6 +368,19 @@
     return { total: r2(insumos + mano), insumos: r2(insumos), mano_obra: r2(mano), jornales: r2(jornales), por };
   }
 
+  /** Cuentas del agricultor: gastos (insumos + mano de obra), ventas, ganancia y costo por unidad cosechada */
+  function cuentas(registros) {
+    const gasto = resumenCostos(registros).total; let ingreso = 0; const u = {};
+    registros.forEach((r) => {
+      if (r.borrado) return;
+      ingreso += num(r.ingreso) || 0;
+      const c = num(r.cantidad); if (c) { const k = r.cantidad_unidad || "unidad"; u[k] = u[k] || { cantidad: 0, ingreso: 0 }; u[k].cantidad += c; u[k].ingreso += num(r.ingreso) || 0; }
+    });
+    const claves = Object.keys(u), una = claves.length === 1 ? claves[0] : null; // costo por unidad solo si todo se anotó en la misma
+    return { gasto, ingreso: r2(ingreso), ganancia: r2(ingreso - gasto), unidades: u, unidad: una,
+      cantidad: una ? r2(u[una].cantidad) : null, costoUnidad: una && gasto ? r2(gasto / u[una].cantidad) : null, precioUnidad: una && u[una].ingreso ? r2(u[una].ingreso / u[una].cantidad) : null };
+  }
+
   /** Alertas de carencia y recordatorios para hoy */
   function alertas(registros, lotes, hoyISO) {
     const out = [];
@@ -1131,7 +1144,7 @@
       .map((x) => x.p);
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
-    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
+    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
     distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
