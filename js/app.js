@@ -1118,7 +1118,7 @@
     const vistos = new Set(), tipo = fam.id === "frac" ? "enfermedad" : "plaga";
     const probs = fam.id === "hrac" ? [] : (I.c.problemas || []).filter((p) => p.tipo === tipo && usosDeProblema(p).length && !/amplio espectro|desinfecc/i.test(p.nombre) && !vistos.has(sinTilde(p.nombre)) && vistos.add(sinTilde(p.nombre))).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const prob = /^p:/.test(est.uso) ? probs.find((p) => "p:" + p.id === est.uso) : null;
-    const usos = prob ? usosDeProblema(prob) : est.uso && !/^p:/.test(est.uso) ? [est.uso] : [];
+    let usos = prob ? usosDeProblema(prob) : est.uso && !/^p:/.test(est.uso) ? [est.uso] : [];
     const movs = Object.keys(G.mov).filter((m) => fam.grupos.some((x) => x.mov.includes(m)));
     const opt = (v, t, s) => `<option value="${h(v)}" ${s === v ? "selected" : ""}>${h(t)}</option>`;
     pintar(`${barra("Grupos químicos", "Ingredientes activos y modo de acción", "#/consultas")}
@@ -1128,26 +1128,33 @@
         <label class="campo">¿Qué quieres controlar?<select id="grUso">${opt("", "Todo", est.uso)}<optgroup label="Por tipo">${fam.usos.map(([k, t]) => opt(k, t, est.uso)).join("")}</optgroup>${probs.length ? `<optgroup label="Problema del manual">${probs.map((p) => opt("p:" + p.id, p.nombre, est.uso)).join("")}</optgroup>` : ""}</select></label>
         <label class="campo">¿Cómo actúa?<select id="grMov">${opt("", "Cualquier forma", est.mov)}${movs.map((m) => opt(m, G.mov[m], est.mov)).join("")}</select></label>
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
-        ${prob ? `<span class="mini"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
+        ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
         <span class="mini" id="grInfo"></span>
         <div id="grLista" style="display:flex;flex-direction:column;gap:8px"></div>
         <span class="mini">Usos y formas de acción orientativos; varían según el ingrediente. Manda la etiqueta del producto. Fuentes: FRAC, IRAC y HRAC.</span>
       </main>`, "consultas");
     const dibujar = () => {
       const t = sinTilde(est.txt).trim();
-      const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: fam.id, cod: normCod(fam.id, t) } : null) : null;
+      // al escribir se busca en FRAC, IRAC y HRAC a la vez (salvo que después se elija un filtro)
+      const global = !!t && !est.uso && !est.mov;
+      const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: "", cod: t } : null) : null;
       const sin = t.length >= 4 ? [...new Set(SINONIMOS.filter(([re]) => re.test(t)).flatMap((x) => x[1].split(" ")))] : [];
-      const coincide = (f, x) => { if (!t) return true;
-        if (cb) return cb.fam === f.id && (!cb.cod || coincideCod(normCod(f.id, x.cod), cb) || normCod(f.id, x.cod) === cb.cod);
+      const propio = (f, x) => { if (!t) return true;
+        if (cb) { const c = normCod(f.id, x.cod); if (cb.fam && cb.fam !== f.id) return false; if (!cb.cod) return true; const b = cb.fam ? cb : { fam: f.id, cod: normCod(f.id, cb.cod) }; return c === b.cod || coincideCod(c, b); }
         if (sin.length) return x.usos.some((u) => sin.includes(u));
         return sinTilde([x.cod, x.nombre, x.sitio, x.ia, x.mov.map((m) => G.mov[m]).join(" "), prodGrupo(f.id, x.cod).map((p) => p.nombre).join(" ")].join(" ")).includes(t); };
-      const filtra = (f) => f.grupos.filter((x) => coincide(f, x) && (!usos.length || f.id !== fam.id || x.usos.some((u) => usos.includes(u))) && (!est.mov || x.mov.includes(est.mov)) && (!est.solo || prodGrupo(f.id, x.cod).length));
-      let lista = filtra(fam), otra = null;
-      if (!lista.length && t) { otra = G.familias.find((f) => f.id !== fam.id && filtra(f).length) || null; }
+      // ingrediente escrito como en el producto: en las mezclas se toma solo el grupo que corresponde a ese ingrediente
+      const porIngrediente = (f, x) => prodGrupo(f.id, x.cod).some((p) => { const ias = String(p.ingrediente_activo || "").split("+"), cods = codigosProd(p), c = normCod(f.id, x.cod);
+        return ias.some((ia, k) => ia.trim() && coincideBusqueda(t, sinTilde(ia)) && (ias.length !== cods.length || coincideCod(cods[k], { fam: f.id, cod: c }))); });
+      const fams = global ? G.familias : [fam];
+      const hayPropio = !t || cb || G.familias.some((f) => f.grupos.some((x) => propio(f, x)));
+      const coincide = (f, x) => (hayPropio ? propio(f, x) : porIngrediente(f, x));
+      const lista = fams.flatMap((f) => f.grupos.filter((x) => coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u))) && (!est.mov || x.mov.includes(est.mov)) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
       const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
-      $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos");
-      $("#grLista").innerHTML = lista.map((x) => { const prods = prodGrupo(fam.id, x.cod), k = fam.id + x.cod;
-        return `<details class="card gr-item" data-k="${h(k)}" ${grAbiertos.has(k) ? "open" : ""}><summary><span class="gr-cod ${fam.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(x.nombre)}</b><small>${h(x.ia.split(", ").slice(0, 3).join(", "))}</small></span>${prods.length ? `<span class="pill verde">${prods.length}</span>` : ""}</summary>
+      $$("[data-fam]").forEach((b) => { const s = !global && b.dataset.fam === fam.id; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
+      $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "");
+      $("#grLista").innerHTML = lista.map(({ f: fam, x }) => { const prods = prodGrupo(fam.id, x.cod), k = fam.id + x.cod;
+        return `<details class="card gr-item" data-k="${h(k)}" ${grAbiertos.has(k) ? "open" : ""}><summary><span class="gr-cod ${fam.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(x.nombre)}</b><small>${global ? h(fam.titulo) + " · " : ""}${h(x.ia.split(", ").slice(0, 3).join(", "))}</small></span>${prods.length ? `<span class="pill verde">${prods.length}</span>` : ""}</summary>
           <div class="gr-det">
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
@@ -1156,16 +1163,18 @@
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`; }).join("")
-        || `<div class="vacio">${otra ? `No hay en ${fam.titulo}. <button type="button" class="enlace" data-ir-fam="${otra.id}">Ver resultados en ${otra.titulo}</button>` : "Ningún grupo coincide. Cambia los filtros."}</div>`;
+        || `<div class="vacio">${t ? "Ningún grupo coincide con lo que escribiste." : "Ningún grupo coincide. Cambia los filtros."}</div>`;
       $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
-      const o = $("[data-ir-fam]"); if (o) o.addEventListener("click", () => { Object.assign(est, { fam: o.dataset.irFam, uso: "", mov: "" }); guardarUI(); vGrupos(); });
     };
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vGrupos(); window.scrollTo(0, y); };
-    $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "" })));
+    $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "", txt: "" })));
     $("#grUso").addEventListener("change", (e) => re({ uso: e.target.value }));
     $("#grMov").addEventListener("change", (e) => re({ mov: e.target.value }));
     $("#grSolo").addEventListener("change", (e) => re({ solo: e.target.checked }));
-    let tq; $("#grTxt").addEventListener("input", (e) => { clearTimeout(tq); est.txt = e.target.value; guardarUI(); tq = setTimeout(() => { if ($("#grLista")) dibujar(); }, 200); });
+    let tq; $("#grTxt").addEventListener("input", (e) => { clearTimeout(tq);
+      // al escribir, los filtros vuelven a «todo»
+      Object.assign(est, { txt: e.target.value, uso: "", mov: "", solo: false }); $("#grUso").value = ""; $("#grMov").value = ""; $("#grSolo").checked = false; usos = []; const n = $("#grNota"); if (n) n.remove();
+      guardarUI(); tq = setTimeout(() => { if ($("#grLista")) dibujar(); }, 200); });
     dibujar();
   }
 
