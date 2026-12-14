@@ -136,11 +136,13 @@
       ],
     },
     otros_productos: {
-      tabla: "otros_productos", titulo: "Otras marcas", ayuda: "Productos que no son del portafolio y que los agricultores escribieron como su última aplicación. Completa el ingrediente activo y el grupo FRAC / IRAC de los pendientes para que la asesoría rápida no repita el grupo. Se envían a la app al guardar (no hace falta publicar).",
+      tabla: "otros_productos", titulo: "Otras marcas", ayuda: "Productos de otras marcas ingresados por agricultores y técnicos. Puedes corregir sus datos, presentación y precio, agregar o eliminar. Se envían a la app al guardar (no hace falta publicar).",
       buscar: (r) => r.nombre + " " + (r.ingrediente_activo || "") + " " + (r.grupo || "") + " " + (r.empresa || ""),
       filtro: { campo: "estado", etiqueta: "Estado", opciones: () => [["pendiente", "Pendiente"], ["completo", "Completo"]] },
       columnas: [["Producto", (r) => `<b>${h(r.nombre)}</b>${r.empresa ? `<br><span class="mini">${h(r.empresa)}</span>` : ""}`], ["Ingrediente activo", (r) => r.ingrediente_activo ? h(r.ingrediente_activo) : `<span class="pill ambar">Falta</span>`],
-        ["Grupo / fórmula", (r) => r.tipo === "fertilizante" ? `Fertilizante ${h([r.n, r.p2o5, r.k2o].map((v) => v ?? 0).join("-"))}${r.precio_saco ? " · $" + h(r.precio_saco) : ""}` : r.grupo ? h(r.grupo) : r.ingrediente_activo && window.OtrasMarcas ? `<span class="mini">Sugerido: ${h(window.OtrasMarcas.grupoDeIA(r.ingrediente_activo) || "—")}</span>` : "—"], ["Veces", (r) => h(r.veces || 1) + (r.tipo !== "fertilizante" && !r.ingrediente_activo ? `<br><a class="mini" target="_blank" rel="noopener" href="${h("https://www.google.com/search?q=" + encodeURIComponent(r.nombre + " ingrediente activo"))}" onclick="event.stopPropagation()">Buscar I.A. en internet</a>` : "")], ["Estado", (r) => `<span class="pill ${r.estado === "completo" ? "verde" : "ambar"}">${h(r.estado || "pendiente")}</span>`]],
+        ["Grupo / fórmula", (r) => r.tipo === "fertilizante" ? `Fertilizante ${h([r.n, r.p2o5, r.k2o].map((v) => v ?? 0).join("-"))}${r.precio_saco ? " · $" + h(r.precio_saco) : ""}` : r.grupo ? h(r.grupo) : r.ingrediente_activo && window.OtrasMarcas ? `<span class="mini">Sugerido: ${h(window.OtrasMarcas.grupoDeIA(r.ingrediente_activo) || "—")}</span>` : "—"], ["Presentación y precio", (r) => { const esF = r.tipo === "fertilizante", cant = esF ? (r.kg_saco ? "Saco " + h(r.kg_saco) + " kg" : "") : r.contenido ? h(r.contenido) + " " + h(r.contenido_unidad || "cc") : "", pr = esF ? r.precio_saco : r.pvp;
+          return cant || pr ? `${cant || "—"}<br>${pr ? "<b>$" + h(Number(pr).toFixed(2)) + "</b>" : '<span class="pill ambar">Sin precio</span>'}` : '<span class="pill ambar">Falta</span>'; }],
+        ["Ingresado por", (r) => { const a = (DB.agricultores || []).find((x) => x.id === r.reportado_por); return a ? `${h(a.nombres)}<br><span class="mini">${a.rol === "tecnico" ? "Técnico" : "Agricultor"}</span>` : "—"; }], ["Veces", (r) => h(r.veces || 1) + (r.tipo !== "fertilizante" && !r.ingrediente_activo ? `<br><a class="mini" target="_blank" rel="noopener" href="${h("https://www.google.com/search?q=" + encodeURIComponent(r.nombre + " ingrediente activo"))}" onclick="event.stopPropagation()">Buscar I.A. en internet</a>` : "")], ["Estado", (r) => `<span class="pill ${r.estado === "completo" ? "verde" : "ambar"}">${h(r.estado || "pendiente")}</span>`]],
       campos: [
         { k: "nombre", t: "Nombre comercial", req: true },
         { k: "ingrediente_activo", t: "Ingrediente activo", ayuda: "Como dice la etiqueta. Ej. TEBUCONAZOL + TRIFLOXISTROBIN" },
@@ -148,6 +150,9 @@
         { k: "categoria", t: "Categoría", ayuda: "Fungicida, Insecticida, Herbicida…" },
         { k: "empresa", t: "Empresa / marca" },
         { k: "tipo", t: "Tipo", tipo: "select", opciones: () => [["agroquimico", "Agroquímico"], ["fertilizante", "Fertilizante"]], req: true },
+        { k: "contenido", t: "Presentación: contenido del envase o funda", tipo: "num", ayuda: "En gramos o cc: 1 kg = 1000 g, 1 L = 1000 cc. Ej. 500" },
+        { k: "contenido_unidad", t: "Medida del contenido", tipo: "select", opciones: () => [["g", "g"], ["cc", "cc"]], vacio: true },
+        { k: "pvp", t: "Precio del envase o funda $", tipo: "num", ayuda: "Solo agroquímicos. En fertilizantes usa «Precio del saco»." },
         { k: "n", t: "Fertilizante: N %", tipo: "num" }, { k: "p2o5", t: "P₂O₅ %", tipo: "num" }, { k: "k2o", t: "K₂O %", tipo: "num" },
         { k: "otros_nutrientes", t: "Otros nutrientes" }, { k: "kg_saco", t: "Saco de (kg)", tipo: "num" }, { k: "precio_saco", t: "Precio del saco $", tipo: "num" },
         { k: "estado", t: "Estado", tipo: "select", opciones: () => [["pendiente", "Pendiente"], ["completo", "Completo"]], req: true },
@@ -396,6 +401,7 @@
         const i = arr.findIndex((x) => String(x.id) === String(guardada.id));
         if (i < 0) arr.push(guardada); else arr[i] = Object.assign({}, arr[i], guardada);
         if (antesRecs) { const msg = await reubicarAlternativas(antesRecs, guardada); if (msg) { marcarCambio(); toast(msg); cerrar(); return; } }
+        if (sec.tabla === "otros_productos") { toast("Guardado. Los celulares lo reciben al tener señal."); cerrar(); return; }
         marcarCambio(); toast("Guardado. Recuerda publicar."); cerrar();
       } catch (er) { $("#err").textContent = er.message; b.disabled = false; }
     });
@@ -735,6 +741,7 @@
     const [ruta, qs] = location.hash.slice(1).split("?");
     const q = Object.fromEntries(new URLSearchParams(qs || ""));
     const k = ruta || "resumen";
+    if (k === "otros_productos" && !DB.agricultores) { cargarSeguimiento().catch(() => { DB.agricultores = []; }).then(router); return; }
     if (SECCIONES[k]) return vSeccion(k, q);
     if (k === "ajustes") return vAjustes();
     if (k === "agricultores") return vAgricultores(q);
