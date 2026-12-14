@@ -104,6 +104,8 @@
     registrarReceta: (token, p) => rpc("app_registrar_receta", { p_token: token || null, p }),
     misRecetas: (token) => rpc("app_mis_recetas", { p_token: token }),
     borrarReceta: (token, uid) => rpc("app_borrar_receta", { p_token: token, p_uid: uid }),
+    estadoReceta: (token, uid, estado) => rpc("app_estado_receta", { p_token: token, p_uid: uid, p_estado: estado }),
+    estadosRecetas: (token) => rpc("app_estados_recetas", { p_token: token }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
     miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
@@ -189,6 +191,8 @@
     async otrosProductos() { return Store.get("demo_otros", []).filter((x) => x.tipo !== "fertilizante" || Number(x.n) || Number(x.p2o5) || Number(x.k2o)); },
     async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); if (p.uid && l.some((x) => x.uid === p.uid)) return;
       const db = demoDB(); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString(), agricultor_id: db.sesiones[token] || null }, p)); Store.set("demo_recetas", l); },
+    async estadoReceta() {},
+    async estadosRecetas() { return Store.get("recetas_estado", {}); },
     async misRecetas(token) { const db = demoDB(), id = db.sesiones[token]; return Store.get("demo_recetas", []).filter((x) => x.agricultor_id === id && x.datos).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); },
     async reportarProducto(token, p) {
       const l = Store.get("demo_otros", []), n = String(p.nombre || "").trim().toLowerCase(); let x = l.find((y) => y.nombre.toLowerCase() === n);
@@ -268,6 +272,24 @@
       const ya = new Set(srv.map((x) => x.uid)), pend = Store.get("recetas_pend", []).map((x) => x.uid);
       const todas = srv.concat(loc.filter((x) => !ya.has(x.uid) && pend.includes(x.uid))).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
       Store.set("recetas_hist", todas.slice(0, 150)); return todas;
+    },
+    // seguimiento de recetas: "" enviada, "aplicada" o "resultado"; sin señal queda pendiente
+    estadoReceta(uid) { return Store.get("recetas_estado", {})[uid] || ""; },
+    marcarReceta(uid, estado) {
+      const e = Store.get("recetas_estado", {}); e[uid] = estado; Store.set("recetas_estado", e);
+      const pend = Store.get("recetas_estado_pend", {}); pend[uid] = estado; Store.set("recetas_estado_pend", pend);
+      return this.cargarEstadosRecetas();
+    },
+    async cargarEstadosRecetas() {
+      if (!this.sesion) return false;
+      const antes = JSON.stringify(Store.get("recetas_estado", {}));
+      try {
+        const pend = Store.get("recetas_estado_pend", {});
+        for (const [uid, est] of Object.entries(pend)) { await B.estadoReceta(this.sesion.token, uid, est); const p = Store.get("recetas_estado_pend", {}); if (p[uid] === est) { delete p[uid]; Store.set("recetas_estado_pend", p); } }
+        const srv = await B.estadosRecetas(this.sesion.token);
+        Store.set("recetas_estado", Object.assign({}, srv || {}, Store.get("recetas_estado_pend", {})));
+      } catch (e) { return false; }
+      return antes !== JSON.stringify(Store.get("recetas_estado", {}));
     },
     registrarReceta(p) {
       if (p.datos && p.uid) { const h = Store.get("recetas_hist", []).filter((x) => x.uid !== p.uid);
