@@ -1307,6 +1307,48 @@
     }
     return bloques.length ? `<div class="mini" style="margin-top:6px;color:var(--verde)"><b>En el portafolio</b></div>` + bloques.join("") : "";
   }
+  // técnico: resultado de una plaga o enfermedad: ficha, grupos químicos del más al menos eficiente, luego productos del
+  // portafolio en ese orden; multisitios aparte, rotación y enlaces a los manuales
+  const movTxt = (p) => [...new Set(propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c && CAT_IA[c.k] ? CAT_IA[c.k][1] : ""; }).filter(Boolean))].join(" + ");
+  function consultaTec(q, r, manual, botones) {
+    const nomC = (id) => (cultivo(id) || {}).nombre || id;
+    const pr0 = r.problemas[0] || null, plaga = L.CLASES[r.clase.clase].tipo === "plaga", cod = plaga ? "IRAC" : "FRAC";
+    const hongo = !plaga && r.clase.clase !== "Bacteria", esM = (g) => hongo && /^FRAC M/.test(g.c || "");
+    const propios = pr0 ? L.gruposDelProblema(pr0) : [];
+    const gf = (propios.length ? propios : r.clase.grupos).filter((g) => !esM(g));
+    const ter = q.charAt(0).toUpperCase() + q.slice(1);
+    const recs = pr0 ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id) && !(hongo && multiProd(P(x.producto_id)))) : [];
+    const usados = new Set(recs.map((x) => String(x.producto_id)));
+    const ajeno = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
+    const resto = L.rankearPorClase({ clase: r.clase.clase, grupos: gf }, I.c.productos || []).map((x) => x.p)
+      .filter((p) => !usados.has(String(p.id)) && !ajeno(p) && !(hongo && multiProd(p)));
+    // una sola lista por eficiencia del grupo químico (tenga o no dosis); el orden del manual solo desempata
+    const pos = new Map(gf.map((g, i) => [g.c || g.n, i]));
+    const efi = (p) => L.coincideGrupos(p, gf).map((g) => pos.get(g.c || g.n)).sort((x, y) => x - y);
+    const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
+      .map((x) => Object.assign(x, { e: efi(x.p) }))
+      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || x.m - y.m);
+    const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p);
+      return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
+        <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
+        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span></div>${ic.flecha}</a>`; };
+    const grupo = (g, i) => `<div class="card" style="gap:4px;padding:8px 10px"><div><i class="gf-n">${i + 1}</i>${g.c ? `<b>${h(g.c)}</b> · ` : ""}${h(g.n)}</div>
+      ${g.c ? L.mecanismos(g.c).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item">${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("") : ""}</div>`;
+    const aparte = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajeno(p)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
+    const tit = (t) => `<div class="mini" style="margin-top:8px;color:var(--verde)"><b>${t}</b></div>`;
+    const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
+    const gr = gf.map(grupo), pf = lista.map((x, i) => fila(x, i + 1)), mf = aparte.map((p) => fila({ p, rec: null }));
+    const claseTxt = r.clase.clase === "Bacteria" ? "Bacteria" : (plaga ? "Plaga " : "Hongo ") + (plaga ? r.clase.clase.toLowerCase() : r.clase.clase);
+    return `<div class="card ficha-clase" style="gap:4px"><b>«${h(ter)}» · ${h(claseTxt)}</b><span class="mini">${h((pr0 && pr0.como_actua) || L.CLASES[r.clase.clase].resumen)}</span>
+        ${pr0 && pr0.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr0.ciclo)}</span>` : ""}<span class="mini">${h(L.CLASES[r.clase.clase].control)}</span></div>
+      ${tit(`Grupos químicos ${cod}, del más eficiente (1) al menos`)}${gr.slice(0, 5).join("")}${mas(gr, 5, "Ver más grupos")}
+      ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
+      ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
+      ${notaRotacion({ tipo: plaga ? "plaga" : "enfermedad", ciclo: pr0 && pr0.ciclo })}
+      <span class="mini">${recs.length ? "Los marcados «del manual» traen la dosis del manual de " + h(nomC(pr0.cultivo_id)) + ". " : ""}Confirma la dosis para tu cultivo en la etiqueta.</span>
+      ${pr0 ? tit("En nuestros manuales") + manual(r.problemas.slice(0, 4)) + (r.relacionados.length ? tit("También relacionado") + manual(r.relacionados.slice(0, 3)) : "")
+        : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>No tenemos información específica en los manuales${r.relacionados.length ? "; estos son similares:" : "."}</div></div>${manual(r.relacionados.slice(0, 3))}${botones()}`}`;
+  }
   function pintarConsulta(q) {
     const box = $("#consultaRes"); if (!box) return;
     q = String(q || "").trim();
@@ -1342,14 +1384,14 @@
       const recs0 = documentado ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id)) : [];
       const listaManual = recs0.map((x, i) => { const p = P(x.producto_id); vistosC.add(String(p.id));
         return item("#/calcular?p=" + p.id + (x.dosis_min !== null && x.dosis_min !== undefined ? "&d=" + x.dosis_min : ""), `${i + 1}. ${p.nombre}`, [i === 0 ? "Recomendado" : "Alternativa " + i, p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
+      if (tec) { box.innerHTML = consultaTec(q, r, manual, botones); conectarVol(() => pintarConsulta(q)); return; }
       const claseTxt = r.clase.clase === "Bacteria" ? "es una <b>bacteria</b>" : esEnf ? `es un hongo <b>${h(r.clase.clase)}</b>` : `es una plaga <b>${h(r.clase.clase.toLowerCase())}</b>`;
       box.innerHTML = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Por su clasificación, <b>«${h(ter)}»</b> ${claseTxt}. Estos productos de nuestro portafolio pueden servir, del más eficiente (1) al menos:</div></div>
         ${listaManual || prodsClase(5) || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}
         <span class="mini">Confirma la dosis para tu cultivo en la etiqueta o con tu asesor.</span>
         ${documentado
           ? `<div class="mini" style="margin-top:4px"><b>En nuestros manuales</b></div>${manual(r.problemas.slice(0, 4))}${r.relacionados.length ? `<div class="mini"><b>También relacionado</b></div>${manual(r.relacionados.slice(0, 3))}` : ""}`
-          : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>No tenemos información específica de «${h(ter)}» en los manuales${r.relacionados.length ? ", pero tenemos estos similares:" : "."}</div></div>${manual(r.relacionados.slice(0, 3))}${botones()}`}
-        ${tec ? buscarProductosTec(q, vistosC) : ""}`;
+          : `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>No tenemos información específica de «${h(ter)}» en los manuales${r.relacionados.length ? ", pero tenemos estos similares:" : "."}</div></div>${manual(r.relacionados.slice(0, 3))}${botones()}`}`;
       return;
     }
     if (r.relacionados.length) html += `<div class="mini" style="margin-top:4px"><b>${r.problemas.length ? "También relacionado" : r.clase ? "Del mismo tipo (" + h(nomClase) + ") en nuestros manuales" : "Relacionado en nuestros manuales"}</b></div>` +
