@@ -548,10 +548,50 @@
   }
   const conectarMenu = () => { const b = $("[data-menu]"); if (b) b.addEventListener("click", abrirMenuManuales); };
   window.addEventListener("hashchange", () => { const m = document.getElementById("menuLat"); if (m) m.remove(); });
+  // ------------------------------------------------------------ VOLVER
+  // recorrido dentro de la app: la flecha regresa a la pantalla donde estaba la persona, aunque sea de otra pestaña
+  const pila = []; let porMenu = false;
+  const rutaDe = (x) => (!x || x === "#" ? "#/" : x);
+  const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
+  const esFormulario = (x) => /^#\/(registrar|cosecha|agendar|visita)\b|[?&]nuevo=1/.test(x);
+  function anotarRuta() {
+    const x = rutaDe(location.hash), ult = pila[pila.length - 1];
+    const guardada = history.state && typeof history.state.i === "number" ? history.state.i : null;
+    if (/^#\/(entrar|registro)\b/.test(x)) { pila.length = 0; porMenu = false; return; }
+    let i = -1; for (let k = pila.length - 1; k >= 0; k--) if (claveRuta(pila[k].h) === claveRuta(x)) { i = k; break; }
+    const indice = guardada !== null ? guardada : ult ? ult.i + (ult.h === x ? 0 : 1) : 0;
+    let menu = porMenu;
+    if (i >= 0) { if (!porMenu) menu = pila[i].menu; pila.length = i; }
+    else if (ult && esFormulario(ult.h)) pila.pop(); // al salir de un formulario no se vuelve a él
+    pila.push({ h: x, i: indice, menu });
+    porMenu = false;
+    try { history.replaceState({ i: indice }, ""); } catch (e) { /* sin historial */ }
+  }
+  function volverAtras(porDefecto) {
+    if (pila.length < 2) { location.hash = porDefecto; return; }
+    const actual = pila[pila.length - 1], destino = pila[pila.length - 2], salto = destino.i - actual.i;
+    if (salto < 0) history.go(salto); else location.hash = destino.h;
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a"); if (!a) return;
+    if (a.closest(".nav, .nav-op2")) { porMenu = a.getAttribute("href") !== (location.hash || "#/"); return; }
+    if (a.getAttribute("aria-label") === "Volver" && a.id !== "volverApp") { e.preventDefault(); volverAtras(a.getAttribute("href") || "#/"); }
+  });
+  // si se llegó desde otra pantalla (no por el menú de abajo) y la pantalla no tiene flecha, se le pone una
+  function ponerVolver() {
+    const x = rutaDe(location.hash), ult = pila[pila.length - 1];
+    if (!ult || ult.h !== x) anotarRuta();
+    const act = pila[pila.length - 1];
+    if (!act || act.menu || pila.length < 2 || claveRuta(x) === "#/") return;
+    const cab = $("#app .ag-cab, #app .op2-cab");
+    if (!cab || cab.querySelector('[aria-label="Volver"]')) return;
+    cab.insertAdjacentHTML("afterbegin", `<a class="op2-redondo vol" href="#/" aria-label="Volver">${ic.atras}</a>`);
+  }
   function pintar(html, navSel) {
     const app = $("#app");
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
     window.scrollTo(0, mantenerScroll === null ? 0 : mantenerScroll); mantenerScroll = null;
+    ponerVolver();
   }
   const opcionesProductos = (selId, filtro) => {
     const grupos = {};
@@ -4197,6 +4237,7 @@
       default: return vNoEncontrado();
     }
   }
+  window.addEventListener("hashchange", anotarRuta);
   window.addEventListener("hashchange", router);
   // tocar "Inicio" en la barra de abajo siempre deja el inicio limpio: borra la búsqueda de problemas y vuelve arriba
   document.addEventListener("click", (e) => {
