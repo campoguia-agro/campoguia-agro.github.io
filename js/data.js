@@ -366,7 +366,8 @@
     },
     lotes() { return this.mis.lotes.filter((l) => !l.borrado); },
     // las visitas de campo del técnico van aparte: no son actividades del lote ni suman a sus costos
-    registros() { return this.mis.registros.filter((r) => !r.borrado && r.actividad !== "Visita de campo"); },
+    // los registros de un lote eliminado no se muestran ni suman en cuentas, alertas o recordatorios
+    registros() { const ids = new Set(this.lotes().map((l) => l.id)); return this.mis.registros.filter((r) => !r.borrado && r.actividad !== "Visita de campo" && (!r.lote_id || ids.has(r.lote_id))); },
     visitas() { return this.mis.registros.filter((r) => !r.borrado && r.actividad === "Visita de campo"); },
     hayPendientes() { return this.pendientes.lotes.length + this.pendientes.registros.length; },
 
