@@ -119,7 +119,24 @@
     g("29", "Inhibidores de celulosa", "Formación de la pared celular", "Indaziflam, isoxaben", "gra anc", "pre"),
     g("30", "Cinmetilina y metiozolina", "Síntesis de ácidos grasos", "Cinmetilina", "gra", "pre"),
     g("33", "Aclonifen", "Síntesis de plastoquinona", "Aclonifen", "anc gra", "pre")];
+  // Movimiento IRAC por ingrediente activo (lo que no está aquí usa la etiqueta del grupo). si sistémico · tl translaminar · co contacto · in ingestión
+  const IA = [["carbaril", "co in"], ["metomil", "si co in"], ["tiodicarb", "co in"], ["carbofuran", "si co in"],
+    ["clorpirifos", "co in"], ["profenofos", "tl co in"], ["diazinon", "co in"], ["acefato", "si co in"], ["malati?on", "co in"],
+    ["fipronil", "si co in"], ["etiprol", "si co in"], ["cipermetrina|cialotr|chialotr|deltametrina|permetrina", "co in"],
+    ["imidacloprid", "si co in"], ["t?h?iametox", "si tl co in"], ["acetamiprid", "si tl co in"], ["sulfoxaflor|flupyradifur", "si tl co in"],
+    ["spinosad|spinetoram", "tl co in"], ["abamectin|emamectin", "tl co in"], ["piriproxifen", "tl co"], ["pymetroz", "si tl co in"], ["afidopyropen", "tl co in"],
+    ["clofentezin", "co"], ["hexitiazox|etoxazol", "tl co"], ["diafentiuron", "tl co"], ["propargit|tetradifon|azociclotin|fenbutatin", "co"],
+    ["clorfenapir", "tl co in"], ["sulfluramid", "in"], ["cartap", "si co in"], ["t[h]?iocicl|thiocycl", "si tl co in"],
+    ["lufenuron|diflubenzuron", "co in"], ["buprofezin", "co"], ["c[iy]romazin", "si tl in"], ["metoxifenozid|tebufenozid", "co in"],
+    ["indoxacarb", "co in"], ["metaflumizon", "in"], ["spirotetramat", "si in"], ["spirodiclofen", "co"],
+    ["clorantranilipr|ciantranilipr", "si tl in"], ["flubendiamid", "in"], ["flonicamid", "si tl co in"], ["isocicloseram|isocycloseram", "tl co in"], ["broflanilid", "co in"],
+    ["azadira[c]?ht?ina", "si co in"]];
+  const movIA = (ia) => { const t = String(ia || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); const x = IA.find(([re]) => new RegExp(re).test(t)); return x ? x[1].split(" ") : null; };
+  // el grupo reúne lo que hacen sus ingredientes
+  IRAC.forEach((x) => { const partes = x.ia.replace(/\(.*?\)/g, "").split(", "), m = partes.map(movIA);
+    if (m.some(Boolean)) { x.porIA = partes.map((n, k) => [n, m[k] || x.mov]); x.mov = [...new Set(x.porIA.flatMap((y) => y[1]))]; } });
   window.Grupos = {
+    movIA,
     familias: [
       { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Lanchas (oomicetos)"], ["de", "Manchas (deuteromicetos)"], ["as", "Oídios (ascomicetos)"], ["ba", "Royas (basidiomicetos)"], ["bac", "Bacterias"]], grupos: FRAC },
       { id: "irac", titulo: "IRAC", sub: "Insectos y ácaros", usos: [["chu", "Chupadores"], ["mas", "Masticadores"], ["ras", "Raspadores"], ["min", "Minadores"], ["aca", "Ácaros"], ["hor", "Hormigas"], ["nem", "Nematodos"]], grupos: IRAC },

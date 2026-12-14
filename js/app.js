@@ -1110,8 +1110,18 @@
     return c.includes("chupador") ? ["chu"] : c.includes("masticador") ? ["mas"] : []; };
   const prodGrupo = (fam, cod) => { const b = { fam, cod: normCod(fam, cod) };
     return (I.c.productos || []).filter((p) => p.activo !== false && codigosProd(p).some((c) => coincideCod(c, b))).sort((a, b2) => a.nombre.localeCompare(b2.nombre)); };
+  // por ingrediente: movimiento según propiedades (si hay dato) y el resto (ingestión, preventivo…) según la etiqueta del grupo
+  const CUANDO = { frac: ["pr", "cu"], irac: ["co", "in"], hrac: ["pre", "post"] };
+  const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
+    return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
+      const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
+      return { n, m, dato: !!(r || multi), otros: tags.filter((t) => CUANDO[fam].includes(t)) }; }); };
+  const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
   function vGrupos() {
     const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
+    if (!est.mov2) est.mov2 = "";
+    const EJES = { frac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pr", "cu"]]], irac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cómo llega a la plaga?", ["co", "in"]]], hrac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pre", "post"]]] };
+    const nomMov = (m) => G.mov[m];
     const fam = G.familias.find((f) => f.id === est.fam) || G.familias[0];
     const icoFam = { frac: IC.enfermedad, irac: IC.plaga, hrac: IC.maleza };
     // problemas de los manuales, sin repetir, según la familia
@@ -1119,14 +1129,13 @@
     const probs = fam.id === "hrac" ? [] : (I.c.problemas || []).filter((p) => p.tipo === tipo && usosDeProblema(p).length && !/amplio espectro|desinfecc/i.test(p.nombre) && !vistos.has(sinTilde(p.nombre)) && vistos.add(sinTilde(p.nombre))).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const prob = /^p:/.test(est.uso) ? probs.find((p) => "p:" + p.id === est.uso) : null;
     let usos = prob ? usosDeProblema(prob) : est.uso && !/^p:/.test(est.uso) ? [est.uso] : [];
-    const movs = Object.keys(G.mov).filter((m) => fam.grupos.some((x) => x.mov.includes(m)));
     const opt = (v, t, s) => `<option value="${h(v)}" ${s === v ? "selected" : ""}>${h(t)}</option>`;
     pintar(`${barra("Grupos químicos", "Ingredientes activos y modo de acción", "#/consultas")}
       <main class="cont op2-cont">
         <div class="gr-fam" role="group" aria-label="Familia">${G.familias.map((f) => `<button type="button" data-fam="${f.id}" class="${f.id === fam.id ? "sel" : ""}" aria-pressed="${f.id === fam.id}">${icoFam[f.id]}<b>${f.titulo}</b><small>${f.sub}</small></button>`).join("")}</div>
         <input id="grTxt" class="op2-input" type="search" autocomplete="off" placeholder="Código, I.A., plaga, enfermedad…" value="${h(est.txt)}">
         <label class="campo">¿Qué quieres controlar?<select id="grUso">${opt("", "Todo", est.uso)}<optgroup label="Por tipo">${fam.usos.map(([k, t]) => opt(k, t, est.uso)).join("")}</optgroup>${probs.length ? `<optgroup label="Problema del manual">${probs.map((p) => opt("p:" + p.id, p.nombre, est.uso)).join("")}</optgroup>` : ""}</select></label>
-        <label class="campo">¿Cómo actúa?<select id="grMov">${opt("", "Cualquier forma", est.mov)}${movs.map((m) => opt(m, G.mov[m], est.mov)).join("")}</select></label>
+        <div class="grid2">${EJES[fam.id].map(([tit, ops], k) => `<label class="campo">${tit}<select id="grMov${k ? "2" : ""}">${opt("", "Todos", k ? est.mov2 : est.mov)}${ops.map((m) => opt(m, nomMov(m), k ? est.mov2 : est.mov)).join("")}</select></label>`).join("")}</div>
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
         ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
         <span class="mini" id="grInfo"></span>
@@ -1136,7 +1145,7 @@
     const dibujar = () => {
       const t = sinTilde(est.txt).trim();
       // al escribir se busca en FRAC, IRAC y HRAC a la vez (salvo que después se elija un filtro)
-      const global = !!t && !est.uso && !est.mov;
+      const global = !!t && !est.uso && !est.mov && !est.mov2;
       const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: "", cod: t } : null) : null;
       const sin = t.length >= 4 ? [...new Set(SINONIMOS.filter(([re]) => re.test(t)).flatMap((x) => x[1].split(" ")))] : [];
       const propio = (f, x) => { if (!t) return true;
@@ -1149,7 +1158,7 @@
       const fams = global ? G.familias : [fam];
       const hayPropio = !t || cb || G.familias.some((f) => f.grupos.some((x) => propio(f, x)));
       const coincide = (f, x) => (hayPropio ? propio(f, x) : porIngrediente(f, x));
-      const lista = fams.flatMap((f) => f.grupos.filter((x) => coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u))) && (!est.mov || x.mov.includes(est.mov)) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
+      const lista = fams.flatMap((f) => f.grupos.filter((x) => coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
       const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
       $$("[data-fam]").forEach((b) => { const s = !global && b.dataset.fam === fam.id; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
       $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "");
@@ -1159,7 +1168,7 @@
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
             <div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>
-            <div><small>Cómo actúa</small><span class="chips" style="gap:4px">${x.mov.map((m) => `<span class="pill gris">${h(G.mov[m])}</span>`).join("")}</span></div>
+            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><b>${h(y.n)}</b><span class="chips" style="gap:4px"><span class="pill ${est.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + G.mov[t].toLowerCase() : G.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span></div>`).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`; }).join("")
@@ -1167,13 +1176,14 @@
       $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
     };
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vGrupos(); window.scrollTo(0, y); };
-    $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "", txt: "" })));
+    $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "", mov2: "", txt: "" })));
     $("#grUso").addEventListener("change", (e) => re({ uso: e.target.value }));
     $("#grMov").addEventListener("change", (e) => re({ mov: e.target.value }));
+    $("#grMov2").addEventListener("change", (e) => re({ mov2: e.target.value }));
     $("#grSolo").addEventListener("change", (e) => re({ solo: e.target.checked }));
     let tq; $("#grTxt").addEventListener("input", (e) => { clearTimeout(tq);
       // al escribir, los filtros vuelven a «todo»
-      Object.assign(est, { txt: e.target.value, uso: "", mov: "", solo: false }); $("#grUso").value = ""; $("#grMov").value = ""; $("#grSolo").checked = false; usos = []; const n = $("#grNota"); if (n) n.remove();
+      Object.assign(est, { txt: e.target.value, uso: "", mov: "", mov2: "", solo: false }); $("#grUso").value = ""; $("#grMov").value = ""; $("#grMov2").value = ""; $("#grSolo").checked = false; usos = []; const n = $("#grNota"); if (n) n.remove();
       guardarUI(); tq = setTimeout(() => { if ($("#grLista")) dibujar(); }, 200); });
     dibujar();
   }
@@ -1456,16 +1466,19 @@
     return toks.map((t) => _iaIdx.m.get(t) || [..._iaIdx.m.keys()].filter((k) => k.length >= 5 && (t.startsWith(k) || k.startsWith(t))).map((k) => _iaIdx.m.get(k))[0]).filter(Boolean)
       .filter((r, i, a) => a.indexOf(r) === i); };
   const fmtProp = (v) => (v === null || v === undefined || v === "" ? "—" : L.fmt(Number(v), Math.abs(Number(v)) >= 100 ? 0 : 2));
-  // interpretación para el técnico: solubilidad (log Kow), movimiento (pKa) y adsorción en suelo (Koc; si no hay, Kfoc)
+  // cómo se mueve en la planta: log Kow (cuánto penetra) cruzado con la solubilidad en agua (cuánto viaja); con excepciones conocidas
+  const CAT_IA = { co: ["claro-ambar", "Contacto", "Queda donde cae: necesita buena cobertura."], tl: ["azul", "Translaminar", "Atraviesa la hoja y se mueve poco."], sl: ["azul", "Sistémico limitado", "Entra, pero viaja poco o despacio."],
+    si: ["verde", "Sistémico", "Entra bien y sube por la planta."], ms: ["verde", "Muy sistémico", "Viaja bien en la savia; usar coadyuvante para entrar."] };
+  const EXC_IA = [[/difenoconaz/, "sl", "Triazol: entra en la hoja y viaja poco."], [/propiconaz|tebuconaz|ciproconaz|penconaz|epoxiconaz/, "si", "Triazol: se maneja como sistémico."],
+    [/emamectin/, "tl", "Penetra la hoja aunque su log Kow sea alto."], [/paraquat|diquat/, "co", "Actúa básicamente por contacto."], [/glufosinat/, "tl", "Penetra la hoja y se mueve poco."]];
+  const catIA = (r) => { if (r._multi) return { k: "co", nota: "Multisitio: actúa donde cae." };
+    const n = sinTilde(r.ia || ""), e = EXC_IA.find(([re]) => re.test(n)); if (e) return { k: e[1], nota: e[2], exc: true };
+    const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v)), kow = num(r.log_kow), sol = num(r.solubilidad);
+    if (kow === null) return null;
+    return { k: kow > 4 ? "co" : kow > 2.5 ? "tl" : kow >= 0 ? (sol !== null && sol < 50 ? "sl" : "si") : (sol !== null && sol < 500 ? "sl" : "ms") }; };
   const interpIA = (r) => {
     const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
-    // los multisitio (FRAC M) reaccionan donde caen: son de contacto aunque su log Kow diga otra cosa
-    const sol = r._multi ? ["claro-ambar", "Contacto", "Multisitio: actúa donde cae."]
-      : kow === null ? null : kow < 0 ? ["verde", "Muy sistémico", "Usar coadyuvante; viaja bien en la savia."]
-      : kow < 1 ? ["verde", "Sistémico", "Se mueve bien por xilema."]
-      : kow <= 2.5 ? ["verde", "Sistémico equilibrado", "Entra bien y sube por xilema."]
-      : kow <= 4 ? ["azul", "Translaminar", "Penetra la hoja, se mueve poco."]
-      : ["claro-ambar", "Contacto", "Queda en la cera de la hoja."];
+    const c = catIA(r), sol = c ? [CAT_IA[c.k][0], CAT_IA[c.k][1], c.nota || CAT_IA[c.k][2]] : null;
     const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
     const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable."]
       : /base/.test(t) ? ["azul", "Solo xilema", "Base: sin trampa iónica."]
@@ -1477,11 +1490,11 @@
       : kv <= 150 ? ["verde", "Ideal para drench", "Queda en el bulbo de raíces."]
       : kv <= 500 ? ["claro-ambar", "Leve retención", "Baja eficacia con mucha M.O."]
       : ["claro-rojo", "Muy retenido", "No recomendable para drench."];
-    return [["Solubilidad", sol], ["Movimiento", mov], ["Suelo", sue]].filter((x) => x[1]);
+    return [["En la planta", sol], ["Vía", c && c.k === "co" ? null : mov], ["Suelo", sue]].filter((x) => x[1]);
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
-    <b>Solubilidad (log Kow)</b><br>Menor de 0: muy sistémico; muy soluble en agua, necesita coadyuvante para atravesar la cera, dentro viaja muy bien en la savia<br>0 a 1: sistémico; entra con algo de dificultad y se mueve bien por el xilema<br>1 a 2,5: sistémico equilibrado; atraviesa bien la hoja y sube por el xilema<br>2,5 a 4: translaminar; penetra en la hoja y se mueve poco (sistémico local)<br>Mayor de 4: contacto; muy afín a las grasas, queda en la cera de la hoja<br>Multisitio (FRAC M): contacto, sin importar su log Kow; reacciona donde cae y no se mueve dentro de la planta<br>La solubilidad en agua (mg/L) es un dato de apoyo: indica cuánto producto queda disuelto y disponible para entrar; no cambia la etiqueta
-    <br><b>Movimiento (pKa)</b><br>Si la solubilidad (log Kow) permite que el I.A. entre a la planta, tendría este movimiento:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
+    <b>En la planta (log Kow y solubilidad en agua)</b><br>log Kow mayor de 4: contacto<br>Más de 2,5 hasta 4: translaminar<br>0 a 2,5 con solubilidad de 50 mg/L o más: sistémico<br>0 a 2,5 con menos de 50 mg/L: sistémico limitado<br>Menor de 0 con 500 mg/L o más: muy sistémico<br>Menor de 0 con menos de 500 mg/L: sistémico limitado<br>Multisitio (FRAC M): contacto<br>Excepciones de manejo: difenoconazol (sistémico limitado), otros triazoles (sistémicos), emamectina y glufosinato (translaminar), paraquat y diquat (contacto)<br>Es orientativo: manda la etiqueta
+    <br><b>Vía (pKa)</b><br>Si el I.A. entra a la planta, viajaría así:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
     <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
   // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
   const fmtSol = (v) => { if (v === null || v === undefined || v === "") return "—"; const n = Number(v);
