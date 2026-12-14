@@ -1470,12 +1470,13 @@
   const CAT_IA = { co: ["claro-ambar", "Contacto", "Queda donde cae: necesita buena cobertura."], tl: ["azul", "Translaminar", "Atraviesa la hoja y se mueve poco."], sl: ["azul", "Sistémico limitado", "Entra, pero viaja poco o despacio."],
     si: ["verde", "Sistémico", "Entra bien y sube por la planta."], ms: ["verde", "Muy sistémico", "Viaja bien en la savia; usar coadyuvante para entrar."] };
   const EXC_IA = [[/difenoconaz/, "sl", "Triazol: entra en la hoja y viaja poco."], [/propiconaz|tebuconaz|ciproconaz|penconaz|epoxiconaz/, "si", "Triazol: se maneja como sistémico."],
-    [/emamectin/, "tl", "Penetra la hoja aunque su log Kow sea alto."], [/paraquat|diquat/, "co", "Actúa básicamente por contacto."], [/glufosinat/, "tl", "Penetra la hoja y se mueve poco."]];
+    [/emamectin/, "tl", "Penetra la hoja aunque su log Kow sea alto."], [/paraquat|diquat/, "co", "Actúa básicamente por contacto."], [/glufosinat/, "tl", "Penetra la hoja y se mueve poco."],
+    [/c[iy]moxanil/, "si", "Se mantiene como sistémico."], [/azadira(ch|c)tin/, "sl", "Entra en la planta y viaja poco."]];
   const catIA = (r) => { if (r._multi) return { k: "co", nota: "Multisitio: actúa donde cae." };
     const n = sinTilde(r.ia || ""), e = EXC_IA.find(([re]) => re.test(n)); if (e) return { k: e[1], nota: e[2], exc: true };
     const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v)), kow = num(r.log_kow), sol = num(r.solubilidad);
     if (kow === null) return null;
-    return { k: kow > 4 ? "co" : kow > 2.5 ? "tl" : kow >= 0 ? (sol !== null && sol < 50 ? "sl" : "si") : (sol !== null && sol < 500 ? "sl" : "ms") }; };
+    return { k: kow > 4 ? "co" : kow > 2.5 ? "tl" : kow >= 0 ? (sol !== null && sol < 50 ? "sl" : kow <= 2 && sol !== null && sol > 500 ? "ms" : "si") : (sol !== null && sol < 500 ? "sl" : "ms") }; };
   const interpIA = (r) => {
     const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
     const c = catIA(r), sol = c ? [CAT_IA[c.k][0], CAT_IA[c.k][1], c.nota || CAT_IA[c.k][2]] : null;
@@ -1493,7 +1494,7 @@
     return [["En la planta", sol], ["Vía", c && c.k === "co" ? null : mov], ["Suelo", sue]].filter((x) => x[1]);
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
-    <b>En la planta (log Kow y solubilidad en agua)</b><br>log Kow mayor de 4: contacto<br>Más de 2,5 hasta 4: translaminar<br>0 a 2,5 con solubilidad de 50 mg/L o más: sistémico<br>0 a 2,5 con menos de 50 mg/L: sistémico limitado<br>Menor de 0 con 500 mg/L o más: muy sistémico<br>Menor de 0 con menos de 500 mg/L: sistémico limitado<br>Multisitio (FRAC M): contacto<br>Excepciones de manejo: difenoconazol (sistémico limitado), otros triazoles (sistémicos), emamectina y glufosinato (translaminar), paraquat y diquat (contacto)<br>Es orientativo: manda la etiqueta
+    <b>En la planta (log Kow y solubilidad en agua)</b><br>log Kow mayor de 4: contacto<br>Más de 2,5 hasta 4: translaminar<br>0 a 2 con más de 500 mg/L: muy sistémico<br>0 a 2,5 con solubilidad de 50 mg/L o más (resto): sistémico<br>0 a 2,5 con menos de 50 mg/L: sistémico limitado<br>Menor de 0 con 500 mg/L o más: muy sistémico<br>Menor de 0 con menos de 500 mg/L: sistémico limitado<br>Multisitio (FRAC M): contacto<br>Excepciones de manejo: difenoconazol (sistémico limitado), otros triazoles (sistémicos), emamectina y glufosinato (translaminar), paraquat y diquat (contacto), cimoxanil (sistémico), azadiractina (sistémico limitado)<br>Es orientativo: manda la etiqueta
     <br><b>Vía (pKa)</b><br>Si el I.A. entra a la planta, viajaría así:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
     <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
   // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
