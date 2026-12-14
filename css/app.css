@@ -845,4 +845,4 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .gr-det{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px;font-size:14px}.gr-det>div>small{display:block;font-weight:700;font-size:11.5px;text-transform:uppercase;color:var(--suave);margin-bottom:3px}
 .app.estilo-op2 .barra{background:#f5f6f2;z-index:5}
 .gr-ia{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-top:1px solid var(--borde)}.gr-ia b{font-size:13.5px}
-.gr-ia b::first-letter{text-transform:uppercase}
+.gr-ia b{display:inline-block}.gr-ia b::first-letter{text-transform:uppercase}.gr-prop{font-size:11.5px;color:var(--suave,#6b7280)}

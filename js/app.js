@@ -1115,7 +1115,7 @@
   const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
     return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
       const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
-      return { n, m, dato: !!(r || multi), otros: tags.filter((t) => CUANDO[fam].includes(t)) }; }); };
+      return { n, m, r, dato: !!(r || multi), otros: tags.filter((t) => CUANDO[fam].includes(t)) }; }); };
   const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
   function vGrupos() {
     const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
@@ -1168,7 +1168,7 @@
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
             <div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>
-            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><b>${h(y.n)}</b><span class="chips" style="gap:4px"><span class="pill ${est.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + G.mov[t].toLowerCase() : G.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span></div>`).join("")}</div>
+            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${est.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + G.mov[t].toLowerCase() : G.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span></div>`).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`; }).join("")
