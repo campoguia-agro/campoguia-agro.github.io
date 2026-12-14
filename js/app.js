@@ -1097,20 +1097,91 @@
       agDia = f.fecha.value; toast("Visita agendada"); location.hash = "#/agenda"; });
   }
 
+  // Explorador de grupos químicos FRAC · IRAC · HRAC (técnico)
+  const grAbiertos = new Set();
+  const SINONIMOS = [[/pulg|mosca blanca|cochinilla|chinche|chicharr|psilido|chupador/, "chu"], [/trips/, "ras chu"], [/gusano|oruga|cogollero|barrenador|lepidopt|diabrotica|crisomel|mosca de|masticador/, "mas"],
+    [/avispa|muruja|raspador/, "ras mas"], [/minador/, "min"], [/acaro|arana|arañita/, "aca"], [/hormiga/, "hor"], [/nematod/, "nem"], [/lancha|phytophthora|pythium|mildiu|oomicet|mazorca negra/, "oo"],
+    [/mancha|botrytis|fusarium|rhizoctonia|deuteromic/, "de"], [/oidio|sarna|antracnosis|alternaria|cercospora|sigatoka|ascomic/, "as"], [/roya|monilia|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
+    [/hoja ancha/, "anc"], [/gramin|paja|zacate/, "gra"], [/cyperus|coquito|ciper/, "cyp"]];
+  const usosDeProblema = (p) => { const c = sinTilde(p.clasificacion || ""), n = sinTilde(p.nombre);
+    if (p.tipo === "enfermedad") return c.includes("amplio") ? ["oo", "de", "as", "ba"] : [["oomic", "oo"], ["deuter", "de"], ["ascomic", "as"], ["basidi", "ba"], ["bacter", "bac"]].filter(([k]) => c.includes(k)).map((x) => x[1]);
+    if (/trips/.test(n)) return ["chu", "ras"]; if (/acaro/.test(n)) return ["aca"]; if (/nemat/.test(n)) return ["nem"]; if (/hormiga/.test(n)) return ["hor"];
+    if (/babosa/.test(n)) return []; if (/avispa|muruja/.test(n)) return ["mas", "ras"];
+    return c.includes("chupador") ? ["chu"] : c.includes("masticador") ? ["mas"] : []; };
+  const prodGrupo = (fam, cod) => { const b = { fam, cod: normCod(fam, cod) };
+    return (I.c.productos || []).filter((p) => p.activo !== false && codigosProd(p).some((c) => coincideCod(c, b))).sort((a, b2) => a.nombre.localeCompare(b2.nombre)); };
+  function vGrupos() {
+    const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
+    const fam = G.familias.find((f) => f.id === est.fam) || G.familias[0];
+    const icoFam = { frac: IC.enfermedad, irac: IC.plaga, hrac: IC.maleza };
+    // problemas de los manuales, sin repetir, según la familia
+    const vistos = new Set(), tipo = fam.id === "frac" ? "enfermedad" : "plaga";
+    const probs = fam.id === "hrac" ? [] : (I.c.problemas || []).filter((p) => p.tipo === tipo && usosDeProblema(p).length && !/amplio espectro|desinfecc/i.test(p.nombre) && !vistos.has(sinTilde(p.nombre)) && vistos.add(sinTilde(p.nombre))).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const prob = /^p:/.test(est.uso) ? probs.find((p) => "p:" + p.id === est.uso) : null;
+    const usos = prob ? usosDeProblema(prob) : est.uso && !/^p:/.test(est.uso) ? [est.uso] : [];
+    const movs = Object.keys(G.mov).filter((m) => fam.grupos.some((x) => x.mov.includes(m)));
+    const opt = (v, t, s) => `<option value="${h(v)}" ${s === v ? "selected" : ""}>${h(t)}</option>`;
+    pintar(`${barra("Grupos químicos", "Ingredientes activos y modo de acción", "#/consultas")}
+      <main class="cont op2-cont">
+        <div class="gr-fam" role="group" aria-label="Familia">${G.familias.map((f) => `<button type="button" data-fam="${f.id}" class="${f.id === fam.id ? "sel" : ""}" aria-pressed="${f.id === fam.id}">${icoFam[f.id]}<b>${f.titulo}</b><small>${f.sub}</small></button>`).join("")}</div>
+        <input id="grTxt" class="op2-input" type="search" autocomplete="off" placeholder="Código, I.A., plaga, enfermedad…" value="${h(est.txt)}">
+        <label class="campo">¿Qué quieres controlar?<select id="grUso">${opt("", "Todo", est.uso)}<optgroup label="Por tipo">${fam.usos.map(([k, t]) => opt(k, t, est.uso)).join("")}</optgroup>${probs.length ? `<optgroup label="Problema del manual">${probs.map((p) => opt("p:" + p.id, p.nombre, est.uso)).join("")}</optgroup>` : ""}</select></label>
+        <label class="campo">¿Cómo actúa?<select id="grMov">${opt("", "Cualquier forma", est.mov)}${movs.map((m) => opt(m, G.mov[m], est.mov)).join("")}</select></label>
+        <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
+        ${prob ? `<span class="mini"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
+        <span class="mini" id="grInfo"></span>
+        <div id="grLista" style="display:flex;flex-direction:column;gap:8px"></div>
+        <span class="mini">Usos y formas de acción orientativos; varían según el ingrediente. Manda la etiqueta del producto. Fuentes: FRAC, IRAC y HRAC.</span>
+      </main>`, "consultas");
+    const dibujar = () => {
+      const t = sinTilde(est.txt).trim();
+      const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: fam.id, cod: normCod(fam.id, t) } : null) : null;
+      const sin = t.length >= 4 ? [...new Set(SINONIMOS.filter(([re]) => re.test(t)).flatMap((x) => x[1].split(" ")))] : [];
+      const coincide = (f, x) => { if (!t) return true;
+        if (cb) return cb.fam === f.id && (!cb.cod || coincideCod(normCod(f.id, x.cod), cb) || normCod(f.id, x.cod) === cb.cod);
+        if (sin.length) return x.usos.some((u) => sin.includes(u));
+        return sinTilde([x.cod, x.nombre, x.sitio, x.ia, x.mov.map((m) => G.mov[m]).join(" "), prodGrupo(f.id, x.cod).map((p) => p.nombre).join(" ")].join(" ")).includes(t); };
+      const filtra = (f) => f.grupos.filter((x) => coincide(f, x) && (!usos.length || f.id !== fam.id || x.usos.some((u) => usos.includes(u))) && (!est.mov || x.mov.includes(est.mov)) && (!est.solo || prodGrupo(f.id, x.cod).length));
+      let lista = filtra(fam), otra = null;
+      if (!lista.length && t) { otra = G.familias.find((f) => f.id !== fam.id && filtra(f).length) || null; }
+      const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
+      $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos");
+      $("#grLista").innerHTML = lista.map((x) => { const prods = prodGrupo(fam.id, x.cod), k = fam.id + x.cod;
+        return `<details class="card gr-item" data-k="${h(k)}" ${grAbiertos.has(k) ? "open" : ""}><summary><span class="gr-cod ${fam.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(x.nombre)}</b><small>${h(x.ia.split(", ").slice(0, 3).join(", "))}</small></span>${prods.length ? `<span class="pill verde">${prods.length}</span>` : ""}</summary>
+          <div class="gr-det">
+            <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
+            <div><small>Ingredientes activos</small>${h(x.ia)}</div>
+            <div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>
+            <div><small>Cómo actúa</small><span class="chips" style="gap:4px">${x.mov.map((m) => `<span class="pill gris">${h(G.mov[m])}</span>`).join("")}</span></div>
+            ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
+            <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
+          </div></details>`; }).join("")
+        || `<div class="vacio">${otra ? `No hay en ${fam.titulo}. <button type="button" class="enlace" data-ir-fam="${otra.id}">Ver resultados en ${otra.titulo}</button>` : "Ningún grupo coincide. Cambia los filtros."}</div>`;
+      $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
+      const o = $("[data-ir-fam]"); if (o) o.addEventListener("click", () => { Object.assign(est, { fam: o.dataset.irFam, uso: "", mov: "" }); guardarUI(); vGrupos(); });
+    };
+    const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vGrupos(); window.scrollTo(0, y); };
+    $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "" })));
+    $("#grUso").addEventListener("change", (e) => re({ uso: e.target.value }));
+    $("#grMov").addEventListener("change", (e) => re({ mov: e.target.value }));
+    $("#grSolo").addEventListener("change", (e) => re({ solo: e.target.checked }));
+    let tq; $("#grTxt").addEventListener("input", (e) => { clearTimeout(tq); est.txt = e.target.value; guardarUI(); tq = setTimeout(() => { if ($("#grLista")) dibujar(); }, 200); });
+    dibujar();
+  }
+
   // Consultas técnicas
   function vConsultas() {
     const cid = ui.cultivo || (cultivos()[0] || {}).id;
     pintar(`${cabTec("Consultas técnicas", "Busca o toca un tema")}
       <main class="cont op2-cont">
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="Buscar problema, producto, ingrediente activo o grupo" value="${h(ui.consulta || "")}" placeholder="Plaga, producto, I.A., FRAC 3, IRAC 1B…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
-        <div class="ag-grid">${tileAg("#/cultivo/" + h(cid), IC.plaga, "Problemas", "Plagas, enfermedades, malezas")}<button type="button" class="ag-tile" id="btnIA">${IC.enfermedad}<b>Ingredientes activos</b><small>Grupo y modo de acción</small></button>
+        <div class="ag-grid">${tileAg("#/cultivo/" + h(cid), IC.plaga, "Problemas", "Plagas, enfermedades, malezas")}${tileAg("#/grupos", IC.enfermedad, "Grupos químicos", "FRAC, IRAC, HRAC")}
           ${tileAg("#/portafolio", IC.cosecha, "Portafolio", "Precios y presentaciones")}${tileAg("#/calcular", IC.fumigar, "Calcular dosis", "Bomba, tanque, hectárea")}
           ${tileAg("#/calcfert/" + h(cid), IC.abono, "Fertilizantes", "Mezcla, sacos y costo")}<button type="button" class="ag-tile" id="btnMan">${IC.manual}<b>Manuales</b><small>${cultivos().length} cultivos</small></button></div>
       </main>`, "consultas");
     conectarMenu();
     $("#btnMan").addEventListener("click", abrirMenuManuales);
     const inp = $("#consulta");
-    $("#btnIA").addEventListener("click", () => { inp.placeholder = "Escribe el ingrediente activo, FRAC 3, IRAC 1B…"; inp.focus(); window.scrollTo(0, 0); });
     let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value);
   }
 
@@ -4232,6 +4303,7 @@
       case "agenda": return esTecnico() ? vAgenda() : vNoEncontrado();
       case "agendar": return esTecnico() ? vAgendar(q) : vNoEncontrado();
       case "consultas": return esTecnico() ? vConsultas() : vNoEncontrado();
+      case "grupos": return esTecnico() ? vGrupos() : vNoEncontrado();
       case "visita": return vVisita(q);
       case "perfil": return vPerfil();
       default: return vNoEncontrado();
