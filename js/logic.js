@@ -332,6 +332,26 @@
   }
 
   /** Costos de producción: insumos (productos) + mano de obra, en total y por actividad */
+  /** Cantidad usada en una mezcla: dosis por bomba o tanque × número de cargas, en la unidad del envase (g o cc) */
+  function usoPorCargas(dosis, unidad, cargas) {
+    const d = num(dosis), n = num(cargas), u = String(unidad || "").toLowerCase();
+    if (!d || !n || /planta|\bha\b|\/ha/.test(u)) return null;
+    const f = /^\s*(kg|l|lt|litro)s?\b/.test(u) ? 1000 : 1;
+    return Math.round(d * f * n * 10) / 10;
+  }
+  /** Se compra por fundas o envases completos */
+  function envasesCompletos(total, contenido, precio) {
+    const t = num(total), c = num(contenido), p = num(precio);
+    if (!t || !c) return null;
+    const envases = Math.ceil(t / c - 1e-9);
+    return { envases, costo: p ? Math.round(envases * p * 100) / 100 : null };
+  }
+  /** Tanques y bombas aplicados: una sola vez por actividad (cada producto de la mezcla es un registro) */
+  function totalCargas(registros, claveGrupo) {
+    const vistos = new Set(), t = { tanque: 0, bomba: 0 };
+    registros.forEach((r) => { const n = num(r.cargas), k = claveGrupo(r); if (r.borrado || !n || vistos.has(k)) return; vistos.add(k); t[r.equipo_carga === "bomba" ? "bomba" : "tanque"] += n; });
+    return t;
+  }
   function resumenCostos(registros) {
     const por = {}; let insumos = 0, mano = 0, jornales = 0;
     registros.forEach((r) => {
@@ -1111,7 +1131,7 @@
       .map((x) => x.p);
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
-    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, costoManoObra, grupoActividad, alertas, grupoResistencia,
+    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
     distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);

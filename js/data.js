@@ -83,12 +83,24 @@
     registrar: (p) => rpc("app_registrar", { p }),
     ingresar: (cedula, telefono) => rpc("app_ingresar", { p_cedula: cedula, p_telefono: telefono }),
     misDatos: (token) => rpc("app_mis_datos", { p_token: token }),
-    sincronizar: (token, lotes, registros) => rpc("app_sincronizar", { p_token: token, p_lotes: lotes, p_registros: registros }),
+    sincronizar: async (token, lotes, registros) => {
+      const args = { p_token: token, p_lotes: lotes, p_registros: registros };
+      try { return await rpc("app_sincronizar_v2", args); }
+      catch (e) { if (!/app_sincronizar_v2/.test(e.message)) throw e; return rpc("app_sincronizar", args); } // base sin la migración del 14-dic
+    },
     actualizarPerfil: (token, p) => rpc("app_actualizar_perfil", { p_token: token, p }),
     solicitarRol: (token, rol) => rpc("app_solicitar_rol", { p_token: token, p_rol: rol }),
     cerrarSesion: (token) => rpc("app_cerrar_sesion", { p_token: token }).catch(() => {}),
-    otrosProductos: () => rpc("app_otros_productos", {}),
-    reportarProducto: (token, p) => rpc("app_reportar_producto", { p_token: token || null, p }),
+    otrosProductos: async () => {
+      const l = await rpc("app_otros_productos", {});
+      try { const pr = await rpc("app_presentaciones", {}), m = new Map(pr.map((x) => [String(x.nombre).trim().toLowerCase(), x]));
+        return l.map((x) => Object.assign({}, x, m.get(String(x.nombre).trim().toLowerCase()) || {})); } catch (e) { return l; }
+    },
+    reportarProducto: async (token, p) => {
+      const r = await rpc("app_reportar_producto", { p_token: token || null, p });
+      if (p.contenido && token) await rpc("app_presentacion_producto", { p_token: token, p }).catch((e) => { if (e.codigo === "red") throw e; });
+      return r;
+    },
     registrarReceta: (token, p) => rpc("app_registrar_receta", { p_token: token || null, p }),
     misRecetas: (token) => rpc("app_mis_recetas", { p_token: token }),
     borrarReceta: (token, uid) => rpc("app_borrar_receta", { p_token: token, p_uid: uid }),
@@ -180,9 +192,9 @@
     async misRecetas(token) { const db = demoDB(), id = db.sesiones[token]; return Store.get("demo_recetas", []).filter((x) => x.agricultor_id === id && x.datos).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); },
     async reportarProducto(token, p) {
       const l = Store.get("demo_otros", []), n = String(p.nombre || "").trim().toLowerCase(); let x = l.find((y) => y.nombre.toLowerCase() === n);
-      if (!x) { x = Object.assign({ id: l.length + 1, nombre: String(p.nombre).trim(), ingrediente_activo: p.ingrediente_activo ? String(p.ingrediente_activo).toUpperCase() : null, grupo: p.grupo || null, estado: "pendiente", veces: 1, creado: new Date().toISOString() },
+      if (!x) { x = Object.assign({ id: l.length + 1, nombre: String(p.nombre).trim(), ingrediente_activo: p.ingrediente_activo ? String(p.ingrediente_activo).toUpperCase() : null, grupo: p.grupo || null, estado: "pendiente", veces: 1, creado: new Date().toISOString() }, p.contenido ? { contenido: p.contenido, contenido_unidad: p.contenido_unidad, pvp: p.pvp } : {},
         p.tipo === "fertilizante" ? { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, otros_nutrientes: p.otros_nutrientes || null, empresa: p.empresa || null, kg_saco: p.kg_saco || 50, precio_saco: p.precio_saco || null, estado: "completo" } : {}); l.push(x); }
-      else { x.veces = (x.veces || 1) + 1; if (!x.ingrediente_activo && p.ingrediente_activo) x.ingrediente_activo = String(p.ingrediente_activo).toUpperCase();
+      else { x.veces = (x.veces || 1) + 1; if (p.contenido && !x.contenido) Object.assign(x, { contenido: p.contenido, contenido_unidad: p.contenido_unidad, pvp: p.pvp }); if (!x.ingrediente_activo && p.ingrediente_activo) x.ingrediente_activo = String(p.ingrediente_activo).toUpperCase();
         const npk = (o) => (Number(o.n) || 0) + (Number(o.p2o5) || 0) + (Number(o.k2o) || 0);
         if (p.tipo === "fertilizante" && npk(p) > 0 && !(npk(x) > 0)) Object.assign(x, { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, estado: "completo",
           otros_nutrientes: x.otros_nutrientes || p.otros_nutrientes || null, empresa: x.empresa || p.empresa || null, kg_saco: x.kg_saco || p.kg_saco || 50, precio_saco: x.precio_saco || p.precio_saco || null }); }
@@ -284,6 +296,7 @@
       const ya = this.otros.find((x) => String(x.nombre).trim().toLowerCase() === String(p.nombre).trim().toLowerCase());
       if (!ya) { this.otros = this.otros.concat([Object.assign(p.tipo === "fertilizante" ? { categoria: "Fertilizante edáfico" } : { tipo: "agroquimico", estado: "pendiente" }, p)]); Store.set("otros_productos", this.otros); }
       else if (p.ingrediente_activo && !ya.ingrediente_activo) { Object.assign(ya, { ingrediente_activo: String(p.ingrediente_activo).toUpperCase(), grupo: ya.grupo || p.grupo || null }); Store.set("otros_productos", this.otros); }
+      if (ya && p.contenido && !ya.contenido) { Object.assign(ya, { contenido: p.contenido, contenido_unidad: p.contenido_unidad, pvp: p.pvp }); Store.set("otros_productos", this.otros); }
       // fertilizante que ya estaba sin fórmula (o como agroquímico): se completa con la fórmula nueva para que aporte en la mezcla
       if (ya && p.tipo === "fertilizante" && (Number(p.n) || 0) + (Number(p.p2o5) || 0) + (Number(p.k2o) || 0) > 0 && !((Number(ya.n) || 0) + (Number(ya.p2o5) || 0) + (Number(ya.k2o) || 0) > 0)) {
         Object.assign(ya, { tipo: "fertilizante", categoria: "Fertilizante edáfico", n: p.n, p2o5: p.p2o5, k2o: p.k2o, otros_nutrientes: ya.otros_nutrientes || p.otros_nutrientes || null,
