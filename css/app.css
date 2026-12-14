@@ -810,3 +810,5 @@ body:has(.nav-op2) .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .nav-ag a:not(.sel) .ico-c{filter:saturate(.55);opacity:.8}
 .chips.temas .ico-c{width:22px;height:22px;display:inline-block;vertical-align:middle;margin-right:5px}
 .ag-manual-bt .ico-c{width:46px;height:46px}
+.ag-sel{display:flex;align-items:flex-end;gap:10px}.ag-sel .campo{flex:1;min-width:0}.ag-sel .op2-nuevo{width:48px;height:48px}
+button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
