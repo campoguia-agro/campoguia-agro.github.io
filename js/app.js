@@ -1470,7 +1470,8 @@
   const CAT_IA = { co: ["claro-ambar", "Contacto", "Queda donde cae: necesita buena cobertura."], tl: ["azul", "Translaminar", "Atraviesa la hoja y se mueve poco."], sl: ["azul", "Sistémico limitado", "Entra, pero viaja poco o despacio."],
     si: ["verde", "Sistémico", "Entra bien y sube por la planta."], ms: ["verde", "Muy sistémico", "Viaja bien en la savia."] };
   const EXC_IA = [[/difenoconaz/, "sl"], [/propiconaz|tebuconaz|ciproconaz|penconaz|epoxiconaz/, "si"], [/emamectin/, "tl"], [/paraquat|diquat/, "co"],
-    [/glufosinat/, "tl"], [/c[iy]moxanil/, "si"], [/azadira(ch|c)tin/, "sl"]];
+    [/glufosinat/, "tl"], [/c[iy]moxanil/, "si"], [/azadira(ch|c)tin/, "sl"],
+    [/bentazon/, "co"], [/dodin/, "tl"], [/dazomet|^metam($| )/, "co"], [/carbendazim|tiofanato|thiophanate/, "si"], [/picloram/, "si"]];
   const catIA = (r) => { if (r._multi) return { k: "co" };
     const n = sinTilde(r.ia || ""), e = EXC_IA.find(([re]) => re.test(n)); if (e) return { k: e[1] };
     const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v)), kow = num(r.log_kow), sol = num(r.solubilidad);
