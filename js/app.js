@@ -860,18 +860,24 @@
   }
 
   // Mis cuentas: gasto, ventas, ganancia y costo por unidad
-  let cuPer = "anio", cuLote = "";
+  const PERIODOS_CU = [["mes", "Este mes"], ["anio", "Este año"], ["todo", "Todo"], ["fechas", "Elegir fechas"]];
   function vCuentas() {
-    const lotes = D.lotes(), h0 = hoy(), l = lotes.find((x) => x.id === cuLote) || null;
-    const corte = cuPer === "mes" ? h0.slice(0, 7) : cuPer === "anio" ? h0.slice(0, 4) : "";
-    const regs = D.registros().filter((r) => (!l || r.lote_id === l.id) && String(r.fecha).startsWith(corte));
+    // se abre con el último filtro que usó el agricultor
+    const fil = Object.assign({ per: "anio", lote: "", desde: "", hasta: "" }, S.get("cuentas_filtro", {}));
+    const lotes = D.lotes(), h0 = hoy(), l = lotes.find((x) => x.id === fil.lote) || null;
+    const corte = fil.per === "mes" ? h0.slice(0, 7) : fil.per === "anio" ? h0.slice(0, 4) : "";
+    const malas = fil.per === "fechas" && !!fil.desde && !!fil.hasta && fil.desde > fil.hasta;
+    const enPeriodo = (f) => (fil.per === "fechas" ? !malas && (!fil.desde || f >= fil.desde) && (!fil.hasta || f <= fil.hasta) : f.startsWith(corte));
+    const regs = D.registros().filter((r) => (!l || r.lote_id === l.id) && enPeriodo(String(r.fecha)));
     const q = L.cuentas(regs), rc = L.resumenCostos(regs), max = Math.max(q.gasto, q.ingreso, 1);
     const acts = Object.entries(rc.por).filter(([, v]) => v.costo > 0).sort((a, b) => b[1].costo - a[1].costo);
     const cos = Object.entries(q.unidades);
     pintar(`${cabAg("Mis cuentas", "Cuánto gasto y cuánto gano", `<span class="ag-cab-ic">${IC.cuentas}</span>`)}
       <main class="cont op2-cont">
-        <div class="chips">${[["mes", "Este mes"], ["anio", "Este año"], ["todo", "Todo"]].map(([k, t]) => `<button type="button" class="chip ${cuPer === k ? "sel" : ""}" data-per="${k}">${t}</button>`).join("")}</div>
-        ${lotes.length > 1 ? `<div class="chips"><button type="button" class="chip ${!l ? "sel" : ""}" data-cl="">Toda la finca</button>${lotes.map((x) => `<button type="button" class="chip ${l && l.id === x.id ? "sel" : ""}" data-cl="${h(x.id)}">${h(x.nombre)}</button>`).join("")}</div>` : ""}
+        <div class="grid2"><label class="campo">Lote<select id="cuLote"><option value="">Toda la finca</option>${lotes.map((x) => `<option value="${h(x.id)}" ${l && l.id === x.id ? "selected" : ""}>${h(x.nombre)}</option>`).join("")}</select></label>
+        <label class="campo">Periodo<select id="cuPer">${PERIODOS_CU.map(([k, t]) => `<option value="${k}" ${fil.per === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+        ${fil.per === "fechas" ? `<div class="grid2"><label class="campo">Desde<input type="date" id="cuDesde" value="${h(fil.desde)}" max="${h0}"></label><label class="campo">Hasta<input type="date" id="cuHasta" value="${h(fil.hasta)}" max="${h0}"></label></div>
+        ${malas ? `<div class="aviso ambar">${ic.alerta}<div>La fecha «Desde» debe ser anterior a «Hasta».</div></div>` : ""}` : ""}
         <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? "Vas ganando" : "Te falta recuperar") : "Has gastado"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
         <section class="card" style="gap:8px">
           <div class="ag-barra"><span>${IC.cosecha}Ventas</span><i><s class="v" style="width:${(q.ingreso / max) * 100}%"></s></i><b>${dinero(q.ingreso)}</b></div>
@@ -882,10 +888,10 @@
         <a class="btn op2-grande" href="#/cosecha${l ? "?lote=" + encodeURIComponent(l.id) : ""}">${ic.mas}Anotar cosecha o venta</a>
         <div class="op2-sec"><span>¿En qué se fue la plata?</span></div>
         <section class="card" style="gap:10px">${acts.map(([k, v]) => `<div class="ag-gasto">${IC.actividad(k)}<div><span><b>${h(k)}</b><em>${dinero(v.costo)} · ${L.fmt((v.costo / rc.total) * 100, 0)} %</em></span><i><s style="width:${(v.costo / rc.total) * 100}%"></s></i></div></div>`).join("") || `<span class="mini">Sin gastos en este periodo.</span>`}
-          ${rc.mano_obra ? `<span class="mini">De ese total, mano de obra: <b>${dinero(rc.mano_obra)}</b></span>` : ""}</section>
+          ${rc.total > 0 ? `<span class="mini">De ese total, mano de obra: <b>${dinero(rc.mano_obra)}</b> · insumos: <b>${dinero(rc.insumos)}</b></span>` : ""}</section>
       </main>`, "cuentas");
-    $$("[data-per]").forEach((b) => b.addEventListener("click", () => { cuPer = b.dataset.per; vCuentas(); }));
-    $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { cuLote = b.dataset.cl; vCuentas(); }));
+    const cambiar = (c) => { const y = window.scrollY; S.set("cuentas_filtro", Object.assign(fil, c)); vCuentas(); window.scrollTo(0, y); };
+    [["#cuLote", "lote"], ["#cuPer", "per"], ["#cuDesde", "desde"], ["#cuHasta", "hasta"]].forEach(([id, k]) => { const e = $(id); if (e) e.addEventListener("change", () => cambiar({ [k]: e.value })); });
   }
   const edadCultivo = (l) => { if (!l.fecha_siembra) return ""; const m = Math.floor(L.diasEntre(l.fecha_siembra, hoy()) / 30.44); return m < 0 ? "" : m < 1 ? "recién sembrado" : m < 24 ? m + (m === 1 ? " mes" : " meses") : Math.floor(m / 12) + " años"; };
 
