@@ -913,7 +913,12 @@
   }
 
   // ordena los productos que sirven para la clase, del más eficiente al menos: mejor grupo, segundo grupo, más grupos
+  // Fusarium: los triazoles no se sugieren (ni solos ni en mezcla); del grupo 3 solo el imidazol procloraz. Decisión del asesor (dic 2026).
+  const esTriazol = (p) => /conazol|triadim|flutriafol/i.test((p && p.ingrediente_activo) || "");
+  const esFusarium = (texto) => /fusari|punto rojo|mal de panam/i.test(String(texto || ""));
+  const sinTriazol = (gs) => (gs || []).some((g) => /procloraz/i.test(g.n)) && !(gs || []).some((g) => g.c === "FRAC 3");
   function rankearPorClase(info, productos) {
+    if (sinTriazol(info && info.grupos)) productos = productos.filter((p) => !esTriazol(p));
     const k = info.clase, tipo = CLASES[k].tipo, pos = new Map(info.grupos.map((g, i) => [g.c || g.n, i]));
     const cat = tipo === "plaga" ? (CAT_ESPECIAL[k] || /insectic|acaric|cebo|nematic/i) : /fungic|bacteric|desinfec/i;
     return productos.filter((p) => p.activo !== false && cat.test(p.categoria || "") && (tipo !== "enfermedad" || clasesFuncionales(p).includes(k)))
@@ -1172,6 +1177,6 @@
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, esTriazol, esFusarium, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);

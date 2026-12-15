@@ -11,6 +11,7 @@
     g("1", "Bencimidazoles (MBC)", "División celular (β-tubulina)", "Carbendazim, tiabendazol, tiofanato metil", "de as", "si pr ci", "Alto"),
     g("2", "Dicarboximidas", "Señal osmótica (MAP quinasa)", "Iprodiona, procimidona", "de", "co pr ci", "Medio a alto"),
     g("3", "Triazoles e imidazoles (DMI)", "Síntesis de esteroles de la membrana", "Difenoconazol, propiconazol, tebuconazol, ciproconazol, penconazol", "as ba de", "si pr ci", "Medio"),
+    g("IM", "Imidazol (procloraz)", "Síntesis de esteroles de la membrana", "Procloraz", "de", "tl pr ci", "Medio"),
     g("4", "Fenilamidas", "Síntesis de ARN", "Metalaxil, metalaxil-M (mefenoxam), benalaxil", "oo", "si pr ci cu", "Alto"),
     g("5", "Morfolinas y piperidinas (aminas)", "Síntesis de esteroles", "Fenpropidina, spiroxamina, fenpropimorf", "as ba", "si pr ci", "Bajo a medio"),
     g("6", "Fosforotiolatos y ditiolanos", "Síntesis de fosfolípidos", "Isoprotiolano, edifenfos", "de", "si pr vf", "Bajo a medio"),

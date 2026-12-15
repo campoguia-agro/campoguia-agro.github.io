@@ -41,6 +41,9 @@
       fert: by((c.plan_fertilizacion || []).slice().sort((a, b) => a.orden - b.orden), "etapa_id"),
       req: {},
     };
+    // Fusarium: se quitan de las sugerencias del manual los productos con triazol
+    (c.problemas || []).filter((p) => p.tipo === "enfermedad" && L.esFusarium(p.nombre)).forEach((p) => {
+      if (I.recs[p.id]) I.recs[p.id] = I.recs[p.id].filter((r) => !L.esTriazol(I.prod[String(r.producto_id)])); });
     // problemas nutricionales: primero foliares (y bioestimulantes o enmiendas), luego edáficos con prioridad a Soli y Solei
     const nutri = new Set((c.problemas || []).filter((x) => x.tipo === "nutricion").map((x) => String(x.id)));
     const rangoNut = (r) => { const p = I.prod[String(r.producto_id)] || {}; if (!/ed[aá]fico/i.test(p.categoria || "")) return 0; return /^(soli|solei)\b/i.test(p.nombre || "") ? 1 : 2; };
@@ -1518,7 +1521,7 @@
   const USO_CLASE = { "Masticador": ["mas"], "Masticador-lamedor": ["mas", "ras"], "Picador-chupador": ["chu"], "Picador-chupador (quelíceros)": ["aca"],
     "Picador-chupador (estilete)": ["nem"], "Raspador (rádula)": ["bab"], "Oomiceto": ["oo"], "Deuteromiceto": ["de"], "Ascomiceto": ["as"], "Basidiomiceto": ["ba"], "Bacteria": ["bac"], "Hoja ancha": ["anc"], "Gramíneas": ["gra"], "No selectivo (control total)": ["nsel"] };
   // grupo sugerido para la clase → su ficha en «Grupos químicos» (los que no tienen código se ubican por el ingrediente)
-  const POR_NOMBRE = [[/avermectin|abamectin/, "irac", "6"], [/ciantranil/, "irac", "28"], [/fluopyram/, "frac", "7"], [/etridiaz|quintoceno|aromatic/, "frac", "14"], [/imidazoles \(procloraz/, "frac", "3"],
+  const POR_NOMBRE = [[/avermectin|abamectin/, "irac", "6"], [/ciantranil/, "irac", "28"], [/fluopyram/, "frac", "7"], [/etridiaz|quintoceno|aromatic/, "frac", "14"], [/imidaz.?oles \(procloraz/, "frac", "IM"],
     [/carbamatos (nematicidas|molusquicidas)/, "irac", "1A"], [/organofosforados nematicidas/, "irac", "1B"],
     [/triazinas/, "hrac", "5"], [/inhibidores als/, "hrac", "2"], [/cloroacetamidas/, "hrac", "15"]];
   function fichaDeGrupo(g) {
