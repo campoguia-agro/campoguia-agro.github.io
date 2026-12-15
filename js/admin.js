@@ -678,6 +678,7 @@
         ${lotes.map((l) => `<div class="mini"><b>${h(l.nombre)}</b>${l.agricultor_nombre ? " · Agricultor: " + h(l.agricultor_nombre) + (l.agricultor_telefono ? " (" + h(l.agricultor_telefono) + ")" : "") : ""} · ${h(nomCultivo(l.cultivo_id))} · ${l.hectareas ? h(l.hectareas) + " ha" : ""} ${l.plantas ? "· " + h(l.plantas) + " pl" + (Number(l.hectareas) > 0 ? " (" + h(Math.round(l.plantas / l.hectareas)) + " pl/ha)" : "") : ""} ${l.etapa_id ? "· " + h(nomEtapa(l.etapa_id)) : ""} · ${l.latitud ? `<a href="https://www.google.com/maps?q=${h(l.latitud)},${h(l.longitud)}" target="_blank" rel="noopener">Ver lote en el mapa</a> (±${h(l.precision_m)} m)` : "sin GPS"}</div>`).join("") || `<span class="mini">Sin lotes.</span>`}
         <div class="etq">Últimos registros (${regs.length})</div>
         ${regs.slice(0, 40).map((r) => `<div class="mini" style="border-top:1px solid var(--borde);padding-top:6px"><b>${h(r.fecha)} · ${h(r.actividad)}</b>${r.objetivo ? " · " + h(r.objetivo) : ""}${dosisAlta(r) ? ' <span class="pill rojo">Dosis alta</span>' : ""}<br>${h(r.producto_nombre || "")} ${r.dosis !== null && r.dosis !== undefined ? h(r.dosis) + " " + h(r.unidad || "") : ""} ${r.costo ? "· $" + h(r.costo) : ""}${r.costo_mano_obra ? " · Mano de obra $" + h(r.costo_mano_obra) + " (" + h(r.personas) + " pers.)" : ""}${r.observaciones ? "<br>“" + h(r.observaciones) + "”" : ""}</div>`).join("") || `<span class="mini">Sin registros.</span>`}
+        <button class="btn sec chico" id="resetClave">Restablecer clave</button>
         <button class="btn ${sel.activo === false ? "" : "peligro"} chico" id="activo">${sel.activo === false ? "Reactivar cuenta" : "Desactivar cuenta"}</button>
       </aside>`;
     }
@@ -697,6 +698,17 @@
       if ($("#rolAprobar")) $("#rolAprobar").addEventListener("click", () => cambiarRol({ rol: "tecnico", rol_solicitado: null, rol_solicitado_fecha: null }, "Aprobado: ahora es técnico agrícola"));
       if ($("#rolRechazar")) $("#rolRechazar").addEventListener("click", async () => { if (await UI.confirmar("La cuenta seguirá como agricultor. ¿Rechazar la solicitud?", { ok: "Rechazar" })) cambiarRol({ rol_solicitado: null, rol_solicitado_fecha: null }, "Solicitud rechazada"); });
       if ($("#rolQuitar")) $("#rolQuitar").addEventListener("click", async () => { if (await UI.confirmar("La cuenta pasará a agricultor. ¿Quitar el acceso de técnico agrícola?", { ok: "Quitar acceso", peligro: true })) cambiarRol({ rol: "agricultor", rol_solicitado: null, rol_solicitado_fecha: null }, "Ahora es agricultor"); });
+      // clave olvidada: se genera una clave temporal de 6 dígitos (vale 7 días) y la persona crea la suya al ingresar
+      $("#resetClave").addEventListener("click", async () => {
+        if (!(await UI.confirmar("Se creará una clave temporal para " + sel.nombres + ". Con ella podrá ingresar y tendrá que crear su propia clave. La clave anterior dejará de servir. ¿Restablecer?", { ok: "Restablecer clave" }))) return;
+        try {
+          const clave = await A.restablecerClave(sel.id);
+          const msg = "Hola " + String(sel.nombres || "").split(" ")[0] + ", tu clave temporal de CampoGuía es " + clave + ". Ingresa con tu cédula y esta clave; la app te pedirá crear tu clave propia. Vale 7 días.";
+          let n = String(sel.telefono || "").replace(/\D/g, ""); if (n.startsWith("0")) n = "593" + n.slice(1);
+          const enviar = await UI.confirmar("Clave temporal de " + sel.nombres + ": " + clave + ". Vale 7 días. ¿Se la envías por WhatsApp?", { ok: "Abrir WhatsApp", cancelar: "Cerrar" });
+          if (enviar && n) window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+        } catch (er) { toast(er.message || "No se pudo restablecer la clave."); }
+      });
       $("#activo").addEventListener("click", async () => { const nuevo = sel.activo === false; if (!nuevo && !(await UI.confirmar("La persona no podrá ingresar a la app. ¿Desactivar la cuenta?", { ok: "Desactivar", peligro: true }))) return; await A.actualizarAgricultor(sel.id, { activo: nuevo }); await cargarSeguimiento(); router(); });
     }
   }

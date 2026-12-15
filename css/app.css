@@ -858,3 +858,8 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .bp-ficha{gap:4px}.bp-ficha>div{display:flex;align-items:center;gap:8px}.bp-ficha .ico-c{width:30px;height:30px}
 .gr-item summary>.gf-n{margin:0 -4px 0 0;flex-shrink:0}
 .gr-ctl{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}.gr-ctl>small{font-size:11.5px;color:var(--suave);margin-right:2px}.gr-ctl .pill{white-space:normal;text-align:left}
+
+/* clave propia: campo con botón «Ver» */
+.pw{position:relative;display:block}
+.pw input{padding-right:84px}
+.pw .pw-ver{position:absolute;right:4px;top:0;height:48px;min-width:72px;border:0;background:none;color:var(--verde-2);font-size:14px;font-weight:700;cursor:pointer}

@@ -719,6 +719,50 @@
   // logo para los PDF: solo de técnicos agrícolas aprobados
   const logoPDF = () => (D.sesion && D.sesion.perfil && D.sesion.perfil.rol === "tecnico" && D.logo ? D.logo() : null);
 
+  // ------------------------------------------------------------ CLAVE PROPIA
+  // campo de clave con botón «Ver» para que el agricultor revise lo que escribió
+  const campoClave = (nombre, etiqueta, ayuda, auto) => `<label class="campo">${etiqueta}<span class="pw"><input name="${nombre}" type="password" autocomplete="${auto || "new-password"}" maxlength="72" autocapitalize="none" spellcheck="false"><button type="button" class="pw-ver" aria-label="Mostrar u ocultar la clave">Ver</button></span>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
+  function conectarVerClave(raiz) {
+    $$(".pw-ver", raiz).forEach((b) => b.addEventListener("click", () => { const i = b.previousElementSibling, ver = i.type === "password"; i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Ver"; }));
+  }
+  const AYUDA_CLAVE = "Mínimo 6 letras o números. No uses tu cédula ni tu celular. Anótala en un lugar seguro.";
+  // aviso en el inicio para quien todavía entra solo con el celular (se puede dejar para después: vuelve a salir a los 7 días)
+  function cardClave() {
+    const p = (D.sesion && D.sesion.perfil) || {};
+    if (!D.sesion || p.tiene_clave) return "";
+    const luego = Number(S.get("clave_aviso", 0)); if (luego && Date.now() - luego < 7 * 864e5) return "";
+    return `<div class="aviso ambar" id="avClave" style="flex-direction:column;gap:10px"><div><b>Protege tu cuenta con una clave</b><br>Hoy entras solo con tu celular. Crea una clave que solo tú conozcas.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn chico" href="#/clave">Crear mi clave</a><button class="btn sec chico" type="button" data-clave-luego>Ahora no</button></div></div>`;
+  }
+  document.addEventListener("click", (e) => { if (!(e.target.closest && e.target.closest("[data-clave-luego]"))) return; S.set("clave_aviso", Date.now()); const a = $("#avClave"); if (a) a.remove(); });
+  // crear o cambiar la clave; con clave temporal (restablecida por el administrador) es obligatorio y no hay atrás
+  function vClave() {
+    const p = D.sesion.perfil, temporal = !!p.clave_temporal, tiene = !!p.tiene_clave;
+    pintar(`${temporal ? `<header class="barra"><div class="t"><small>Tu cuenta</small><strong>Crea tu clave nueva</strong></div></header>` : barra(tiene ? "Cambiar mi clave" : "Crear mi clave", "Mi cuenta", "#/perfil")}
+      <main class="cont"><form class="card" id="fc" novalidate>
+        ${temporal ? `<div class="aviso ambar"><div>Entraste con una clave temporal. Crea ahora tu clave propia para seguir usando la app.</div></div>`
+          : tiene ? "" : `<div class="aviso azul"><div>Con tu clave nadie más podrá entrar a tu cuenta, aunque sepa tu cédula y tu celular. Desde que la crees, ingresarás con cédula y clave.</div></div>`}
+        ${tiene && !temporal ? campoClave("actual", "Tu clave actual", "", "current-password") : ""}
+        ${campoClave("nueva", tiene && !temporal ? "Clave nueva" : "Crea tu clave", AYUDA_CLAVE)}
+        ${campoClave("nueva2", "Repite la clave")}
+        <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
+        <button class="btn" type="submit">Guardar clave</button>
+        ${temporal ? `<button class="btn sec" type="button" id="salirClave">Cerrar sesión</button>` : ""}
+      </form></main>`, null);
+    const f = $("#fc"); conectarVerClave(f);
+    if (temporal) $("#salirClave").addEventListener("click", async () => { await D.salir(); location.hash = "#/entrar"; router(); });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); const b = f.querySelector("button[type=submit]"), er = $("#err"); er.textContent = "";
+      const nueva = f.nueva.value, actual = f.actual ? f.actual.value : "";
+      if (f.actual && !actual) { er.textContent = "Escribe tu clave actual."; f.actual.focus(); return; }
+      if (nueva.length < 6) { er.textContent = "La clave debe tener al menos 6 caracteres."; f.nueva.focus(); return; }
+      if (nueva !== f.nueva2.value) { er.textContent = "Las dos claves no son iguales. Escríbelas de nuevo."; f.nueva2.focus(); return; }
+      b.disabled = true;
+      try { await D.crearClave(nueva, actual); toast("Tu clave quedó guardada"); location.hash = temporal ? "#/" : "#/perfil"; router(); }
+      catch (x) { er.textContent = x.codigo === "red" ? "Necesitas internet para guardar tu clave. Inténtalo cuando tengas señal." : x.message; b.disabled = false; }
+    });
+  }
+
   // ------------------------------------------------------------ BIENVENIDA / CUENTA
   function vBienvenida(modo) {
     const intro = `<div class="top" style="padding-top:36px"><img src="icons/logo-app.png" alt="" width="72" height="72" style="display:block;margin-bottom:12px;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.35)"><h1 style="font-size:28px">${h(NOMBRE)}</h1><p>Manual técnico de tu cultivo, registro de actividades y costos de producción de tu finca. Funciona también sin internet.</p></div>`;
@@ -733,6 +777,8 @@
         <label class="campo">Nombres y apellidos<input name="nombres" autocomplete="name" required></label>
         <div class="grid2"><label class="campo">Edad<input name="edad" inputmode="numeric" maxlength="3" placeholder="Ej. 35" required></label>
         <label class="campo">Número de celular<input name="telefono" type="tel" inputmode="tel" placeholder="09X XXX XXXX" required></label></div>
+        ${campoClave("clave", "Crea tu clave", AYUDA_CLAVE)}
+        ${campoClave("clave2", "Repite tu clave")}
         <div class="grid2"><label class="campo">Provincia<select name="provincia" required><option value="">Elige…</option>${PROVINCIAS.map((p) => `<option>${h(p)}</option>`).join("")}</select></label>
         <label class="campo">Sector del cultivo<input name="sector" placeholder="Comunidad o parroquia" required></label></div>
         <div class="grid2"><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" placeholder="Ej. Cacao, plátano, naranjilla" autocomplete="off"></label>
@@ -744,7 +790,7 @@
         <a href="#/entrar" style="text-align:center;font-weight:600;font-size:14px">Ya tengo cuenta · Ingresar</a>
       </form>`, null);
       conectarUbicacion(ub);
-      const f = $("#f");
+      const f = $("#f"); conectarVerClave(f);
       const selRol = f.elements.namedItem("rol"), inpInst = f.elements.namedItem("institucion");
       let logoNuevo = null; conectarLogo($("#campoInst .logo-tec"), (d) => { logoNuevo = d; });
       const verInst = () => { $("#campoInst").hidden = selRol.value !== "tecnico"; $("#campoInst").style.display = selRol.value === "tecnico" ? "flex" : "none"; };
@@ -757,6 +803,8 @@
       f.addEventListener("submit", async (e) => {
         e.preventDefault(); const b = f.querySelector("button[type=submit]"); $("#err").textContent = "";
         if (!D.cedulaValida(f.cedula.value)) { $("#err").textContent = "La cédula no es válida. Revisa los 10 dígitos."; return; }
+        if (f.clave.value.length < 6) { $("#err").textContent = "Crea tu clave: debe tener al menos 6 caracteres."; f.clave.focus(); return; }
+        if (f.clave.value !== f.clave2.value) { $("#err").textContent = "Las dos claves no son iguales. Escríbelas de nuevo."; f.clave2.focus(); return; }
         if (!f.provincia.value || !f.sector.value.trim()) { $("#err").textContent = "Elige la provincia y escribe el sector de tu cultivo."; return; }
         const edad = Number(String(f.elements.namedItem("edad").value).replace(/\D/g, ""));
         if (!(edad >= 1 && edad <= 110)) { $("#err").textContent = "Escribe tu edad en años."; f.elements.namedItem("edad").focus(); return; }
@@ -766,7 +814,7 @@
         if (f.rol.value === "tecnico" && !f.institucion.value.trim()) { $("#err").textContent = "Escribe la institución a la que perteneces."; f.institucion.focus(); return; }
         b.disabled = true;
         try {
-          await D.registrar({ cedula: f.cedula.value, nombres: f.nombres.value, telefono: f.telefono.value, cultivo_id: cultId || "", cultivo_texto: cultTxt,
+          await D.registrar({ cedula: f.cedula.value, nombres: f.nombres.value, telefono: f.telefono.value, clave: f.clave.value, cultivo_id: cultId || "", cultivo_texto: cultTxt,
             hectareas: f.hectareas.value.replace(",", "."), provincia: f.provincia.value, sector: f.sector.value, rol: f.rol.value,
             institucion: f.rol.value === "tecnico" ? f.institucion.value.trim() : null, edad,
             acepta_seguimiento: f.acepta.checked, latitud: ub.latitud, longitud: ub.longitud, precision_m: ub.precision_m });
@@ -777,22 +825,41 @@
       });
       return;
     }
+    const hayWa = !!String(aj("whatsapp_asesor", "")).trim();
     pintar(`${intro}${cardInstalar() ? `<div class="cont" style="padding-bottom:0">${cardInstalar()}</div>` : ""}<form class="cont" id="f" novalidate>
-      <h2 style="font-size:20px">Ingresa con tu cédula y celular</h2>
-      <label class="campo">Número de cédula<input name="cedula" inputmode="numeric" maxlength="10" autocomplete="off" required></label>
-      <label class="campo">Celular con el que te registraste<input name="telefono" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="09…" required><small>Por seguridad pedimos los dos datos: así nadie más puede ver tus lotes y costos.</small></label>
+      <h2 style="font-size:20px">Ingresa con tu cédula y tu clave</h2>
+      <label class="campo">Número de cédula<input name="cedula" inputmode="numeric" maxlength="10" autocomplete="username" required></label>
+      <div id="bloqueClave" style="display:flex;flex-direction:column;gap:8px">${campoClave("clave", "Tu clave", "", "current-password")}
+        ${hayWa ? `<a id="olvide" target="_blank" rel="noopener" href="#" style="font-weight:600;font-size:14px">¿Olvidaste tu clave? Pídela a tu asesor por WhatsApp</a>` : `<span class="mini">¿Olvidaste tu clave? Pide a tu asesor que la restablezca.</span>`}</div>
+      <div id="bloqueTel" hidden style="display:none;flex-direction:column;gap:8px"><label class="campo">Celular con el que te registraste<input name="telefono" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="09…"><small>Solo para cuentas que todavía no tienen clave. Al entrar te ayudaremos a crear una.</small></label></div>
       <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
       <button class="btn" type="submit">Ingresar</button>
+      <button class="btn sec" type="button" id="cambiaModo">Todavía no tengo clave · entrar con mi celular</button>
       <div class="linea-sep"></div>
       <a class="btn sec" href="#/registro">Crear cuenta nueva</a>
     </form>`, null);
-    $("#f").addEventListener("submit", async (e) => {
-      e.preventDefault(); const f = e.target, b = f.querySelector("button"); $("#err").textContent = "";
+    const f = $("#f"); conectarVerClave(f);
+    let modoTel = false;
+    const ponerModo = (tel) => {
+      modoTel = tel; $("#bloqueClave").style.display = tel ? "none" : "flex"; $("#bloqueTel").style.display = tel ? "flex" : "none"; $("#bloqueTel").hidden = !tel;
+      $("#cambiaModo").textContent = tel ? "Ya tengo clave · entrar con mi clave" : "Todavía no tengo clave · entrar con mi celular"; $("#err").textContent = "";
+    };
+    $("#cambiaModo").addEventListener("click", () => ponerModo(!modoTel));
+    const olvide = $("#olvide");
+    if (olvide) { const actualizar = () => { olvide.href = waLink("Hola " + aj("nombre_asesor", "") + ", olvidé mi clave de " + NOMBRE + ". Mi cédula es " + f.cedula.value.replace(/\D/g, "") + ". ¿Me ayudas a restablecerla?"); }; actualizar(); f.cedula.addEventListener("input", actualizar); }
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); const b = f.querySelector("button[type=submit]"); $("#err").textContent = "";
       if (!D.cedulaValida(f.cedula.value)) { $("#err").textContent = "La cédula no es válida. Revisa los 10 dígitos."; return; }
-      if (f.telefono.value.replace(/\D/g, "").length < 9) { $("#err").textContent = "Escribe tu número de celular."; return; }
+      if (modoTel && f.telefono.value.replace(/\D/g, "").length < 9) { $("#err").textContent = "Escribe tu número de celular."; return; }
+      if (!modoTel && !f.clave.value) { $("#err").textContent = "Escribe tu clave."; f.clave.focus(); return; }
       b.disabled = true;
-      try { await D.ingresar(f.cedula.value, f.telefono.value); ui.cultivo = D.sesion.perfil.cultivo_id || ui.cultivo; guardarUI(); location.hash = "#/"; router(); }
-      catch (er) { $("#err").textContent = er.codigo === "red" ? "Para ingresar la primera vez necesitas internet." : er.message; b.disabled = false; }
+      try {
+        await D.ingresar(f.cedula.value, modoTel ? f.telefono.value : null, modoTel ? null : f.clave.value);
+        ui.cultivo = D.sesion.perfil.cultivo_id || ui.cultivo; guardarUI(); location.hash = D.sesion.perfil.clave_temporal ? "#/clave" : "#/"; router();
+      } catch (er) {
+        if (er.codigo === "usa_clave") { ponerModo(false); f.clave.focus(); }
+        $("#err").textContent = er.codigo === "red" ? "Para ingresar la primera vez necesitas internet." : er.message; b.disabled = false;
+      }
     });
   }
 
@@ -825,7 +892,7 @@
         ${car.map((a) => `<a href="#/lotes" class="op2-alerta rojo"><b>${h(a.lote)}: no cosechar</b><span>Espera hasta el ${fechaCorta(a.fecha)}</span></a>`).join("")}
         ${toca ? `<a class="ag-hoy" href="#/lote/${h(toca.lote_id)}?v=prox">${IC.actividad(toca.actividad)}<span><small>${toca.dias === 0 ? "HOY TOCA" : toca.dias > 0 ? "TOCA EN " + toca.dias + (toca.dias === 1 ? " DÍA" : " DÍAS") : "ATRASADA"}</small><b>${h(toca.actividad)}</b><i>${h(toca.lote)}${toca.producto ? " · " + h(toca.producto) : ""}</i></span>${ic.flecha}</a>` : ""}
         <a class="ag-plata" href="#/cuentas"><div><small>Gastado este mes</small><b>${dinero(mes.gasto)}</b></div><div><small>${anio.ingreso ? (anio.ganancia >= 0 ? "Ganancia del año" : "Falta recuperar") : "Ventas del año"}</small><b class="${anio.ingreso && anio.ganancia < 0 ? "neg" : "pos"}">${anio.ingreso ? dinero(Math.abs(anio.ganancia)) : "Anotar"}</b></div></a>
-        ${cardInstalar()}
+        ${cardClave()}${cardInstalar()}
         <div class="ag-grid">
           ${tileAg("#/registrar", IC.anotar, "Anotar lo que hice", "Gastos y cosecha", "dest")}
           ${tileAg("#/ayuda", IC.problema, "Tengo un problema", "Plagas y enfermedades", "dest")}
@@ -988,7 +1055,7 @@
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <main class="cont op2-cont">
         <div class="tc-stats">${statTec("#/agenda", IC.hoy, hoyV.length, "visitas hoy")}${statTec("#/agenda", IC.plaga, atr.length, atr.length === 1 ? "atrasada" : "atrasadas", atr.length ? "al" : "")}${statTec("#/emitidas", IC.fumigar, delMes.length, "recetas del mes")}</div>
-        ${cardInstalar()}
+        ${cardClave()}${cardInstalar()}
         <div class="op2-sec"><span>Visitas de hoy y atrasadas</span><a href="#/agenda">Agenda</a></div>
         ${atr.concat(hoyV).slice(0, 6).map(filaV).join("") || `<div class="vacio">Nada pendiente para hoy.</div>`}
         ${seguir.length || olvid.length ? `<div class="op2-sec"><span>Para hacer seguimiento</span></div>` : ""}
@@ -1348,7 +1415,7 @@
         ${al.map((a) => a.tipo === "carencia"
           ? `<a href="#/lotes" class="aviso rojo" style="text-decoration:none"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)</div></a>`
           : `<a href="#/lotes" class="aviso ambar" style="text-decoration:none"><span class="pill ambar">RECORDATORIO</span><div><b>${h(a.lote)}:</b> ${h(a.actividad)} ${a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada " + -a.dias + " días"}</div></a>`).join("")}
-        ${cardInstalar()}
+        ${cardClave()}${cardInstalar()}
         ${D.sesion.perfil.rol_solicitado === "tecnico" && D.sesion.perfil.rol !== "tecnico" ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div><b>Acceso de técnico en revisión.</b> El panel de técnico agrícola necesita la aprobación del administrador; se aprueba en un plazo de 24 horas. Mientras tanto tienes acceso como agricultor.</div></div>` : ""}
         <section class="card op1-busca" style="gap:8px"><label class="campo" style="gap:6px"><b style="font-size:16px">${op1() ? ic.buscar || "" : ""}¿Qué problema tienes en tu cultivo?</b>
           <input id="consulta" type="search" autocomplete="off" value="${h(ui.consulta || "")}" placeholder="${esTecnico() ? "Plaga, hongo, producto, I.A., FRAC 3, IRAC 1B…" : "Ej. pulgones, ácaros, lancha, monilia, fertilización en pitahaya…"}"></label>
@@ -4546,6 +4613,9 @@
         </form>
         ${bloqueUbicacion(p)}
         ${cardTipoCuenta(p)}
+        <section class="card"><div class="fila"><span class="mini">Clave de ingreso</span><b>${p.tiene_clave ? "Creada" : "Sin clave"}</b></div>
+          <p class="mini" style="margin:0">${p.tiene_clave ? "Ingresas con tu cédula y tu clave." : "Hoy ingresas con tu celular. Crea una clave para proteger tu cuenta."}</p>
+          <a class="btn sec chico" href="#/clave">${p.tiene_clave ? "Cambiar mi clave" : "Crear mi clave"}</a></section>
         ${p.rol === "tecnico" || p.rol_solicitado === "tecnico" ? bloqueLogo(D.logo ? D.logo() : null) : ""}
         <section class="card">
           <div class="fila"><span class="mini">Información técnica</span><b>Versión ${h(cat.version || "—")}</b></div>
@@ -4625,6 +4695,7 @@
     if (!/^\/(lotes?|registrar|visita|emitidas)\b/.test(ruta)) { mlTab = null; mlAbiertos.clear(); } // al salir de Mis lotes (y sus pantallas) se reinicia
     const seg = ruta.split("/").filter(Boolean).map(decodeURIComponent);
     if (!D.sesion) return vBienvenida(seg[0] === "registro" ? "registro" : "entrar");
+    if (D.sesion.perfil && D.sesion.perfil.clave_temporal && seg[0] !== "clave") { location.hash = "#/clave"; return; } // clave temporal: primero crea la tuya
     MODO_CALC = false; // la simulación del técnico solo vale dentro de la calculadora de fertilización
     switch (seg[0]) {
       case undefined: return vInicio();
@@ -4657,6 +4728,7 @@
       case "buscar": return esTecnico() ? vBuscar(q) : vNoEncontrado();
       case "visita": return vVisita(q);
       case "perfil": return vPerfil();
+      case "clave": return vClave();
       default: return vNoEncontrado();
     }
   }

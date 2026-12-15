@@ -35,14 +35,18 @@
     edad_invalida: "Escribe tu edad en años.",
     menor_de_edad: "Para crear una cuenta debes ser mayor de edad (18 años o más).",
     no_registrado: "No encontramos una cuenta con esa cédula. Revísala o crea tu cuenta.",
-    credenciales: "La cédula y el celular no coinciden con ninguna cuenta. Revísalos (usa el celular con el que te registraste) o crea tu cuenta.",
+    credenciales: "Los datos no coinciden con ninguna cuenta. Revisa tu cédula y tu clave (o el celular con el que te registraste), o crea tu cuenta.",
+    usa_clave: "Tu cuenta ya tiene una clave. Ingresa con tu cédula y tu clave.",
+    clave_invalida: "La clave debe tener al menos 6 caracteres.",
+    clave_debil: "Tu clave no puede ser tu cédula ni tu celular. Elige otra.",
+    clave_actual_incorrecta: "La clave actual no es correcta.",
     demasiados_intentos: "Demasiados intentos seguidos. Por seguridad espera 15 minutos y vuelve a probar.",
     demasiados_datos: "Hay demasiados datos para enviar de una vez. Contacta a tu asesor.",
     telefono_invalido: "Revisa el número de celular.",
     cedula_invalida: "La cédula no es válida. Revisa los 10 dígitos.",
     ubicacion_requerida: "Elige la provincia y escribe el sector de tu cultivo.",
     nombre_requerido: "Escribe tus nombres.",
-    sesion_invalida: "Tu sesión terminó. Vuelve a ingresar con tu cédula y tu celular.",
+    sesion_invalida: "Tu sesión terminó. Vuelve a ingresar con tu cédula y tu clave (o celular).",
     solo_admin: "Solo el administrador puede hacer esto.",
   };
   function error(e) {
@@ -81,7 +85,8 @@
       return data.datos;
     },
     registrar: (p) => rpc("app_registrar", { p }),
-    ingresar: (cedula, telefono) => rpc("app_ingresar", { p_cedula: cedula, p_telefono: telefono }),
+    ingresar: (cedula, telefono, clave) => rpc("app_ingresar", clave ? { p_cedula: cedula, p_clave: clave } : { p_cedula: cedula, p_telefono: telefono }),
+    crearClave: (token, clave, actual) => rpc("app_crear_clave", { p_token: token, p_clave: clave, p_actual: actual || null }),
     misDatos: (token) => rpc("app_mis_datos", { p_token: token }),
     sincronizar: async (token, lotes, registros) => {
       const args = { p_token: token, p_lotes: lotes, p_registros: registros };
@@ -118,6 +123,8 @@
     return r.json();
   }
   const espera = () => new Promise((r) => setTimeout(r, 150));
+  // en el modo demo el perfil nunca lleva la clave, solo si tiene una y si es temporal
+  const demoPerfil = (a) => { const pf = Object.assign({}, a, { tiene_clave: !!a.clave_demo, clave_temporal: !!a.clave_temporal }); delete pf.clave_demo; delete pf.logo; return pf; };
   const Demo = {
     async versionCatalogo() {
       const pub = Store.get("demo_publicado", null);
@@ -128,6 +135,7 @@
     async registrar(p) {
       await espera();
       const db = demoDB(), tel = normTel(p.telefono), ced = String(p.cedula || "").replace(/\D/g, "");
+      if (p.clave) { if (String(p.clave).length < 6) throw error("clave_invalida"); if (p.clave === ced || normTel(String(p.clave)) === tel) throw error("clave_debil"); }
       if (!cedulaValida(ced)) throw error("cedula_invalida");
       if (tel.length < 9) throw error("telefono_invalido");
       if (!String(p.nombres || "").trim()) throw error("nombre_requerido");
@@ -138,21 +146,37 @@
         provincia: p.provincia, sector: p.sector.trim(), comunidad: p.comunidad || null, institucion: p.rol === "tecnico" ? String(p.institucion || "").trim() || null : null, edad: Number(p.edad) || null, cultivo_texto: String(p.cultivo_texto || "").trim() || null, rol: "agricultor", rol_solicitado: p.rol === "tecnico" ? "tecnico" : null, rol_solicitado_fecha: p.rol === "tecnico" ? new Date().toISOString() : null, acepta_seguimiento: p.acepta_seguimiento !== false,
         latitud: num(p.latitud), longitud: num(p.longitud), precision_m: num(p.precision_m), ubicacion_fecha: p.latitud ? new Date().toISOString() : null,
         creado: new Date().toISOString(), ultimo_ingreso: new Date().toISOString(), activo: true };
+      if (p.clave) { a.clave_demo = String(p.clave); a.clave_temporal = false; }
       db.agricultores.push(a); const token = uuid(); db.sesiones[token] = a.id; demoSave(db);
-      return { token, perfil: a };
+      return { token, perfil: demoPerfil(a) };
     },
-    async ingresar(cedula, telefono) {
+    async ingresar(cedula, telefono, clave) {
       await espera();
-      const tel = normTel(telefono), db = demoDB(), a = db.agricultores.find((x) => x.cedula === String(cedula || "").replace(/\D/g, "") && x.activo !== false);
-      if (!a || tel.length < 9 || normTel(a.telefono).slice(-9) !== tel.slice(-9)) throw error("credenciales");
+      const db = demoDB(), a = db.agricultores.find((x) => x.cedula === String(cedula || "").replace(/\D/g, "") && x.activo !== false);
+      if (clave) { if (!a || !a.clave_demo || a.clave_demo !== String(clave)) throw error("credenciales"); }
+      else {
+        const tel = normTel(telefono);
+        if (!a || tel.length < 9 || normTel(a.telefono).slice(-9) !== tel.slice(-9)) throw error("credenciales");
+        if (a.clave_demo) throw error("usa_clave");
+      }
       a.ultimo_ingreso = new Date().toISOString();
       const token = uuid(); db.sesiones[token] = a.id; demoSave(db);
-      return { token, perfil: a };
+      return { token, perfil: demoPerfil(a) };
+    },
+    async crearClave(token, clave, actual) {
+      await espera();
+      const db = demoDB(), a = db.agricultores.find((x) => x.id === db.sesiones[token]);
+      if (!a) throw error("sesion_invalida");
+      if (String(clave || "").length < 6) throw error("clave_invalida");
+      if (clave === a.cedula || normTel(String(clave)) === normTel(a.telefono)) throw error("clave_debil");
+      if (a.clave_demo && !a.clave_temporal && a.clave_demo !== String(actual || "")) throw error("clave_actual_incorrecta");
+      a.clave_demo = String(clave); a.clave_temporal = false; demoSave(db);
+      return demoPerfil(a);
     },
     async misDatos(token) {
       const db = demoDB(), id = db.sesiones[token], a = db.agricultores.find((x) => x.id === id);
       if (!a) throw error("sesion_invalida");
-      const pf = Object.assign({}, a); delete pf.logo;
+      const pf = demoPerfil(a);
       return { perfil: pf, lotes: db.lotes.filter((l) => l.agricultor_id === id && !l.borrado), registros: db.registros.filter((r) => r.agricultor_id === id && !r.borrado).sort((x, y) => (x.fecha < y.fecha ? 1 : -1)) };
     },
     async sincronizar(token, lotes, registros) {
@@ -242,7 +266,13 @@
     },
 
     async registrar(p) { const r = await B.registrar(p); this._entrar(r); await this.sincronizar(); return r; },
-    async ingresar(cedula, telefono) { const r = await B.ingresar(cedula, telefono); this._entrar(r); await this.sincronizar(); return r; },
+    async ingresar(cedula, telefono, clave) { const r = await B.ingresar(cedula, telefono, clave); this._entrar(r); await this.sincronizar(); return r; },
+    // crear o cambiar la clave propia (la actual solo se pide si ya tenía una clave que no es temporal)
+    async crearClave(clave, actual) {
+      const perfil = await B.crearClave(this.sesion.token, clave, actual);
+      this.sesion.perfil = Object.assign({}, this.sesion.perfil, perfil); Store.set("sesion", this.sesion); this.avisar("perfil");
+      return perfil;
+    },
     _entrar(r) {
       this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion); Store.del("logo"); Store.del("recetas_hist");
       this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
@@ -449,6 +479,8 @@
     async publicar() { return rpc("publicar_catalogo", {}); },
     async versionPublicada() { return Supa.versionCatalogo(); },
     async actualizarAgricultor(id, cambios) { const { error: e } = await cliente().from("agricultores").update(cambios).eq("id", id); if (e) throw error(e); },
+    // genera una clave temporal de 6 dígitos (vale 7 días); la persona debe cambiarla al ingresar
+    async restablecerClave(id) { return rpc("admin_restablecer_clave", { p_agricultor: id }); },
     // fotos del manual: se guardan en la carpeta pública «fotos» de Supabase Storage
     async subirFoto(blob) {
       const ruta = `manual/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -498,6 +530,7 @@
     },
     async versionPublicada() { return Demo.versionCatalogo(); },
     async actualizarAgricultor(id, cambios) { const db = demoDB(); const a = db.agricultores.find((x) => x.id === id); if (a) Object.assign(a, cambios); demoSave(db); },
+    async restablecerClave(id) { const db = demoDB(), a = db.agricultores.find((x) => x.id === id); if (!a) throw new Error("No encontramos esa cuenta."); const t = String(Math.floor(100000 + Math.random() * 900000)); a.clave_demo = t; a.clave_temporal = true; demoSave(db); return t; },
   };
 
   window.Datos = Datos;
