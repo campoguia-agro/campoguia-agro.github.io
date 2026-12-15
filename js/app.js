@@ -1766,7 +1766,11 @@
   const esReferencial = (p) => /Internet/.test(p.fuente || "");
   // propiedades fisicoquímicas de los ingredientes activos (PPDB): log Kow, Koc / Kfoc y pKa — solo para el técnico
   let _iaIdx = null;
-  const propsIA = (p) => { const lista = (I.c.ia_propiedades || []); if (!lista.length || !p) return [];
+  // moléculas sin ficha en la base: propiedades de la PPDB (se usan solo si el panel no las tiene)
+  const IA_EXTRA = [{ ia: "dinotefuran", alias: "", log_kow: -0.549, solubilidad: 39830, pka: "12.6", koc: 26, kfoc: null },
+    { ia: "clotianidina", alias: "clothianidin", log_kow: 0.905, solubilidad: 327, pka: "11.1", koc: 123, kfoc: 160 }];
+  const propsIA = (p) => { const base = (I.c.ia_propiedades || []); if (!base.length || !p) return [];
+    const lista = IA_EXTRA.concat(base);
     if (!_iaIdx || _iaIdx.c !== I.c) { _iaIdx = { c: I.c, m: new Map() }; lista.forEach((r) => [r.ia].concat(String(r.alias || "").split(",")).map((x) => sinTilde(x).trim()).filter(Boolean).forEach((k) => _iaIdx.m.set(k, r))); }
     const toks = String(p.ingrediente_activo || "").split(/\s*\+\s*|,(?!\d)|\s+y\s+/).map((x) => sinTilde(x).trim()).filter(Boolean);
     return toks.map((t) => _iaIdx.m.get(t) || [..._iaIdx.m.keys()].filter((k) => k.length >= 5 && (t.startsWith(k) || k.startsWith(t))).map((k) => _iaIdx.m.get(k))[0]).filter(Boolean)
