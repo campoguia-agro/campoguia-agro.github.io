@@ -10840,12 +10840,12 @@
    "cultivo_id": "pitahaya",
    "tipo": "plaga",
    "nombre": "Mosca del botón floral (Dasiops saltans)",
-   "descripcion": "Botones florales que se ponen rojizos y se caen. La mosca pone huevos en el botón y la larva se come las anteras. Ataca durante toda la floración, en botones de 1 a 35 cm. Es la plaga más importante de la pitahaya amarilla: pérdidas de flores del 40 al 80%. Manejo: recoger y destruir los botones caídos, trampas con proteína hidrolizada para monitorear y aplicar cuando aparezcan adultos.",
+   "descripcion": "Botones florales que se ponen rojizos, amarillean y se caen (aborto de flores). La hembra pone los huevos dentro del botón y las larvas se comen las anteras y los órganos reproductivos. Ataca botones de 1 a 35 cm (picos de infestación en las semanas 3 y 7 del botón, botones de 6 a 23 cm). Pérdidas del 40 al 80%.\nCÓMO CONTROLARLA (la larva vive protegida dentro del botón, por eso el control químico se dirige al ADULTO):\n• Adultos (única etapa que se alcanza con insecticida): cebo con proteína hidrolizada + insecticida, aplicado en gotas o parches sobre follaje, no a cobertura total, desde que empiezan a formarse los botones y cada 8 días (ensayos en Valle del Cauca: cebo de spinosad cada 8 días durante 2 meses). Monitorear con trampas McPhail con proteína hidrolizada de maíz.\n• Larvas dentro del botón: los insecticidas de contacto casi no llegan; solo un sistémico/translaminar (tiametoxam) puede dar algo de efecto. El control real es cultural: recoger los botones caídos y los amarillentos a tiempo y enterrarlos con cal bajo unos 30 cm de tierra.\n• Pupas en el suelo (~1 cm): labranza mínima, hongos o nematodos entomopatógenos al suelo (Heterorhabditis, Metarhizium, Beauveria; en pitahaya solo hay pruebas de laboratorio).\nNo hay umbral de aplicación validado en pitahaya. Los ensayos con cebo de spinosad lograron menos daño que el testigo, pero no fueron superiores al manejo del agricultor (malatión + proteína).",
    "orden": 24,
-   "fuente": "Fuentes Ecuador: López Cruz 2022 (UTB, biología de Dasiops saltans en pitahaya amarilla); datos del ciclo citados en esa revisión",
+   "fuente": "Delgado et al. 2010 (Bol. Mus. Entomol. Univalle 11:1-10); Quintero 2013 (UNAL, cebo spinosad en Dasiops); Imbachi et al. 2012 (Corpoica 13:159-166); AGROSAVIA (cebos con proteína hidrolizada: lambda-cihalotrina+tiametoxam y malatión); López Cruz 2022 (UTB)",
    "fotos": [],
    "clasificacion": "Masticador",
-   "como_actua": "Mosca pequeña (Lonchaeidae) cuya única planta hospedera conocida es la pitahaya amarilla; las larvas viven dentro del botón floral y empupan en el suelo.",
+   "como_actua": "Mosca pequeña (Lonchaeidae, lanza) de ~5 mm, azul metálica. Adulto vive ~8 días. Huevo (~4 d) y larva (~9 d, 3 estadios) dentro del botón; la larva madura sale, cae al suelo y empupa (~8 d). Ciclo ~21 días. Control químico: cebo tóxico al adulto; la larva dentro del botón queda protegida.",
    "ciclo": "≈ 21 días aprox",
    "ciclo_detalle": "De la postura del huevo a la salida del adulto (huevo ≈ 4 días); el adulto vive unos 8 días."
   },
@@ -14650,46 +14650,6 @@
    "nota": null
   },
   {
-   "id": 402,
-   "problema_id": 163,
-   "producto_id": 1,
-   "etapa_id": null,
-   "prioridad": 1,
-   "dosis_min": null,
-   "dosis_max": null,
-   "nota": "Sugerencia por grupo químico más eficiente; revisar."
-  },
-  {
-   "id": 403,
-   "problema_id": 163,
-   "producto_id": 5,
-   "etapa_id": null,
-   "prioridad": 2,
-   "dosis_min": null,
-   "dosis_max": null,
-   "nota": null
-  },
-  {
-   "id": 404,
-   "problema_id": 163,
-   "producto_id": 6,
-   "etapa_id": null,
-   "prioridad": 3,
-   "dosis_min": null,
-   "dosis_max": null,
-   "nota": null
-  },
-  {
-   "id": 405,
-   "problema_id": 163,
-   "producto_id": 9,
-   "etapa_id": null,
-   "prioridad": 4,
-   "dosis_min": null,
-   "dosis_max": null,
-   "nota": null
-  },
-  {
    "id": 406,
    "problema_id": 164,
    "producto_id": 4,
@@ -14928,6 +14888,60 @@
    "dosis_min": null,
    "dosis_max": null,
    "nota": null
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 185,
+   "prioridad": 1,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "ADULTOS (cebo). Malatión + proteína hidrolizada es el manejo de referencia del agricultor en Colombia; aplicar en gotas o parches, no a cobertura total, cada ~8 días desde que se forman los botones. Dosis según etiqueta."
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 1,
+   "prioridad": 2,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "ADULTOS + algo de efecto en larvas. Lambda-cihalotrina + tiametoxam con proteína hidrolizada es parte del manejo propuesto por AGROSAVIA para mosca del botón floral (Dasiops). El tiametoxam (translaminar/sistémico) es lo único que puede alcanzar larvas dentro del botón. Rotar con otros grupos."
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 5,
+   "prioridad": 3,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "ADULTOS (contacto). Piretroide: úsalo cebado y en parches, no como única herramienta; no llega a larvas dentro del botón. No repetir el grupo 3A seguido con Engeo."
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 120,
+   "prioridad": 4,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "ADULTOS (cebo, por validar). Ciantraniliprol con proteína hidrolizada igualó al malatión en moscas de la fruta (Tephritidae); no hay ensayos en Dasiops. Úsalo como alternativa para rotar el grupo 1B."
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 6,
+   "prioridad": 5,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "Organofosforado de amplio espectro. Solo para rotar; el contacto no alcanza larvas dentro del botón. Sin ensayos específicos en Dasiops."
+  },
+  {
+   "problema_id": 163,
+   "producto_id": 9,
+   "prioridad": 6,
+   "dosis_min": null,
+   "dosis_max": null,
+   "etapa_id": null,
+   "nota": "Mezcla organofosforado + piretroide de amplio espectro. Última opción: afecta benéficos y no alcanza larvas dentro del botón."
   }
  ],
  "plan_sanitario": [
