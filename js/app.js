@@ -3573,12 +3573,14 @@
       edaficosTodos().filter((p) => L.npkDe(p) && !esMgP(p)).forEach((p) => { const np = L.npkDe(p), kgS = L.kgSacoDe(p);
         for (let sc = 0.5; sc <= 6; sc += 0.5) { const kg = sc * kgS; if (cumpleReg(rg, { n: a.n + kg * np.n / 100, p: a.p + kg * np.p / 100, k: a.k + kg * np.k / 100 }).ok) { out.push({ p, sc, kg }); break; } } });
       return out.sort((x, y) => x.kg - y.kg).slice(0, 3); };
+    let nkRes = null;
     const bloqueNK = !tec || !haySuelo ? "" : (() => {
       const a = aporteSuelo(), r = a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, cid = (lote && lote.cultivo_id) || cultivoDeTexto(ui.recCult) || rf.cid || "", f1 = (v) => L.fmt(v, 1);
       const ops = [["siembra", "Establecimiento / arranque"], ["desarrollo", "Desarrollo / crecimiento"]].concat(cid === "maiz" ? [["prefloracion", "Prefloración"], ["llenado", "Llenado de grano"]] : [["floracion", "Floración / producción"], ["engrose", "Engrose / llenado"]]).concat(cid === "pitahaya" ? [["recuperacion", "Recuperación de plantas amarillas"]] : []);
       let sel = ui.recProp; if (sel === undefined) { const rr = rf.etapa ? L.reglaDeEtapa(rf.etapa, cid) : null; const o = rr && ops.find(([w]) => (L.reglaDeEtapa(w, cid) || {}).clave === rr.clave); sel = o ? o[0] : ""; }
       const rg = sel ? L.reglaDeEtapa(sel, cid) : null, c = rg ? cumpleReg(rg, a) : null;
       const sug = c && !c.ok ? sugerirAjuste(rg, a) : [];
+      nkRes = { prop: (ops.find(([w]) => w === sel) || [])[1] || "", a, r, rg, c, sug };
       return `<div class="card nk-blq" id="nkBlq"><b>Relación N:K de la mezcla</b>
         <span class="mini">N ${f1(a.n)} · P₂O₅ ${f1(a.p)} · K₂O ${f1(a.k)} kg/ha · N:K ${h(txtRatio(r))}</span>
         <label class="campo">Propósito de la fertilización<select id="recProp"><option value="">— Elige el propósito —</option>${ops.map(([w, t]) => `<option value="${w}" ${sel === w ? "selected" : ""}>${h(t)}</option>`).join("")}</select></label>
@@ -3733,13 +3735,17 @@
       location.hash = "#/registrar" + (lote ? "?lote=" + encodeURIComponent(lote.id) : "");
     });
     if (!m.length) return;
+    // propósito y relación N:K de la mezcla al suelo, para el PDF y el texto de WhatsApp
+    const nkLineas = nkRes && nkRes.prop ? (() => { const f1 = (v) => L.fmt(v, 1), q = nkRes;
+      return [`Propósito de la fertilización: ${q.prop}`, `Aporte de la mezcla por ha: N ${f1(q.a.n)} · P2O5 ${f1(q.a.p)} · K2O ${f1(q.a.k)} kg · relación N:K ${txtRatio(q.r)}`,
+        q.rg ? (q.c && q.c.ok ? "Mezcla balanceada: cumple la relación que pide el propósito (" + q.rg.texto + ")." : "Mezcla NO balanceada para el propósito (pide: " + q.rg.texto + ")." + (q.sug.length ? " Opciones: " + q.sug.map((x) => "+ " + fracTxt(x.sc) + (x.sc > 1 ? " sacos" : " saco") + " de " + x.p.nombre + " por ha").join("; ") + "." : "")) : ""].filter(Boolean); })() : [];
     // receta en PDF: el técnico la comparte por WhatsApp; el agricultor la descarga
     const pasos = orden.pasos.filter((p) => p.productos.length || p === orden.pasos[0] || p === orden.pasos[orden.pasos.length - 1])
       .map((p, i) => `${i + 1}. ${p.productos.length ? p.productos.map((x) => x.nombre).join(", ") + " · " + p.texto : p.texto}`);
     const equipo = ui.vol === "tanque" ? `tanques de ${TANQUE()} L` : `bombas de ${BOMBA()} L`;
     const avisos = prodsT.length >= 2 ? (rev.length ? rev.map((r) => ({ nivel: r.nivel === "incompatible" ? "rojo" : r.nivel === "precaucion" ? "ambar" : "verde", texto: (r.nivel === "incompatible" ? "NO MEZCLAR. " : r.nivel === "precaucion" ? "PRECAUCIÓN. " : "") + (r.a ? nombre(r.a) + " + " + nombre(r.b) + ": " : "") + (r.nota || "") })) : [{ nivel: "verde", texto: "Sin incompatibilidades registradas. Haga la prueba del frasco antes de llenar el tanque." }]) : [];
     const texto = () => [`*${NOMBRE} · Receta*`, hayTanque ? `${L.fmt(cargas, 1)} ${equipo}` : "", "", hayTanque ? `*Dosis por ${volTxt()}:*` : ""].concat(tanqueM.map((x) => `• ${PR(x.producto_id).nombre}: ${fmtD(x)}`))
-      .concat(haySuelo ? ["", "*Al suelo (dosis requerida por ha por aplicación):*"].concat(sueloM.map((x) => `• ${PR(x.producto_id).nombre}: ${fmtD(x)}`)).concat(resSuelo.map((t) => t + ".")).concat(obsSuelo ? ["_Detalles de la mezcla:_ " + obsSuelo] : []) : [])
+      .concat(haySuelo ? ["", "*Al suelo (dosis requerida por ha por aplicación):*"].concat(sueloM.map((x) => `• ${PR(x.producto_id).nombre}: ${fmtD(x)}`)).concat(resSuelo.map((t) => t + ".")).concat(nkLineas.map((t) => t.replace(/\.$/, "") + ".")).concat(obsSuelo ? ["_Detalles de la mezcla:_ " + obsSuelo] : []) : [])
       .concat(["", "*Para comprar:*"]).concat(compra.map((c) => `• ${c.p.nombre}: ${c.texto || "ver etiqueta"}`)).concat([`Costo total aprox.: ${dinero(costoCompra)}`]).concat(pasos.length ? ["", "*Orden de mezcla:*"].concat(pasos) : []).filter((x, i, l) => x !== "" || l[i - 1] !== "").join("\n");
     const armar = () => { const per = D.sesion.perfil, ahora = new Date(), tel = String(per.telefono || "").replace(/\D/g, "");
       const nomPer = [per.nombres, per.apellidos].filter(Boolean).join(" ");
@@ -3753,7 +3759,7 @@
           return { nombre: p.nombre, ia: p.concentracion || p.ingrediente_activo || "", dosis: `${fmtD(x)} por ${volTxt()}`, via: viaDe(x), total: c.total !== null ? L.cantidad(c.total, p.unidad) + " en total" : "Ver etiqueta" }; }),
         fertilizantes: sueloM.map((x) => { const p = PR(x.producto_id), c = compra[idx(x)], dz = dzDe(x);
           return { nombre: p.nombre, ia: p.concentracion || p.ingrediente_activo || "", dosis: dz === null ? "Ver etiqueta" : L.fmt(dz) + " kg/ha/aplicación", via: viaDe(x), total: c.texto ? c.texto + ` (${L.fmt(haSuelo, 2)} ha)` : c.total !== null ? L.cantidad(c.total, "g") : "Ver etiqueta" }; }),
-        resumenSuelo: resSuelo, obsSuelo,
+        resumenSuelo: resSuelo.concat(nkLineas), obsSuelo,
         notaSuelo: haySuelo && gPlanta ? `${sueloM.length > 1 ? "Mezclar los fertilizantes en fórmula y aplicar" : "Aplicar"} ${L.fmt(gPlanta, 0)} g por planta.` : "",
         pasos, avisos,
         precauciones: prods.filter((p) => !esNutri(p)).filter((p) => (p.carencia_dias !== null && p.carencia_dias !== undefined) || (p.reingreso_horas !== null && p.reingreso_horas !== undefined))
