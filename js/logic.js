@@ -7,7 +7,7 @@
     liquido: { rango: 3, texto: "Líquido" },
     emulsion: { rango: 4, texto: "Concentrado emulsionable (EC)" },
     soluble: { rango: 5, texto: "Concentrado soluble (SL)" },
-    liquido_foliar: { rango: 6, texto: "Fertilizante o estimulante líquido" },
+    liquido_foliar: { rango: 6, texto: "Fertilizantes foliares y bioestimulantes (los polvos, disueltos aparte antes de agregarlos)" },
     aceite_adherente: { rango: 7, texto: "Aceite / adherente" },
     siliconado: { rango: 8, texto: "Dispersante siliconado (siempre al final)" },
     granulado: { rango: 99, texto: "Aplicación al suelo (no va al tanque)" },
@@ -265,7 +265,9 @@
   function ordenMezcla(productos) {
     const enTanque = [], fuera = [];
     productos.forEach((p) => {
-      const f = ORDEN_FORMULACION[p.formulacion] || ORDEN_FORMULACION.liquido;
+      let f = ORDEN_FORMULACION[p.formulacion] || ORDEN_FORMULACION.liquido;
+      // fertilizantes foliares y bioestimulantes (aunque sean polvos): siempre al final, antes del aceite / adherente
+      if (f.rango < 99 && /foliar|bioestim/i.test(p.categoria || "") && !/ed[aá]fico/i.test(p.categoria || "")) f = ORDEN_FORMULACION.liquido_foliar;
       (f.rango >= 99 ? fuera : enTanque).push({ p, f });
     });
     enTanque.sort((a, b) => a.f.rango - b.f.rango);

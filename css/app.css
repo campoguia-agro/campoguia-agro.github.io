@@ -869,3 +869,4 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .dosis-otra{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .dosis-otra .unido{display:flex;gap:6px;align-items:center}
 .dosis-otra .unido input{flex:1;min-width:0}
+.op2-lista>.dosis-otra{margin:-4px 0 12px 54px}
