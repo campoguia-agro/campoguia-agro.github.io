@@ -1104,7 +1104,7 @@
   const grAbiertos = new Set();
   const SINONIMOS = [[/pulg|mosca blanca|cochinilla|chinche|chicharr|psilido|chupador/, "chu"], [/trips/, "ras chu"], [/gusano|oruga|cogollero|barrenador|lepidopt|diabrotica|crisomel|mosca de|masticador/, "mas"],
     [/avispa|muruja|raspador/, "ras mas"], [/minador/, "min"], [/acaro|arana|arañita/, "aca"], [/hormiga/, "hor"], [/nematod/, "nem"], [/lancha|phytophthora|pythium|mildiu|oomicet|mazorca negra/, "oo"],
-    [/mancha|antracnosis|alternaria|cercospora|botrytis|fusarium|rhizoctonia|deuteromic/, "de"], [/oidio|sarna|sigatoka|monilia|ascomic/, "as"], [/roya|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
+    [/mancha|antracnosis|alternaria|cercospora|botrytis|fusarium|rhizoctonia|sigatoka|deuteromic/, "de"], [/oidio|sarna|monilia|ascomic/, "as"], [/roya|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
     [/hoja ancha/, "anc"], [/gramin|paja|zacate/, "gra"], [/cyperus|coquito|ciper/, "cyp"]];
   const usosDeProblema = (p) => { const c = sinTilde(p.clasificacion || ""), n = sinTilde(p.nombre);
     if (p.tipo === "enfermedad") return c.includes("amplio") ? ["oo", "de", "as", "ba"] : [["oomic", "oo"], ["deuter", "de"], ["ascomic", "as"], ["basidi", "ba"], ["bacter", "bac"]].filter(([k]) => c.includes(k)).map((x) => x[1]);
@@ -1531,7 +1531,7 @@
   const USO_CLASE = { "Masticador": ["mas"], "Masticador-lamedor": ["mas", "ras"], "Picador-chupador": ["chu"], "Picador-chupador (quelíceros)": ["aca"],
     "Picador-chupador (estilete)": ["nem"], "Raspador (rádula)": ["bab"], "Oomiceto": ["oo"], "Deuteromiceto": ["de"], "Ascomiceto": ["as"], "Basidiomiceto": ["ba"], "Bacteria": ["bac"], "Hoja ancha": ["anc"], "Gramíneas": ["gra"], "No selectivo (control total)": ["nsel"] };
   // grupo sugerido para la clase → su ficha en «Grupos químicos» (los que no tienen código se ubican por el ingrediente)
-  const POR_NOMBRE = [[/avermectin|abamectin/, "irac", "6"], [/ciantranil/, "irac", "28"], [/fluopyram/, "frac", "7"], [/etridiaz|quintoceno|aromatic/, "frac", "14"],
+  const POR_NOMBRE = [[/avermectin|abamectin/, "irac", "6"], [/ciantranil/, "irac", "28"], [/fluopyram/, "frac", "7"], [/etridiaz|quintoceno|aromatic/, "frac", "14"], [/imidazoles \(procloraz/, "frac", "3"],
     [/carbamatos (nematicidas|molusquicidas)/, "irac", "1A"], [/organofosforados nematicidas/, "irac", "1B"],
     [/triazinas/, "hrac", "5"], [/inhibidores als/, "hrac", "2"], [/cloroacetamidas/, "hrac", "15"]];
   function fichaDeGrupo(g) {
