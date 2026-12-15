@@ -494,7 +494,7 @@
         G("FRAC 2", "Dicarboximidas (iprodiona)"), G(null, "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", /pentacloronitro|quintoceno|pcnb/), G("FRAC 11", "Estrobilurinas (azoxistrobina)"), G("FRAC 29", "Fluazinam"), G("FRAC 24", "Kasugamicina (con cobre)"), G("FRAC BM02", "Biológicos (Bacillus subtilis)")] },
     "Basidiomiceto": { tipo: "enfermedad", resumen: "Hongo verdadero con esporas sexuales en basidios (como royas, carbones y Sclerotium).",
       control: "Estrobilurinas e inhibidores del ergosterol (triazoles) son los sistémicos más activos; las carboxamidas (carboxin, oxicarboxin) son selectivas para basidiomicetos como royas y carbones. Los cobres y el clorotalonil protegen la mazorca o el tejido antes de la infección. Los bencimidazoles no son eficientes en esta clase.",
-      grupos: [G("FRAC 11", "Estrobilurinas (azoxistrobina, piraclostrobina)"), G("FRAC 3", "Triazoles (tebuconazol, propiconazol, difenoconazol)"), G("FRAC 7", "Carboxamidas SDHI (carboxin, flutolanil)"), G(null, "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", /pentacloronitro|quintoceno|pcnb/)] },
+      grupos: [G("FRAC 11", "Estrobilurinas (azoxistrobina, piraclostrobina)"), G("FRAC 3", "Triazoles (tebuconazol, propiconazol, difenoconazol)"), G("FRAC 5", "Morfolinas y aminas (spiroxamina, fenpropimorf)"), G("FRAC 7", "Carboxamidas SDHI (carboxin, flutolanil)"), G(null, "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", /pentacloronitro|quintoceno|pcnb/)] },
     "Bacteria": { tipo: "enfermedad", resumen: "No es un hongo: es una bacteria que entra por heridas y aberturas y se multiplica con humedad y calor.",
       control: "Los fungicidas no la controlan. Funcionan los cobres y los antibióticos agrícolas, junto con eliminar el tejido enfermo y desinfectar herramientas.",
       grupos: [G("FRAC 24", "Kasugamicina"), G("FRAC 25", "Estreptomicina"), G("FRAC 41", "Oxitetraciclina"), G("FRAC M01", "Cobres"), G("FRAC BM02", "Biológicos (Bacillus subtilis)")] },
@@ -525,7 +525,8 @@
     { re: /deuteromicet|deuteromycet|deutero|imperfect|fusarium|fusariosis|punto rojo|mal de panama|marchitez vascular|pudricion basal|pie negro/, clase: "Deuteromiceto", solo: true, orden: ["FRAC 1", "FRAC 7", "FRAC 12", "FRAC 9", "FRAC 11", "FRAC 29", "FRAC BM02"] },
     { re: /monilia|moniliophthora roreri|moniliasis/, clase: "Ascomiceto", solo: true, orden: ["FRAC 11", "FRAC 3", "FRAC 7", "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)"] },
     { re: /antracnosis|colletotrichum|glomerella|alternaria|cercospora|septoria|helminthosporium|bipolaris|stemphylium|phyllosticta|cladosporium|curvularia|corynespora|exserohilum|turcicum|phyllachora|mancha de asfalto|tizon foliar|ojo de pollo|mancha foliar|ascochyta|phoma|pyricularia|magnaporthe|pestalotiopsis/, clase: "Deuteromiceto", solo: true, orden: MANCHAS },
-    { re: /basidiomicet|basidiomycet|basidio|escoba de bruja|roya|hemileia|puccinia|uromyces|phragmidium|melampsora|ustilago|carbon\b|sclerotium|athelia|ceratobasidium|mal de hilachas|marasmius|crinipellis|corticium|mal rosado/, clase: "Basidiomiceto" },
+    { re: /basidiomicet|basidiomycet|basidio|roya|hemileia|puccinia|uromyces|phragmidium|melampsora/, clase: "Basidiomiceto" },
+    { re: /escoba de bruja|ustilago|carbon\b|sclerotium|athelia|ceratobasidium|mal de hilachas|marasmius|crinipellis|corticium|mal rosado/, clase: "Basidiomiceto", solo: true, orden: ["FRAC 11", "FRAC 3", "FRAC 7", "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)"] },
     { re: /ascomicet|ascomycet|oidio|oidium|erysiphe|sphaerotheca|leveillula|cenicilla|mildiu polvoso|sclerotinia|moho blanco|monilinia|lasiodiplodia|botryodiplodia|botryosphaeria|neofusicoccum|neoscytalidium|diplodia|stenocarpella|acremonium|verticillium|ceratocystis|mal del machete|mycosphaerella|sigatoka|pseudocercospora|diplocarpon|capnodium|fumagina|venturia|sarna|nectria|trichothecium/, clase: "Ascomiceto" },
     { re: /bacteri|erwinia|pectobacterium|dickeya|xanthomonas|pseudomonas|ralstonia|moko|clavibacter|agrobacterium|pudricion blanda|chancro bacteriano/, clase: "Bacteria" },
     // plagas: nombres comunes y géneros → tipo de aparato bucal
@@ -560,7 +561,8 @@
     }
     const gf = CLASES[x.clase].grupos, es = (g, c) => g.c === c || g.n === c;
     const orden = x.orden ? x.orden.map((c) => gf.find((g) => es(g, c)) || G(c, NOMBRE_GRUPO[c] || c)).concat(x.solo ? [] : gf.filter((g) => !x.orden.some((c) => es(g, c)))) : gf;
-    return { clase: x.clase, grupos: orden, termino, propio: !!x.orden };
+    const quitar = new Set(EXCLUSIONES.filter((e) => new RegExp(fonetica(e.patron.source)).test(t)).flatMap((e) => e.quitar));
+    return { clase: x.clase, grupos: orden.filter((g) => !quitar.has(g.c)), termino, propio: !!x.orden };
   }
   // ---------------- "¿Qué problema tienes?" (inicio del agricultor): interpreta lo que escribe y lo lleva a los manuales
   const PALABRAS_VACIAS = new Set("el la los las un una unos unas de del en mi mis tu y o a al con para por que se me hay tengo tiene tienen problema problemas cultivo cultivos planta plantas mata matas finca lote como hago hacer controlar control combatir eliminar quitar curar ataque atacando atacan esta estan muy mucho mucha sale salen".split(" "));
