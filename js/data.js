@@ -111,6 +111,9 @@
     borrarReceta: (token, uid) => rpc("app_borrar_receta", { p_token: token, p_uid: uid }),
     estadoReceta: (token, uid, estado) => rpc("app_estado_receta", { p_token: token, p_uid: uid, p_estado: estado }),
     estadosRecetas: (token) => rpc("app_estados_recetas", { p_token: token }),
+    solicitarVisita: (token, p) => rpc("app_solicitar_visita", { p_token: token, p }),
+    solicitudesVisita: (token) => rpc("app_solicitudes_visita", { p_token: token }),
+    atenderVisita: (token, id) => rpc("app_atender_visita", { p_token: token, p_id: id }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
     miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
@@ -216,6 +219,9 @@
     async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); if (p.uid && l.some((x) => x.uid === p.uid)) return;
       const db = demoDB(); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString(), agricultor_id: db.sesiones[token] || null }, p)); Store.set("demo_recetas", l); },
     async estadoReceta() {},
+    async solicitarVisita(token, p) { const l = Store.get("demo_visitas", []); l.push(Object.assign({ id: String(Date.now()), estado: "pendiente", creado: new Date().toISOString(), agricultor: "Demo" }, p)); Store.set("demo_visitas", l); },
+    async solicitudesVisita() { return Store.get("demo_visitas", []); },
+    async atenderVisita(token, id) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, { estado: "atendida" }) : x)); },
     async estadosRecetas() { return Store.get("recetas_estado", {}); },
     async misRecetas(token) { const db = demoDB(), id = db.sesiones[token]; return Store.get("demo_recetas", []).filter((x) => x.agricultor_id === id && x.datos).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); },
     async reportarProducto(token, p) {
@@ -305,6 +311,9 @@
     },
     // seguimiento de recetas: "" enviada, "aplicada" o "resultado"; sin señal queda pendiente
     estadoReceta(uid) { return Store.get("recetas_estado", {})[uid] || ""; },
+    solicitarVisita(p) { return B.solicitarVisita(this.sesion && this.sesion.token, p); },
+    solicitudesVisita() { return B.solicitudesVisita(this.sesion && this.sesion.token); },
+    atenderVisita(id) { return B.atenderVisita(this.sesion && this.sesion.token, id); },
     marcarReceta(uid, estado) {
       const e = Store.get("recetas_estado", {}); e[uid] = estado; Store.set("recetas_estado", e);
       const pend = Store.get("recetas_estado_pend", {}); pend[uid] = estado; Store.set("recetas_estado_pend", pend);

@@ -1080,6 +1080,7 @@
     const sel = (id, label, val, ops) => `<label class="campo">${label}<select id="${id}">${ops.map(([v, t]) => `<option value="${h(v)}" ${val === v ? "selected" : ""}>${h(t)}</option>`).join("")}</select></label>`;
     pintar(`${cabTec("Agricultores", ags.length + " en seguimiento")}
       <main class="cont op2-cont">
+        <div id="solVisitas"></div>
         <input id="buscaAgr" class="op2-input" type="search" placeholder="Buscar nombre, cédula o sector" value="${h(ui.buscaAgr || "")}" autocomplete="off">
         <div class="grid2">${sel("agCult", "Cultivo", cul, [["", "Todos"]].concat(cultivosL.map((x) => [x, x])))}${sel("agSec", "Sector", sec, [["", "Todos"]].concat(sectores.map((x) => [x, x])))}</div>
         ${sel("agFil", "Visitas", fil, [["", "Todos"], ["pend", "Visita pendiente"], ["sin", "Sin visita hace 30 días"]])}
@@ -1087,7 +1088,7 @@
         ${mios && !bus && !cul && !sec && !fil ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : ""}
         <a class="btn op2-grande" href="#/lotes?nuevo=1">${ic.mas}Nuevo agricultor</a>
       </main>`, "lotes");
-    conectarMenu();
+    conectarMenu(); cargarSolicitudesVisita();
     [["#agCult", "agCult"], ["#agSec", "agSec"], ["#agFil", "agFiltro"]].forEach(([id, k]) => $(id).addEventListener("change", (e) => { ui[k] = e.target.value; guardarUI(); if (q.f) location.hash = "#/agricultores"; else vAgricultores({}); }));
     const bi = $("#buscaAgr"); let t; bi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { ui.buscaAgr = bi.value; guardarUI(); vAgricultores({}); const i = $("#buscaAgr"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
   }
@@ -4100,7 +4101,9 @@
           <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}${edadCultivo(l) ? " · " + edadCultivo(l) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>invertido</span>${Number(l.plantas) > 0 ? `<span><b>${L.fmt(Number(l.plantas), 0)}</b>plantas</span>` : ""}</div></a>`)}
         <span class="desl-pista">Desliza el lote a la izquierda para eliminarlo</span>`}
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}${todos ? " · " + h(a.lote) : ""}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
-        ${c ? `<div class="ag-grid tres">${tileAg("#/plan/" + h(c.id), Iconos.plan, "Plan sanitario", "")}${tileAg("#/fertilizacion/" + h(c.id), Iconos.abono, "Plan de abono", "")}${tileAg("#/cultivo/" + h(c.id), Iconos.manual, "Manual", "")}</div>` : ""}
+        ${!todos ? `<div class="ag-grid">${c ? tileAg("#/cultivo/" + h(c.id), Iconos.manual, "Manual del cultivo", "") : ""}${tileAg("#/lote/" + h(l.id) + "?v=editar", Iconos.finca, "Editar lote", "")}</div>
+        <div class="card clima" id="climaBox"></div>
+        <a class="btn sec op2-grande" href="#/visita?lote=${h(l.id)}">${ic.pin || ic.mas}Solicitar visita técnica</a>` : `<a class="btn sec op2-grande" href="#/visita">${ic.pin || ic.mas}Solicitar visita técnica</a>`}
         <div class="op2-sec"><span>Próximas actividades</span>${prox.length && !todos ? `<a href="#/lote/${h(l.id)}?v=prox">Ver todas</a>` : ""}</div>
         <div class="op2-lista">${prox.slice(0, 3).map(({ r, dias, cada }) => `<a class="op2-item" href="#/lote/${h(r.lote_id)}?v=prox"><span class="op2-num ag">${Iconos.actividad(r.actividad)}</span><div class="tx"><b>${h(r.actividad)}${L.grupoActividad(r.actividad) === "labor" && r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b><span>${todos ? h(nomL(r.lote_id)) + " · " : ""}${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""}</span></div><span class="pill ${dias < 0 ? "claro-ambar" : dias === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></a>`).join("") || `<div class="vacio">Sin actividades programadas. Marca «Recordarme la próxima» al anotar una actividad.</div>`}</div>
         <div class="op2-sec"><span>Últimos registros</span>${grupos.length ? (todos ? `<a href="#/cuentas">Ver cuentas</a>` : `<a href="#/lote/${h(l.id)}">Ver todo y costos</a>`) : ""}</div>
@@ -4109,11 +4112,68 @@
         <a class="btn op2-grande" href="#/registrar${q}">${ic.mas}Anotar actividad</a>
         <a class="btn sec op2-grande" href="#/cosecha${q}">${ic.mas}Anotar cosecha o venta</a>
       </main>`, "lotes");
-    $$('a[href^="#/plan/"],a[href^="#/fertilizacion/"]').forEach((a) => a.addEventListener("click", () => { if (l.etapa_id && c) { ui.cultivo = c.id; ui.etapa[c.id] = l.etapa_id; guardarUI(); } }));
+    $$('a[href^="#/cultivo/"]').forEach((a) => a.addEventListener("click", () => { if (l.etapa_id && c) { ui.cultivo = c.id; ui.etapa[c.id] = l.etapa_id; guardarUI(); } }));
+    if (!todos) pintarClima(l);
     const elegir = (v) => { ui.loteSel = v; guardarUI(); vLotesOp2(); };
     $$("[data-lsel]").forEach((b) => b.addEventListener("click", () => elegir(b.dataset.lsel)));
     $("#fincaLote").addEventListener("change", (e) => elegir(e.target.value));
     activarDeslizar(() => { ui.loteSel = null; guardarUI(); router(); });
+  }
+  // Clima de la semana por el GPS del lote (Open-Meteo): se actualiza al abrir con internet; sin señal se muestra lo último guardado
+  const CLIMA_COD = (c) => c === 0 ? ["☀️", "Despejado"] : c <= 2 ? ["🌤️", "Poco nublado"] : c === 3 ? ["☁️", "Nublado"] : c <= 48 ? ["🌫️", "Neblina"] : c <= 57 ? ["🌦️", "Llovizna"] : c <= 67 ? ["🌧️", "Lluvia"] : c <= 77 ? ["🌨️", "Nieve"] : c <= 82 ? ["🌧️", "Aguaceros"] : c <= 86 ? ["🌨️", "Nieve"] : ["⛈️", "Tormenta"];
+  async function pintarClima(l) {
+    const box = document.getElementById("climaBox"); if (!box) return;
+    if (!l.latitud || !l.longitud) { box.innerHTML = `<b>Clima de la semana</b><span class="mini">Guarda la ubicación GPS del lote para ver el clima de tu finca. <a href="#/lote/${h(l.id)}?v=editar">Guardar ubicación</a></span>`; return; }
+    const k = "clima_" + l.id, pone = (c, vivo) => {
+      const b = document.getElementById("climaBox"); if (!b || !c || !c.d) return;
+      const d = c.d, hoy0 = hoy(), cuando = new Date(c.t).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      b.innerHTML = `<b>Clima de la semana · ${h(l.nombre)}</b><div class="clima-dias">${d.time.map((f, i) => { const [e, t] = CLIMA_COD(d.weather_code[i]), p = d.precipitation_probability_max ? d.precipitation_probability_max[i] : null;
+        return `<div class="clima-d ${f === hoy0 ? "hoy" : ""}" title="${h(t)}"><b>${h(new Date(f + "T12:00:00").toLocaleDateString("es-EC", { weekday: "short" }).replace(".", ""))}</b><span class="e">${e}</span><span class="mx">${Math.round(d.temperature_2m_max[i])}°</span><small>${Math.round(d.temperature_2m_min[i])}°</small><small class="ll">${p === null || p === undefined ? "" : p + "%"}</small></div>`; }).join("")}</div>
+        <span class="mini">${vivo ? "Actualizado " + h(cuando) : "Sin señal: datos guardados del " + h(cuando)}. Lluvia = probabilidad. Fuente: Open-Meteo.</span>`; };
+    const g = S.get(k, null), igual = g && Math.abs(g.lat - Number(l.latitud)) < 0.01 && Math.abs(g.lon - Number(l.longitud)) < 0.01;
+    if (igual) pone(g, false); else box.innerHTML = `<b>Clima de la semana</b><span class="mini">Cargando…</span>`;
+    if (igual && Date.now() - g.t < 30 * 60 * 1000) { pone(g, true); return; }
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${Number(l.latitud).toFixed(4)}&longitude=${Number(l.longitud).toFixed(4)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000); const r = await fetch(u, { signal: ctl.signal }); clearTimeout(to);
+      const j = await r.json(); if (!j || !j.daily || !j.daily.time) throw new Error("sin datos");
+      const c = { t: Date.now(), lat: Number(l.latitud), lon: Number(l.longitud), d: j.daily }; S.set(k, c); pone(c, true);
+    } catch (e) { if (!igual) { const b = document.getElementById("climaBox"); if (b) b.innerHTML = `<b>Clima de la semana</b><span class="mini">No se pudo cargar. Se mostrará cuando abras la app con señal.</span>`; } }
+  }
+  // Solicitar visita técnica (agricultor): se guarda en la base para que el técnico la vea y se abre WhatsApp al asesor con los datos
+  function vVisita(q) {
+    const lotes = D.lotes(), l = lotes.find((x) => String(x.id) === String(q.lote)) || lotes[0] || null, ult = S.get("visita_ult", {}), per = D.sesion.perfil || {};
+    const c = l && (cultLote(l) || ""), gps = !!(l && l.latitud && l.longitud);
+    pintar(`${cabAg("Solicitar visita", "Un asesor técnico te visita", "")}
+      <main class="cont op2-cont"><form class="card" id="fv">
+        ${lotes.length > 1 ? `<label class="campo">Lote a visitar<select name="lote">${lotes.map((x) => `<option value="${h(x.id)}" ${l && x.id === l.id ? "selected" : ""}>${h(x.nombre)}</option>`).join("")}</select></label>` : `<b>${h(l ? l.nombre : "Mi finca")}${c ? " · " + h(c) : ""}</b>`}
+        <div class="grid2"><label class="campo">Provincia<input name="provincia" maxlength="60" value="${h((l && l.provincia) || ult.provincia || per.provincia || "")}" required></label>
+        <label class="campo">Cantón<input name="canton" maxlength="60" value="${h(ult.canton || "")}" required></label></div>
+        <div class="grid2"><label class="campo">Parroquia<input name="parroquia" maxlength="60" value="${h(ult.parroquia || "")}"></label>
+        <label class="campo">Sector o comunidad<input name="sector" maxlength="100" value="${h((l && l.sector) || ult.sector || per.sector || "")}" required></label></div>
+        <label class="campo">¿Para qué necesitas la visita? (opcional)<input name="motivo" maxlength="300" placeholder="Ej. Manchas en las hojas"></label>
+        ${gps ? `<label class="campo" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="gps" checked style="width:auto"> Enviar la ubicación GPS del lote</label>` : `<span class="mini">Este lote no tiene ubicación GPS. Puedes guardarla en «Editar lote» para que el técnico llegue más fácil.</span>`}
+        <button class="btn" type="submit">${ic.wa}Enviar solicitud</button>
+        <span class="mini">Se avisa al asesor y se abre su WhatsApp con tus datos.</span>
+      </form></main>`, "lotes");
+    $("#fv").addEventListener("submit", async (e) => {
+      e.preventDefault(); const f = e.target, lt = lotes.find((x) => String(x.id) === String(f.lote ? f.lote.value : (l && l.id))) || l, ubi = !!(f.gps && f.gps.checked && lt && lt.latitud);
+      const p = { lote_id: lt ? lt.id : "", lote_nombre: lt ? lt.nombre : "", cultivo: lt ? cultLote(lt) : "", provincia: f.provincia.value.trim(), canton: f.canton.value.trim(), parroquia: f.parroquia.value.trim(), sector: f.sector.value.trim(), motivo: f.motivo.value.trim(), latitud: ubi ? lt.latitud : "", longitud: ubi ? lt.longitud : "" };
+      S.set("visita_ult", { provincia: p.provincia, canton: p.canton, parroquia: p.parroquia, sector: p.sector });
+      let guardada = true; try { await D.solicitarVisita(p); } catch (er) { guardada = false; if (er && er.message === "demasiadas_solicitudes") { toast("Ya tienes 5 solicitudes pendientes. Espera a que te visiten."); return; } }
+      const msg = "Hola " + aj("nombre_asesor", "") + ", soy " + (per.nombres || "agricultor") + ". Solicito una visita técnica a mi " + (p.cultivo ? "cultivo de " + p.cultivo : "finca") + (p.lote_nombre ? " (lote " + p.lote_nombre + ")" : "") + ". Ubicación: " + [p.sector, p.parroquia, p.canton, p.provincia].filter(Boolean).join(", ") + "." + (p.motivo ? " Motivo: " + p.motivo + "." : "") + (ubi ? " Mi ubicación: " + mapaURL(p.latitud, p.longitud) : "");
+      toast(guardada ? "Solicitud enviada" : "Sin señal: la solicitud va por WhatsApp"); window.open(waLink(msg), "_blank", "noopener"); location.hash = "#/lotes";
+    });
+  }
+  // Solicitudes de visita que llegan al técnico
+  async function cargarSolicitudesVisita() {
+    const box = document.getElementById("solVisitas"); if (!box) return;
+    let lista; try { lista = await D.solicitudesVisita(); } catch (e) { return; } if (!Array.isArray(lista)) return;
+    const pend = lista.filter((x) => x.estado === "pendiente"); if (!pend.length) return;
+    box.innerHTML = `<div class="op2-sec"><span>Solicitudes de visita (${pend.length})</span></div>` + pend.map((x) => { const wa = telWa(x.telefono), ub = [x.sector, x.parroquia, x.canton, x.provincia].filter(Boolean).join(", ");
+      return `<div class="card" style="gap:6px"><b>${h(x.agricultor || "Agricultor")}</b><span class="mini">${h([x.cultivo, x.lote].filter(Boolean).join(" · "))}</span><span>${h(ub)}</span>${x.motivo ? `<span class="mini">${h(x.motivo)}</span>` : ""}
+        <div class="ag-botones">${wa ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}?text=${encodeURIComponent("Hola " + String(x.agricultor || "").split(" ")[0] + ", recibí su solicitud de visita. ¿Qué día le conviene que lo visite?")}">${ic.wa}WhatsApp</a>` : ""}${x.latitud ? `<a class="btn sec" target="_blank" rel="noopener" href="${h(mapaURL(x.latitud, x.longitud))}">Ubicación</a>` : ""}<button type="button" class="btn sec" data-atendida="${h(x.id)}">Marcar atendida</button></div></div>`; }).join("");
+    $$("[data-atendida]", box).forEach((b) => b.addEventListener("click", async () => { try { await D.atenderVisita(b.dataset.atendida); toast("Solicitud atendida"); box.innerHTML = ""; cargarSolicitudesVisita(); } catch (e) { toast("No se pudo. Intenta con señal."); } }));
   }
   // Mis lotes del técnico (Opción 2): contadores arriba, pestaña Agenda (visitas) y pestaña Agricultores (lista desplegable)
   let mlTab = null; const mlAbiertos = new Set(); // se reinicia al salir de Mis lotes
@@ -4258,6 +4318,7 @@
   function vLote(id, q) {
     const l = D.lotes().find((x) => x.id === id); if (!l) return vNoEncontrado();
     if (q.v === "prox") return vLoteProx(l);
+    if (q.v === "editar") setTimeout(() => { const d = document.getElementById("detEditar"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } }, 60);
     const desde = esFecha(q.d) ? q.d : "", hasta = esFecha(q.h) ? q.h : "";
     const todosLote = regsVista(D.registros().filter((r) => r.lote_id === id && !r.borrado), l), propioL = lotePropio(l);
     const todos = todosLote.filter((r) => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
@@ -4334,7 +4395,7 @@
         <label class="campo">Tipo de actividad<select id="fTipo">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></label>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${grupos.length} actividad${grupos.length === 1 ? "" : "es"}</span><span>${propioL ? `${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b>` : ""}</span></div>` : ""}
         <div class="lista">${grupos.map(tarjetaG).join("") || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : filtro === "mo" ? "Aún no hay registros con mano de obra. Al registrar una actividad, llena personas y pago diario." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}</div>
-        <details class="card"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
+        <details class="card" id="detEditar"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
       </main>`, "lotes");
     $("#xls").addEventListener("click", () => exportarExcel(todos, `Costos_y_registros_${l.nombre.replace(/[^\w-]+/g, "_")}${desde || hasta ? "_" + (desde || "inicio") + "_a_" + (hasta || hoy()) : ""}.xlsx`, ha));
     const cambiarFechas = () => { const d0 = $("#fDesde").value, h0 = $("#fHasta").value; if (d0 && h0 && d0 > h0) { toast("La fecha «Desde» debe ser anterior a «Hasta»."); return; } mantenerScroll = window.scrollY; location.hash = url({ d: d0, h: h0 }); };
@@ -4832,6 +4893,7 @@
       case "cosecha": return esTecnico() ? vNoEncontrado() : vCosecha(q);
       case "agricultores": return esTecnico() ? vAgricultores(q) : vNoEncontrado();
       case "agricultor": return esTecnico() ? vAgricultor(q) : vNoEncontrado();
+      case "visita": return esTecnico() ? vNoEncontrado() : vVisita(q);
       case "agenda": return esTecnico() ? vAgenda() : vNoEncontrado();
       case "agendar": return esTecnico() ? vAgendar(q) : vNoEncontrado();
       case "consultas": return esTecnico() ? vConsultas() : vNoEncontrado();
