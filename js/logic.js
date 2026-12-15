@@ -540,6 +540,10 @@
     { re: /babosa|caracol|molusco|limax|sarasinula/, clase: "Raspador (rádula)" },
     { re: /trips|thrips|frankliniella|selenothrips/, clase: "Masticador-lamedor" },
     { re: /hormiga arriera|arriera|\batta\b|acromyrmex|cortadora/, clase: "Masticador", orden: ["IRAC 13", "IRAC 2B", "IRAC 1B", "IRAC 3A"] },
+    // mosca del botón floral de la pitahaya (Dasiops, Lonchaeidae): criterio agronómico del asesor (dic 2026): en botones tempranos y de forma
+    // preventiva van primero los translaminares y sistémicos: diamidas (ciantraniliprol), espinosinas y neonicotinoides; luego avermectinas,
+    // piretroides y organofosforados (estos últimos sobre todo como cebo para el adulto)
+    { re: /mosca del boton|mosca de(l)? (los )?botones|dasiops|lonchae/, clase: "Masticador", orden: ["IRAC 28", "IRAC 5", "IRAC 4A", "IRAC 6", "IRAC 3A", "IRAC 1B"] },
     { re: /avispa|muruja|polybia|trigona/, clase: "Masticador-lamedor", orden: ["IRAC 3A", "IRAC 1B", "IRAC 14", "IRAC 4A", "IRAC 6"] },
     { re: /hormiga|solenopsis|comejen|termita/, clase: "Masticador", orden: ["IRAC 3A", "IRAC 1B", "IRAC 4A", "IRAC 2B", "IRAC 13", "IRAC 14"] },
     { re: /moscas? blancas?|bemisia|trialeurodes|aleurodido|pulgon|afido|aphis|myzus|cochinilla|planococcus|dysmicoccus|pseudococcus|escama|queresa|chinche|monalonion|leptoglossus|chicharrita|empoasca|salivazo|psilido|diaphorina|mosquilla|chupador/, clase: "Picador-chupador" },
