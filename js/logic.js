@@ -546,7 +546,17 @@
   // Colletotrichum = coletotricum: se comparan sin ph/th/y/k/z ni letras dobles
   const fonetica = (x) => quitarTildes(x).replace(/ph/g, "f").replace(/th/g, "t").replace(/rh/g, "r").replace(/ch(?=[aou])/g, "c").replace(/y/g, "i").replace(/k/g, "c").replace(/z/g, "s").replace(/([a-z])\1+/g, "$1");
   BUSCA_CLASE.forEach((b) => { b.rf = new RegExp(fonetica(b.re.source)); b.rw = new RegExp("(?<![a-z])(?:" + b.rf.source + ")"); }); // rw: el término debe empezar al inicio de una palabra («blanca» no es «lancha»)
+  // términos en inglés (enfermedades y plagas) → como se buscan en la app
+  const EN_ES = [["late blight", "lancha"], ["early blight", "alternaria"], ["downy mildew", "mildiu velloso"], ["powdery mildew", "oidio"], ["gr[ae]y mou?ld", "botrytis"], ["white mou?ld", "moho blanco"],
+    ["anthracnose", "antracnosis"], ["rusts?", "roya"], ["(corn )?smut", "carbon"], ["leaf ?spots?", "mancha foliar"], ["black sigatoka", "sigatoka negra"], ["frosty pod( rot)?", "monilia"], ["witches.? ?broom", "escoba de bruja"],
+    ["black pod( rot)?", "mazorca negra"], ["damping[ -]off", "damping"], ["fusarium wilt", "fusarium"], ["root rot", "pudricion radicular"], ["soft rot", "pudricion blanda"], ["bacterial", "bacteria"],
+    ["white ?fl(y|ies)", "mosca blanca"], ["aphids?", "pulgon"], ["mealy ?bugs?", "cochinilla"], ["(spider )?mites?", "acaro"], ["(fall )?army ?worm", "cogollero"], ["cut ?worm", "trozador"], ["(stem )?borers?", "barrenador"],
+    ["leaf ?miners?", "minador"], ["caterpillars?", "oruga"], ["weevils?", "picudo"], ["root[ -]knot( nematodes?)?", "nematodos"], ["nematodes?", "nematodos"], ["slugs?", "babosa"], ["snails?", "caracol"],
+    ["(leaf ?cutt(er|ing) )ants?", "hormiga arriera"], ["ants?", "hormiga"], ["fruit ?fl(y|ies)", "mosca de la fruta"], ["(white )?grubs?", "gallina ciega"], ["leaf ?hoppers?", "chicharrita"], ["stink ?bugs?", "chinche"]]
+    .map(([en, es]) => [new RegExp("\\b(?:" + en + ")\\b", "gi"), es]);
+  const traducir = (texto) => EN_ES.reduce((t, [re, es]) => t.replace(re, es), String(texto || ""));
   function claseDeBusqueda(texto) {
+    texto = traducir(texto);
     if (String(texto || "").trim().length < 4) return null;
     const t = fonetica(texto).trim();
     let x = BUSCA_CLASE.find((b) => b.rw.test(t)), termino = x ? t.match(x.rw)[0] : null;
@@ -877,6 +887,7 @@
     const vs = palabras(texto); return ws.every((w) => vs.some((v) => parecida(w, v) || v.startsWith(w)));
   }
   function interpretarConsulta(texto, cat) {
+    texto = traducir(texto);
     const t = quitarTildes(texto), ws = palabras(texto);
     const cultivos = (cat.cultivos || []).filter((c) => c.activo !== false && palabras(c.nombre).some((v) => ws.some((w) => parecida(w, v)))).map((c) => c.id);
     const quedan = ws.filter((w) => !(cat.cultivos || []).some((c) => palabras(c.nombre).some((v) => parecida(w, v))));
@@ -1159,6 +1170,6 @@
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);

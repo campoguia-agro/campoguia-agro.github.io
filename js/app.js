@@ -27,7 +27,7 @@
     const c = D.catalogo || {};
     // clasificación práctica de hongos (manchas foliares, oídios o polvos…) sobre los problemas ya guardados
     (c.problemas || []).forEach((p) => { const k = L.clasePractica(p);
-      if (k && k !== p.clasificacion) { p.clasificacion = k; if (p.como_actua) p.como_actua = p.como_actua.replace(/es un Ascomiceto/, k === "Deuteromiceto" ? "se maneja como mancha foliar (Deuteromiceto) y" : "es un Ascomiceto"); } });
+      if (k && k !== p.clasificacion) { p.clasificacion = k; if (p.como_actua) p.como_actua = p.como_actua.replace(/es un Ascomiceto/, k === "Deuteromiceto" ? "se maneja como mancha foliar (Deuteromiceto) y" : "es un Ascomiceto").replace(/es un Basidiomiceto/, k === "Ascomiceto" ? "en campo se maneja como oídio o polvo (taxonómicamente es un Basidiomiceto) y" : "es un Basidiomiceto"); } });
     // reglas de fertilización editadas por el admin (si no hay, quedan las de la app)
     try { const cfg = aj("reglas_fert", null); if (cfg) L.configurarReglas(typeof cfg === "string" ? JSON.parse(cfg) : cfg); } catch (er) { /* reglas mal formadas: se usan las de la app */ }
     const by = (arr, k) => { const m = {}; (arr || []).forEach((x) => { (m[x[k]] = m[x[k]] || []).push(x); }); return m; };
@@ -1136,6 +1136,95 @@
   const controlProd = (p) => String(p.ingrediente_activo || "").split("+").map((n) => { const t = sinTilde(n).trim().replace(/^2,4.*/, "2,4-d").replace(/bispyribac/, "bispiribac").replace(/^metsulfuron.*/, "metsulfuron").replace(/^isoxaflutol$/, "isoxaflutole");
     const d = window.Grupos.controlIA("hrac", t); return d; }).filter(Boolean);
   // tarjeta desplegable de un grupo químico: la usan «Grupos químicos» y «Buscar problema»
+  function filaIA(fam, y, o) {
+    const usos = o.usos || [], nomUso = (f, u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
+    return `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? `<span class="gr-ctl"><small>Controla</small>${y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")}</span>` : ""}</div>`;
+  }
+  // ---------------- buscador de Consultas: moléculas, grupos, códigos y etiquetas de toda la base FRAC · IRAC · HRAC
+  // forma de comparar nombres: fitóftora = phytophthora, azoxistrobin = azoxistrobina
+  const ING = [[/\bcopper\b/g, "cobre"], [/\bsul(ph|f)ur\b/g, "azufre"], [/\boxychloride\b/g, "oxicloruro"], [/\bhydroxide\b/g, "hidroxido"], [/\bphosphorous acid\b/g, "acido fosforoso"], [/\btea tree\b/g, "arbol de te"]];
+  const normMol = (t) => ING.reduce((v, [re, es]) => v.replace(re, es), sinTilde(t)).replace(/ph/g, "f").replace(/th/g, "t").replace(/ch(?=[lr])/g, "c").replace(/h/g, "").replace(/c(?=[eiy])/g, "s").replace(/y/g, "i").replace(/z/g, "s").replace(/v/g, "b").replace(/\bs(?=[ptm])/g, "es").replace(/([a-z])\1+/g, "$1").replace(/[^a-z0-9]+/g, " ").trim().replace(/([a-z]{4,})[aoe]\b/g, "$1");
+  let idxMol = null;
+  const moleculas = () => idxMol || (idxMol = window.Grupos.familias.flatMap((f) => f.grupos.flatMap((x) =>
+    (x.porIA ? x.porIA.map((y) => y[0]) : x.ia.replace(/\(.*?\)/g, "").split(", ")).map((n) => {
+      const alias = (x.ia.split(", ").find((z) => z.startsWith(n.trim() + " (")) || "").replace(/^[^(]*\(|\)$/g, "");
+      return { f, x, n: n.trim(), claves: [n, alias].filter(Boolean).map(normMol) }; }))));
+  function buscarMoleculas(q, conErrores) {
+    const t = normMol(q); if (t.length < 4) return [];
+    const todas = moleculas(), exactas = todas.filter((m) => m.claves.includes(t));
+    if (exactas.length) return exactas;
+    const inicio = todas.filter((m) => m.claves.some((c) => c.startsWith(t) || c.split(" ").some((w) => w.length > 3 && w.startsWith(t))));
+    if (inicio.length || !conErrores || t.length < 5) return inicio;
+    let min = 9, out = [];
+    todas.forEach((m) => m.claves.forEach((c) => { if (c[0] !== t[0]) return; const d = L.distancia(t, c); if (d > (t.length >= 8 ? 2 : 1) || d > min) return;
+      if (d < min) { min = d; out = []; } if (!out.includes(m)) out.push(m); }));
+    return out;
+  }
+  const tieneIA = (p, n) => String(p.ingrediente_activo || "").split("+").some((i) => { const a = normMol(i), b = normMol(n); return a && (a === b || a.startsWith(b + " ") || b.startsWith(a + " ")); });
+  // problemas de los manuales en los que se sugiere el grupo (y, en IRAC y HRAC, que la molécula controle)
+  function problemasDeMolecula(m, y) {
+    const cod = m.f.titulo + " " + m.x.cod, vistos = new Set();
+    return (I.c.problemas || []).filter((p) => {
+      if (!/^(plaga|enfermedad|maleza)$/.test(p.tipo) || /amplio espectro|desinfecc/i.test(p.nombre)) return false;
+      if (p.tipo !== { frac: "enfermedad", irac: "plaga", hrac: "maleza" }[m.f.id]) return false;
+      const maleza = m.f.id === "hrac" ? sinTilde(p.clasificacion + " " + p.nombre) : "";
+      const sirve = m.f.id === "hrac" ? !!y.ctl && (y.ctl.usos.includes("nsel") || (/hoja ancha/.test(maleza) && y.ctl.usos.includes("anc")) || (/gramin/.test(maleza) && y.ctl.usos.includes("gra")) || (/cyperus|ciperac|coquito/.test(maleza) && y.ctl.usos.includes("cyp")))
+        : L.gruposDelProblema(conClase(p)).some((g) => g.c === cod) && (!y.ctl || usosDeProblema(p).some((u) => y.ctl.usos.includes(u)));
+      const k = sinTilde(p.nombre); if (!sirve || vistos.has(k)) return false; vistos.add(k); return true;
+    }).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }
+  const itemProd = (p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
+  function fichaMolecula(m) {
+    const { f, x, n } = m, y = porIngrediente_(f.id, x).find((z) => z.n.trim() === n) || porIngrediente_(f.id, x)[0];
+    const delGrupo = prodGrupo(f.id, x.cod), con = delGrupo.filter((p) => tieneIA(p, n)), probs = problemasDeMolecula(m, y);
+    const nomUso = (u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
+    const enlace = (p) => `<a class="item" href="#/buscar?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`;
+    return `<div class="card gr-item gr-mol"><div style="display:flex;gap:10px;align-items:center;padding:12px"><span class="gr-cod ${f.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(n.charAt(0).toUpperCase() + n.slice(1))}</b><small>${h(f.titulo)} ${h(x.cod)} · ${h(x.nombre)}</small></span></div>
+      <div class="gr-det">
+        <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
+        ${f.id === "frac" ? `<div><small>Controla (según su grupo)</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill gris">${h(nomUso(u))}</span>`).join("")}</span></div>` : ""}
+        <div><small>Cómo actúa</small>${filaIA(f, y, {})}</div>
+        ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
+        <div><small>En nuestro portafolio</small>${con.length ? con.map(itemProd).join("") : `<span class="mini">No tenemos un producto con este ingrediente activo.</span>`}
+          ${!con.length && delGrupo.length ? `<details class="otras"><summary class="etq">Del mismo grupo (${delGrupo.length})</summary>${delGrupo.map(itemProd).join("")}</details>` : ""}</div>
+        <div><small>Problemas de los manuales</small>${probs.slice(0, 5).map(enlace).join("") || `<span class="mini">Ninguno asociado todavía.</span>`}
+          ${probs.length > 5 ? `<details class="otras"><summary class="etq">Ver más (${probs.length - 5})</summary>${probs.slice(5).map(enlace).join("")}</details>` : ""}</div>
+        <button type="button" class="btn sec" data-grupo="${f.id}|${h(x.cod)}">Ver el grupo completo</button>
+      </div></div>`;
+  }
+  const botonMol = (m) => `<button type="button" class="item" data-mol="${h(m.n)}" style="text-align:left;width:100%"><div class="tx"><b>${h(m.n.charAt(0).toUpperCase() + m.n.slice(1))}</b><span>${h(m.f.titulo + " " + m.x.cod + " · " + m.x.nombre)}</span></div>${ic.flecha}</button>`;
+  // devuelve el bloque para lo escrito: molécula(s), grupo o código, o etiqueta (sistémico, translaminar, curativo…)
+  function buscarBaseTec(q, conErrores) {
+    const t = sinTilde(q).trim(), G = window.Grupos, tit = (x) => `<div class="mini" style="margin-top:6px;color:var(--verde)"><b>${x}</b></div>`;
+    const grupos = G.familias.flatMap((f) => f.grupos.map((x) => ({ f, x })));
+    const tarjetas = (lista) => lista.slice(0, 6).map(({ f, x }) => tarjetaGrupo(f, x, { global: true, pref: "q" })).join("");
+    const cb = codigoBuscado(q);
+    if (cb) { const l = grupos.filter(({ f, x }) => f.id === cb.fam && (!cb.cod || coincideCod(normCod(f.id, x.cod), cb)));
+      return cb.cod && l.length ? tit("Grupo químico") + tarjetas(l) : ""; }
+    if (/^(cobre|copper|cupric)/.test(t)) { const l = grupos.filter(({ f, x }) => f.id === "frac" && x.cod === "M01"); if (l.length && t.split(" ").length === 1) return tit("Grupo químico") + tarjetas(l); }
+    const mol = buscarMoleculas(q, false);
+    if (mol.length) return mol.length <= 2 ? tit("Ingrediente activo") + mol.map(fichaMolecula).join("") : tit(`Ingredientes activos (${mol.length})`) + mol.slice(0, 10).map(botonMol).join("");
+    if (t.length >= 4) {
+      const nombre = normMol(q), porNombre = grupos.filter(({ x }) => normMol(x.nombre).split(" ").some((w) => w.startsWith(nombre)) || normMol(x.nombre).startsWith(nombre));
+      if (porNombre.length) return tit(`Grupos químicos (${porNombre.length})`) + tarjetas(porNombre);
+    }
+    // etiquetas: movimiento, cuándo aplicar, cómo llega a la plaga
+    const pal = t.replace(/^por /, "").replace(/pre ?emergente/, "preemergente").replace(/post? ?emergente/, "posemergente");
+    const igual = Object.keys(G.mov).filter((k) => sinTilde(G.mov[k]) === pal);
+    const claves = igual.length ? igual : pal.length >= 5 ? Object.keys(G.mov).filter((k) => sinTilde(G.mov[k]).replace(/-/g, "").startsWith(pal.replace(/-/g, ""))) : [];
+    if (claves.length) {
+      const l = moleculas().filter((m) => { const y = porIngrediente_(m.f.id, m.x).find((z) => z.n.trim() === m.n);
+        return y && claves.some((k) => (["si", "tl", "co"].includes(k) && movGrupo(y.m) === k) || y.otros.includes(k)); });
+      if (l.length) return tit(`Con la etiqueta «${h(G.mov[claves[0]])}» (${l.length} ingredientes)`) + `${l.slice(0, 8).map(botonMol).join("")}${l.length > 8 ? `<details class="otras"><summary class="etq">Ver todos (${l.length - 8} más)</summary>${l.slice(8).map(botonMol).join("")}</details>` : ""}`;
+    }
+    const cerca = conErrores ? buscarMoleculas(q, true) : [];
+    return cerca.length ? tit("¿Quisiste decir…?") + (cerca.length === 1 ? fichaMolecula(cerca[0]) : cerca.slice(0, 6).map(botonMol).join("")) : "";
+  }
+  function conectarBase() {
+    $$("#consultaRes [data-mol]").forEach((b) => b.addEventListener("click", () => { const inp = $("#consulta"); inp.value = ui.consulta = b.dataset.mol; guardarUI(); pintarConsulta(inp.value); window.scrollTo(0, 0); }));
+    $$("#consultaRes [data-grupo]").forEach((b) => b.addEventListener("click", () => { const [fam, cod] = b.dataset.grupo.split("|");
+      ui.gr = { fam, uso: "", mov: "", mov2: "", txt: fam.toUpperCase() + " " + cod, solo: false }; grAbiertos.add(fam + cod); location.hash = "#/grupos"; }));
+  }
   function tarjetaGrupo(fam, x, o) {
     o = o || {};
     const usos = o.usos || [], prods = o.prods || prodGrupo(fam.id, x.cod), k = (o.pref || "") + fam.id + x.cod;
@@ -1145,7 +1234,7 @@
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
             ${fam.id === "frac" ? `<div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>` : ""}
-            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? `<span class="gr-ctl"><small>Controla</small>${y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")}</span>` : ""}</div>`).join("")}</div>
+            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => filaIA(fam, y, o)).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`;
@@ -1423,7 +1512,7 @@
     maleza: [["Hoja ancha", "Hoja ancha", "dicotiledóneas", "ancha"], ["Gramíneas", "Gramíneas", "pastos", "pasto"], ["No selectivo (control total)", "No selectivo", "control total", "total"]],
   };
   const tipoDeClase = (c) => L.CLASES[c].tipo;
-  const MALEZA_ESCRITA = [[/hoja ancha|bledo|verdolaga|dicotiled/, "Hoja ancha"], [/gramine|paja|pasto|zacate|caminadora/, "Gramíneas"], [/no selectiv|control total|todas las malezas/, "No selectivo (control total)"]];
+  const MALEZA_ESCRITA = [[/hoja ancha|broad ?lea|bledo|amaranthus|verdolaga|portulaca|dicotiled/, "Hoja ancha"], [/gramine|grass|paja|pasto|zacate|caminadora|rottboellia|digitaria|eleusine|echinochloa/, "Gramíneas"], [/no selectiv|control total|todas las malezas/, "No selectivo (control total)"]];
   const USO_CLASE = { "Masticador": ["mas"], "Masticador-lamedor": ["mas", "ras"], "Picador-chupador": ["chu"], "Picador-chupador (quelíceros)": ["aca"],
     "Picador-chupador (estilete)": ["nem"], "Raspador (rádula)": ["bab"], "Oomiceto": ["oo"], "Deuteromiceto": ["de"], "Ascomiceto": ["as"], "Basidiomiceto": ["ba"], "Bacteria": ["bac"], "Hoja ancha": ["anc"], "Gramíneas": ["gra"], "No selectivo (control total)": ["nsel"] };
   // grupo sugerido para la clase → su ficha en «Grupos químicos» (los que no tienen código se ubican por el ingrediente)
@@ -1521,6 +1610,14 @@
     if (q.length < 3 && !(tec && q && codigoBuscado(q))) { box.innerHTML = ""; return; }
     if (q.length < 3) { box.innerHTML = buscarProductosTec(q) || `<span class="mini">No hay productos de ese grupo en el portafolio.</span>`; return; }
     const r = L.interpretarConsulta(q, I.c), nomC = (id) => (cultivo(id) || {}).nombre || id;
+    const base = tec && !r.intencion ? buscarBaseTec(q, !r.clase && !r.problemas.length) : "";
+    // si lo escrito es una molécula, un grupo o una etiqueta (y no una plaga o enfermedad), se muestra eso
+    if (base && !r.clase) {
+      const prod = buscarProductosTec(q);
+      box.innerHTML = base + (r.problemas.length ? `<div class="mini"><b>En los manuales</b></div>` + r.problemas.slice(0, 3).map((pr) => `<a class="item" href="#/buscar?p=${h(pr.id)}"><div class="tx"><b>${h(pr.nombre)}</b></div>${ic.flecha}</a>`).join("") : "")
+        + (prod ? `<details class="otras"><summary class="etq">Otras coincidencias en el portafolio</summary>${prod}</details>` : "");
+      conectarBase(); return;
+    }
     const item = (href, titulo, sub) => `<a class="item" href="${h(href)}"><div class="tx"><b>${h(titulo)}</b>${sub ? `<span>${h(sub)}</span>` : ""}</div>${ic.flecha}</a>`;
     const recDe = (pr) => { const rec = (I.recs[pr.id] || []).find((x) => P(x.producto_id)); return rec ? "Recomendado: " + P(rec.producto_id).nombre : ""; };
     const conFert = cultivos().filter((c) => etapasDe(c.id).some((e) => (I.fert[e.id] || []).length)).map((c) => c.id);
