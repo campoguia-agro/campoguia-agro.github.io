@@ -119,7 +119,7 @@ details.card summary{cursor:pointer;font-weight:600;font-size:14px;min-height:28
 .pill.riesgo-ligero,.pill.riesgo-medio{background:#F5C518;color:#3D2E00}
 .pill.riesgo-alto{background:#D62E2E;color:#fff}
 
-.ficha-clase{gap:10px}
+.ficha-clase{gap:10px}.ficha-clase .mini,.bp-ficha .mini{white-space:pre-line}
 .grupos-f{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .grupos-f span{font-size:12.5px;background:var(--verde-claro);color:var(--texto);border-radius:6px;padding:5px 8px;line-height:1.3}
 .grupos-f b{color:var(--verde)}
