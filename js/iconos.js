@@ -29,6 +29,25 @@
     inicio: svg(`<path d="M10 21v21h28V21" fill="#FFF6E0"/><path d="M5 24L24 7l19 17" stroke="#D64B3A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="20" y="29" width="9" height="13" rx="1" fill="#8A5A22"/><rect x="13" y="27" width="5" height="6" fill="#3C8DC4"/><path d="M6 43h36" stroke="#5B8F3A" stroke-width="4" stroke-linecap="round"/>`),
     hoy: svg(`<rect x="6" y="9" width="36" height="33" rx="5" fill="#fff" stroke="#9A5B07" stroke-width="3"/><path d="M6 18h36" stroke="#9A5B07" stroke-width="7"/><path d="M15 5v9M33 5v9" stroke="#5B4632" stroke-width="4" ${L}/><path d="M16 30l6 6 11-11" stroke="#1F5E3B" stroke-width="4.5" ${L}/>`),
   };
+  // tipos de plaga (aparato bucal) y de patógeno, para «Buscar problema»
+  const O = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const HOJA = `<path d="M9 40C6 18 20 6 43 6c1 24-12 38-34 34Z" fill="#6DA544"/><path d="M7 43C16 30 26 21 36 13" stroke="#4F7F32" stroke-width="2.5" ${L}/>`;
+  Object.assign(g.Iconos, {
+    masticador: svg(`<circle cx="24" cy="15" r="11" fill="#5B4632"/>${O(19, 13, 2.6, "#fff")}${O(29, 13, 2.6, "#fff")}<path d="M16 22Q4 30 16 42q-3-9 6-13ZM32 22q12 8 0 20q3-9-6-13Z" fill="#D64B3A"/>`),
+    lamedor: svg(`<circle cx="24" cy="14" r="10" fill="#B98A2E"/>${O(19, 12, 3, "#3E2F22")}${O(29, 12, 3, "#3E2F22")}<path d="M17 21q-9 6-2 13M31 21q9 6 2 13" stroke="#5B4632" stroke-width="4" ${L}/><path d="M24 23v13q0 8 8 7" stroke="#D64B3A" stroke-width="5" ${L}/>`),
+    chupador: svg(`<path d="M4 40q20-8 40 0v5H4Z" fill="#6DA544"/><ellipse cx="22" cy="19" rx="14" ry="10" fill="#8CBF52"/>${O(34, 17, 6, "#4F7F32")}${O(36, 15, 1.6, "#fff")}<path d="M36 22l-3 18" stroke="#5B4632" stroke-width="3.5" ${L}/><path d="M14 27l-4 8M22 29l-1 8" stroke="#4F7F32" stroke-width="2.5" ${L}/>`),
+    acaro: svg(`<path d="M15 18L4 10M13 25H3M14 31L5 40M19 34l-4 10M33 18l11-8M35 25h10M34 31l9 9M29 34l4 10" stroke="#8A2F22" stroke-width="3" ${L}/><ellipse cx="24" cy="26" rx="12" ry="14" fill="#D64B3A"/>${O(24, 11, 5, "#8A2F22")}${O(19, 24, 3, "#8A2F22")}${O(29, 24, 3, "#8A2F22")}`),
+    nematodo: svg(`<path d="M3 34h42v10H3Z" fill="#8A5E3A"/><path d="M7 30C6 14 20 8 24 20s18 12 17-8" stroke="#C8762A" stroke-width="7" ${L}/>${O(41, 11, 1.8, "#3E2F22")}`),
+    babosa: svg(`<path d="M4 40h40" stroke="#8A5E3A" stroke-width="4" ${L}/><path d="M6 37q4-12 18-11q6 0 8-12q8 0 9 10q1 13-10 13Z" fill="#B98A2E"/><path d="M34 15l-4-9M39 15l4-9" stroke="#5B4632" stroke-width="3" ${L}/>${O(30, 6, 2.6, "#5B4632")}${O(43, 6, 2.6, "#5B4632")}`),
+    lancha: svg(`${HOJA}<path d="M20 14q14-3 14 9q2 12-12 11q-12 0-9-9q1-8 7-11Z" fill="#5B4632"/><path d="M38 33q6 8 0 11q-6-3 0-11Z" fill="#4A9BD1"/>`),
+    mancha: svg(`${HOJA}${O(20, 20, 6, "#B98A2E")}${O(20, 20, 3, "#5B4632")}${O(31, 28, 5, "#B98A2E")}${O(31, 28, 2.4, "#5B4632")}${O(33, 14, 3.4, "#5B4632")}`),
+    oidio: svg(`${HOJA}<g opacity=".95">${O(18, 24, 5, "#fff")}${O(24, 20, 4.5, "#fff")}${O(23, 29, 4, "#fff")}${O(31, 17, 4, "#fff")}${O(33, 27, 3.2, "#fff")}${O(15, 32, 2.6, "#fff")}</g>`),
+    roya: svg(`${HOJA}${O(19, 20, 4, "#C8762A")}${O(29, 16, 3.4, "#C8762A")}${O(27, 27, 4.4, "#D64B3A")}${O(17, 31, 3, "#C8762A")}${O(36, 24, 2.8, "#D64B3A")}${O(36, 13, 2.2, "#C8762A")}`),
+    ancha: svg(`<path d="M24 44V20" stroke="#4F7F32" stroke-width="3" ${L}/>${hoja(24, 24, 0, "#6DA544")}${hoja(23, 34, -68, "#5B8F3A")}${hoja(25, 34, 68, "#5B8F3A")}<path d="M8 44h32" stroke="#8A5E3A" stroke-width="4" ${L}/>`),
+    pasto: svg(`<path d="M20 43Q16 24 5 16Q22 20 24 43ZM23 43Q21 20 27 6Q32 24 27 43ZM28 43Q31 22 44 16Q37 30 33 43Z" fill="#6DA544"/><path d="M6 44h36" stroke="#8A5E3A" stroke-width="4" ${L}/>`),
+    total: svg(`<path d="M20 43Q17 28 8 24Q21 25 23 43ZM25 43Q27 26 38 20Q33 32 30 43Z" fill="#B98A2E"/>${hoja(24, 34, 0, "#8CBF52")}<circle cx="24" cy="24" r="19" fill="none" stroke="#D64B3A" stroke-width="4"/><path d="M11 11l26 26" stroke="#D64B3A" stroke-width="4" ${L}/>`),
+    bacteria: svg(`<rect x="7" y="16" width="30" height="17" rx="8.5" transform="rotate(-30 22 24)" fill="#8CBF52" stroke="#4F7F32" stroke-width="3"/><path d="M36 17q9-1 7-10M9 34q-7 3-4 10" stroke="#4F7F32" stroke-width="2.6" ${L}/>${O(18, 27, 2.6, "#4F7F32")}${O(27, 21, 2.6, "#4F7F32")}`),
+  });
   g.Iconos.actividad = (a) => {
     a = String(a || "");
     const k = /Cosecha|venta/i.test(a) ? "cosecha" : /Herbic/i.test(a) ? "herbicida" : /Fumigación suelo/i.test(a) ? "suelo" : /Fumig/i.test(a) ? "fumigar" : /foliar/i.test(a) ? "foliar" : /Fertil/i.test(a) ? "abono" : /Enmienda/i.test(a) ? "enmienda" : /Labor/i.test(a) ? "labor" : /Maquin|Máquin/i.test(a) ? "maquinaria" : "otra";
