@@ -1124,11 +1124,11 @@
   const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
     return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
       const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
-      return { n, m, r, dato: !!(r || multi), ctl: window.Grupos.controlIA(fam, n),
+      return { n, m, r, dato: !!(r || multi), ctl: fam === "frac" ? null : window.Grupos.controlIA(fam, n),
         otros: (fam === "frac" ? etqIA(n, tags, m) : fam === "hrac" && window.Grupos.controlIA(fam, n) ? window.Grupos.controlIA(fam, n).momento : tags).filter((t) => CUANDO[fam].includes(t)) }; }); };
   const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
-  // en cada ingrediente, el grupo de hongo, el tipo de plaga por su aparato bucal o el tipo de maleza
-  const NOM_CTL = { oo: "Lanchas", de: "Manchas", as: "Oídios", ba: "Royas", bac: "Bacterias", chu: "Picador-chupador", mas: "Masticador", ras: "Raspador-lamedor", min: "Minador", aca: "Ácaros", hor: "Hormigas", nem: "Nematodos", nsel: "No selectivo" };
+  // en cada ingrediente, el tipo de plaga por su aparato bucal o el tipo de maleza
+  const NOM_CTL = { chu: "Picador-chupador", mas: "Masticador", ras: "Raspador-lamedor", min: "Minador", aca: "Ácaros", hor: "Hormigas", nem: "Nematodos", nsel: "No selectivo" };
   // qué controla y cuándo se aplica un herbicida, según sus ingredientes
   const controlProd = (p) => String(p.ingrediente_activo || "").split("+").map((n) => { const t = sinTilde(n).trim().replace(/^2,4.*/, "2,4-d").replace(/bispyribac/, "bispiribac").replace(/^metsulfuron.*/, "metsulfuron").replace(/^isoxaflutol$/, "isoxaflutole");
     const d = window.Grupos.controlIA("hrac", t); return d; }).filter(Boolean);
@@ -1141,6 +1141,7 @@
           <div class="gr-det">
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
+            ${fam.id === "frac" ? `<div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>` : ""}
             <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? `<span class="gr-ctl"><small>Controla</small>${y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")}</span>` : ""}</div>`).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
