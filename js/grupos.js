@@ -270,7 +270,7 @@
     controlIA,
     movIA,
     familias: [
-      { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Oomicetos (lanchas)"], ["de", "Deuteromicetos (manchas)"], ["as", "Ascomicetos (oídios o polvos)"], ["ba", "Basidiomicetos (royas)"], ["bac", "Bacterias"]], grupos: FRAC },
+      { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Oomicetos (lanchas)"], ["de", "Deuteromicetos (manchas foliares)"], ["as", "Ascomicetos (oídios o polvos)"], ["ba", "Basidiomicetos (royas)"], ["bac", "Bacterias"]], grupos: FRAC },
       { id: "irac", titulo: "IRAC", sub: "Insectos y ácaros", usos: [["chu", "Chupadores"], ["mas", "Masticadores"], ["ras", "Raspadores"], ["min", "Minadores"], ["aca", "Ácaros"], ["hor", "Hormigas"], ["nem", "Nematodos"]], grupos: IRAC },
       { id: "hrac", titulo: "HRAC", sub: "Malezas", usos: [["anc", "Hoja ancha"], ["gra", "Gramíneas"], ["cyp", "Ciperáceas"], ["nsel", "No selectivos"]], grupos: HRAC }],
     mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", ih: "Inhalación", pr: "Preventivo", ae: "Antiesporulante", ci: "Curativo inicial", cu: "Curativo", vf: "Curativo por verificar", pre: "Preemergente", post: "Posemergente" },
