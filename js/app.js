@@ -2101,7 +2101,7 @@
         ${fases.length ? `<div class="chips" role="group" aria-label="Etapa fenológica">${fases.map((x, i) => `<button class="chip ${i === sel ? "sel" : ""}" data-ir="${i}" aria-pressed="${i === sel}">${h(x.et.nombre)}</button>`).join("")}</div>
         ${segVol()}
         <p class="mini" style="margin:0">Elige la etapa fenológica para ver su recomendación. Dosis por ${h(volTxt())}. Los productos marcados <b>Alternar</b> se usan uno por aplicación, cambiando cada semana.</p>
-        ${fases.map((x, i) => { if (i !== sel) return ""; const rz = x.et.riesgo_hongos ? RIESGO[x.et.riesgo_hongos] : null; return `<section class="card" id="fase-${i}" style="scroll-margin-top:80px">
+        ${fases.map((x, i) => { if (i !== sel) return ""; const rz = x.et.riesgo_hongos ? [RIESGO[x.et.riesgo_hongos][0], x.et.riesgo_texto || RIESGO[x.et.riesgo_hongos][1]] : null; return `<section class="card" id="fase-${i}" style="scroll-margin-top:80px">
           <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:2px"><span class="etq" style="color:var(--verde)">Fase ${i + 1}</span><h2 style="font-size:20px">${h(x.et.nombre)}</h2>${x.et.semanas ? `<span class="mini">${h(x.et.semanas)}</span>` : ""}</div>${rz ? `<span class="pill ${rz[0]}" style="white-space:normal;text-align:right;max-width:130px">${rz[1]}</span>` : ""}</div>
           <div>${x.fijos.map(fila).join("")}${x.alt.map(fila).join("")}</div>
           ${x.et.notas ? `<div class="aviso verde">${ic.alerta}<div>${h(x.et.notas)}</div></div>` : ""}
@@ -2115,7 +2115,7 @@
     const bp = $("#pdfPlan"); if (bp) bp.addEventListener("click", () => {
       const d = datosPlanPDF("Plan sanitario", c, "Fumigación por " + volTxt(), fases.map((x, i) => ({ titulo: x.et.nombre + (x.et.semanas ? " · " + x.et.semanas : ""), colDosis: "Dosis por " + volTxt(), colTotal: "Frecuencia",
         lista: x.fijos.concat(x.alt).map((y) => { const p = P(y.producto_id); return { nombre: p.nombre + (y.alternar ? " (alternar)" : ""), ia: [p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "), dosis: L.cantidad(Number(y.dosis_tanque) * f, p.unidad), via: "Foliar", total: [y.frecuencia_dias ? "Cada " + y.frecuencia_dias + " días" : "", y.nota || ""].filter(Boolean).join(" · ") || "Según monitoreo" }; }),
-        recuadro: x.et.riesgo_hongos && RIESGO[x.et.riesgo_hongos] ? [RIESGO[x.et.riesgo_hongos][1]] : [], notas: x.et.notas ? [x.et.notas] : [] })), [
+        recuadro: x.et.riesgo_hongos && RIESGO[x.et.riesgo_hongos] ? [x.et.riesgo_texto || RIESGO[x.et.riesgo_hongos][1]] : [], notas: x.et.notas ? [x.et.notas] : [] })), [
           "Los productos marcados «alternar» se usan uno por aplicación, cambiando de grupo químico para evitar resistencia.",
           "Lea siempre la etiqueta. Use equipo de protección personal (guantes, mascarilla, gafas y ropa larga). No fumigue con viento fuerte ni antes de lluvia."]);
       bajarPlanPDF(d, "Plan_sanitario_" + c.nombre); });

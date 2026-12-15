@@ -206,6 +206,7 @@
         { k: "apps_lit", t: "Literatura: fertilizaciones en esta etapa (por año o ciclo)", tipo: "num", ayuda: "Vacío = la app usa los valores del asesor." }, { k: "pct_lit_n", t: "Literatura: % del N", tipo: "num" }, { k: "pct_lit_p2o5", t: "Literatura: % del P₂O₅", tipo: "num" }, { k: "pct_lit_k2o", t: "Literatura: % del K₂O", tipo: "num" }, { k: "fuente_lit", t: "Literatura: fuente" },
         { k: "semanas", t: "Semanas (texto)" },
         { k: "riesgo_hongos", t: "Riesgo de sarna/hongos", tipo: "select", opciones: () => [["bajo", "Bajo"], ["medio", "Medio"], ["alto", "Alto"]], vacio: true },
+        { k: "riesgo_texto", t: "Etiqueta de riesgo (opcional, ej. Alto riesgo de cogollero)" },
         { k: "notas", t: "Recomendaciones de manejo", tipo: "area" }, { k: "costo_ref_texto", t: "Costo de referencia (texto)" }, { k: "orden", t: "Orden", tipo: "num", def: 1 },
       ],
     },
