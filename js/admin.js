@@ -167,7 +167,7 @@
       campos: [
         { k: "ia", t: "Ingrediente activo (como en la app)", req: true }, { k: "nombre_en", t: "Nombre en inglés (PPDB)" }, { k: "alias", t: "Otros nombres (separados por coma)" },
         { k: "log_kow", t: "log Kow (log P / log Pow)", tipo: "num" }, { k: "solubilidad", t: "Solubilidad en agua a 20 °C (mg/L)", tipo: "num" }, { k: "koc", t: "Koc (mL/g)", tipo: "num" }, { k: "kfoc", t: "Kfoc (mL/g)", tipo: "num" },
-        { k: "pka", t: "pKa (constante de disociación)", ayuda: "Ej. 4,7 (ácido débil) o «sin disociación»" }, { k: "fuente", t: "Fuente" }, { k: "url", t: "Enlace de la fuente" }, { k: "nota", t: "Nota", tipo: "area" },
+        { k: "pka", t: "pKa (constante de disociación)", ayuda: "Ej. 4,7 (ácido débil) o «sin disociación»" }, { k: "caracter", t: "Carácter ácido-base", tipo: "select", opciones: () => [["ácido", "Ácido"], ["base", "Base"], ["neutro", "Neutro"], ["anfótero", "Anfótero"]], vacio: true, ayuda: "Decide la vía: solo los ácidos débiles se mueven por floema; base o neutro, solo xilema. El pKa de una base es el de su forma básica." }, { k: "fuente", t: "Fuente" }, { k: "url", t: "Enlace de la fuente" }, { k: "nota", t: "Nota", tipo: "area" },
       ],
     },
     cultivos: {

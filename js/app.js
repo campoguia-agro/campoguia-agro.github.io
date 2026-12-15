@@ -1120,7 +1120,7 @@
     if (tags.includes("vf") || !tags.some((t) => t === "ci" || t === "cu")) return tags.filter((t) => t !== "ci" && t !== "cu").concat(ae);
     if (CURA_CORTA.test(n)) return ["pr", "ci"].concat(ae);
     return (m === "si" || m === "ms" ? ["cu"] : m === "sl" || m === "tl" ? ["pr", "ci"] : ["pr"]).concat(ae); };
-  const CUANDO = { frac: ["pr", "ci", "cu", "vf", "ae"], irac: ["co", "in"], hrac: ["pre", "post"] };
+  const CUANDO = { frac: ["pr", "ci", "cu", "vf", "ae"], irac: ["co", "in", "ih"], hrac: ["pre", "post"] };
   const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
     return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
       const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
@@ -1129,7 +1129,7 @@
   function vGrupos() {
     const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
     if (!est.mov2) est.mov2 = "";
-    const EJES = { frac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pr", "ci", "cu", "ae"]]], irac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cómo llega a la plaga?", ["co", "in"]]], hrac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pre", "post"]]] };
+    const EJES = { frac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pr", "ci", "cu", "ae"]]], irac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cómo llega a la plaga?", ["co", "in", "ih"]]], hrac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pre", "post"]]] };
     const nomMov = (m) => G.mov[m];
     const fam = G.familias.find((f) => f.id === est.fam) || G.familias[0];
     const icoFam = { frac: IC.enfermedad, irac: IC.plaga, hrac: IC.maleza };
@@ -1148,7 +1148,7 @@
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
         ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
         <span class="mini" id="grInfo"></span>
-        ${fam.id === "frac" ? LEY_CUANDO : ""}
+        ${fam.id === "frac" ? LEY_CUANDO : fam.id === "irac" ? LEY_LLEGA : ""}
         <div id="grLista" style="display:flex;flex-direction:column;gap:8px"></div>
         <span class="mini">Usos y formas de acción orientativos; varían según el ingrediente. Manda la etiqueta del producto. Fuentes: FRAC, IRAC y HRAC.</span>
       </main>`, "consultas");
@@ -1178,7 +1178,7 @@
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
             <div><small>Controla</small><span class="chips" style="gap:4px">${x.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h(nomUso(fam, u))}</span>`).join("")}</span></div>
-            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${est.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + G.mov[t].toLowerCase() : G.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span></div>`).join("")}</div>
+            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${est.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + G.mov[t].toLowerCase() : G.mov[t])}</span>`).join("")}${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span></div>`).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`; }).join("")
@@ -1340,6 +1340,10 @@
     <b>Curativo:</b> llega a la colonización, con los primeros síntomas.<br>
     <b>Antiesporulante:</b> reduce la esporulación en tejido ya afectado (dimetomorf, cimoxanil, propamocarb, fluopicolide, estrobilurinas, difenoconazol). El tejido dañado no se recupera.<br>
     Orientativo: depende del hongo, el cultivo y la etiqueta.</div></details>`;
+  const LEY_LLEGA = `<details class="mini"><summary style="cursor:pointer;display:list-item">¿Qué significa cada etiqueta?</summary><div style="padding:4px 0 2px 14px">
+    <b>Por contacto:</b> entra por la piel de la plaga, al mojarla o al caminar sobre lo tratado.<br>
+    <b>Por ingestión:</b> entra cuando la plaga come o chupa tejido con producto.<br>
+    <b>Por inhalación:</b> el producto desprende vapor o gas que la plaga respira.</div></details>`;
   function consultaTec(q, r, manual, botones) {
     const nomC = (id) => (cultivo(id) || {}).nombre || id;
     const pr0 = r.problemas[0] || null, plaga = L.CLASES[r.clase.clase].tipo === "plaga", cod = plaga ? "IRAC" : "FRAC";
@@ -1551,15 +1555,27 @@
     const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v)), kow = num(r.log_kow), sol = num(r.solubilidad);
     if (kow === null) return null;
     return { k: kow > 4 ? "co" : kow > 2.5 ? "tl" : kow >= 0 ? (sol !== null && sol < 50 ? "sl" : kow <= 2 && sol !== null && sol > 500 ? "ms" : "si") : (sol !== null && sol < 500 ? "sl" : "ms") }; };
+  // vía dentro de la planta según el carácter (ácido, base, neutro, anfótero) y el pKa; mismos nombres y rangos en propiedades del portafolio y en grupos químicos
+  // carácter por defecto si el ingrediente aún no lo trae de la base (se edita en el panel: Propiedades de I.A.)
+  const CAR_IA = { "2,4-d (acido)": "ácido", asulam: "ácido", "bispyribac sodio": "ácido", etefon: "ácido", "fosfonato de potasio": "ácido", metam: "ácido", nicosulfuron: "ácido", quinclorac: "ácido",
+    ametoctradin: "base", atrazina: "base", carboxin: "base", diazinon: "base", difenoconazol: "base", "emamectina benzoato": "base", pendimetalina: "base", "thiocyclam hydrogen oxalate": "base", tiabendazol: "base", glifosato: "anfótero", kasugamicina: "anfótero" };
+  // se mueven por floema aunque el pKa solo no lo diga (literatura): glifosato y auxinas (picloram, dicamba), asulam, spirotetramat (por su metabolito enol), fosetil y fosfonatos
+  const VIA_EXC = /^(glifosato|picloram|dicamba|asulam|spirotetramat|fosetil aluminio|fosfonato de potasio)$/;
+  const caracterIA = (r) => { const t = sinTilde(String(r.pka || "")), n = sinTilde(r.ia || "");
+    return r.caracter ? sinTilde(r.caracter) : CAR_IA[n] ? sinTilde(CAR_IA[n]) : /sin disociaci/.test(t) ? "neutro" : /base/.test(t) ? "base" : /acido/.test(t) ? "acido" : null; };
+  const viaIA = (r) => { const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null, car = caracterIA(r);
+    if (!t || /sin dato/.test(t)) return null;
+    if (VIA_EXC.test(sinTilde(r.ia || ""))) return ["verde", "Xilema + floema", "Ambimóvil según la literatura."];
+    if (car === "neutro" || n === null || n === 0) return ["azul", "Solo xilema", "No disociable."];
+    if (car === "base") return ["azul", "Solo xilema", "Base: sin trampa iónica."];
+    if (car === "anfotero") return null;
+    return n < 2.5 ? ["azul", "Xilema + floema limitado", "Acidificar la mezcla."]
+      : n <= 6 ? ["verde", "Xilema + floema", "Trampa iónica: llega a flores y frutos."]
+      : ["azul", "Solo xilema", "pKa > 6: no se disocia."]; };
   const interpIA = (r) => {
     const kow = r.log_kow === null || r.log_kow === undefined || r.log_kow === "" ? null : Number(r.log_kow);
     const c = catIA(r), sol = c ? [CAT_IA[c.k][0], CAT_IA[c.k][1], c.k === "ms" && kow < 0 ? "Viaja bien en la savia; usar coadyuvante para entrar." : CAT_IA[c.k][2]] : null;
-    const t = sinTilde(String(r.pka || "")), m = t.match(/-?\d+(?:[.,]\d+)?/), n = m ? Number(m[0].replace(",", ".")) : null;
-    const mov = !t || /sin dato/.test(t) ? null : /sin disociaci/.test(t) || n === null || n === 0 ? ["azul", "Solo xilema", "No disociable."]
-      : /base/.test(t) ? ["azul", "Solo xilema", "Base: sin trampa iónica."]
-      : n < 2.5 ? ["azul", "Xilema + floema moderado", "Acidificar la mezcla."]
-      : n <= 6 ? ["verde", "Floema · trampa iónica", "Llega a flores y frutos."]
-      : ["azul", "Solo xilema", "pKa > 6: no se disocia."];
+    const mov = viaIA(r);
     const kv = r.koc !== null && r.koc !== undefined && r.koc !== "" ? Number(r.koc) : r.kfoc !== null && r.kfoc !== undefined && r.kfoc !== "" ? Number(r.kfoc) : null;
     const sue = kv === null ? null : kv < 50 ? ["claro-ambar", "Muy móvil", "Riesgo de lavado."]
       : kv <= 150 ? ["verde", "Ideal para drench", "Queda en el bulbo de raíces."]
@@ -1569,7 +1585,7 @@
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
     <b>En la planta (log Kow y solubilidad en agua)</b><br>log Kow mayor de 4: contacto<br>Más de 2,5 hasta 4: translaminar<br>0 a 2 con más de 500 mg/L: muy sistémico<br>0 a 2,5 con solubilidad de 50 mg/L o más (resto): sistémico<br>0 a 2,5 con menos de 50 mg/L: sistémico limitado<br>Menor de 0 con 500 mg/L o más: muy sistémico<br>Menor de 0 con menos de 500 mg/L: sistémico limitado<br>Multisitio (FRAC M): contacto<br>Es orientativo: manda la etiqueta
-    <br><b>Vía (pKa)</b><br>Si el I.A. entra a la planta, viajaría así:<br>Ácido con pKa 2,5 a 6: trampa iónica, se movería por floema (entraría a flores y frutos)<br>pKa menor de 2,5: xilema + floema moderado si se acidifica el pH de la mezcla<br>No disociable, pKa mayor de 6 o base: solo xilema<br>Con varios pKa se usa el primero
+    <br><b>Vía (carácter y pKa)</b><br>Si el I.A. entra a la planta, viajaría así:<br>Ácido débil con pKa 2,5 a 6: trampa iónica, xilema + floema (entraría a flores y frutos)<br>Ácido con pKa menor de 2,5: xilema + floema limitado si se acidifica el pH de la mezcla<br>Base, neutro, ácido con pKa mayor de 6: solo xilema (el pKa de una base no atrapa iones en el floema)<br>Excepciones documentadas (glifosato, picloram, dicamba, asulam, spirotetramat, fosetil y fosfonatos): xilema + floema<br>Con varios pKa se usa el primero
     <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
   // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
   const fmtSol = (v) => { if (v === null || v === undefined || v === "") return "—"; const n = Number(v);

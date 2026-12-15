@@ -66,7 +66,7 @@
     g("5", "Espinosinas", N + ": receptor nicotínico (sitio I)", "Spinosad, spinetoram", "mas ras min", "co in tl"),
     g("6", "Avermectinas", N + ": canal de cloro glutamato", "Abamectina, emamectina benzoato", "aca min mas ras nem", "tl in co"),
     g("7C", "Análogos de hormona juvenil", C + ": hormona juvenil", "Piriproxifen", "chu", "co tl"),
-    g("8F", "Generadores de isotiocianato", O + ": varios sitios (fumigantes de suelo)", "Metam, dazomet", "nem", "co"),
+    g("8F", "Generadores de isotiocianato", O + ": varios sitios (fumigantes de suelo)", "Metam, dazomet", "nem", "co ih"),
     g("9B", "Pymetrozine", N + ": órganos de equilibrio (TRPV)", "Pymetrozine", "chu", "si tl"),
     g("9D", "Pyropenos", N + ": órganos de equilibrio (TRPV)", "Afidopyropen", "chu", "tl"),
     g("10A", "Clofentezina y hexitiazox", C + ": crecimiento de ácaros", "Clofentezina, hexitiazox", "aca", "co tl"),
@@ -89,7 +89,7 @@
     g("22A", "Oxadiazinas", N + ": bloquean el canal de sodio", "Indoxacarb", "mas", "in co"),
     g("22B", "Semicarbazonas", N + ": bloquean el canal de sodio", "Metaflumizona", "mas hor", "in"),
     g("23", "Ácidos tetrónicos y tetrámicos", C + ": síntesis de lípidos", "Spirotetramat, spirodiclofen", "chu aca", "si in"),
-    g("24A", "Fosfuros", R + ": complejo IV (fumigantes)", "Fosfuro de aluminio", "mas", "co"),
+    g("24A", "Fosfuros", R + ": complejo IV (fumigantes)", "Fosfuro de aluminio", "mas", "ih"),
     g("25A", "Beta-cetonitrilos", R + ": complejo II", "Cienopyrafen, ciflumetofen", "aca", "co"),
     g("28", "Diamidas", N + ": receptor de rianodina", "Clorantraniliprol, ciantraniliprol, flubendiamida", "mas min chu", "si tl in"),
     g("29", "Flonicamid", N + ": órganos de equilibrio", "Flonicamid", "chu", "si tl"),
@@ -119,9 +119,9 @@
     g("29", "Inhibidores de celulosa", "Formación de la pared celular", "Indaziflam, isoxaben", "gra anc", "pre"),
     g("30", "Cinmetilina y metiozolina", "Síntesis de ácidos grasos", "Cinmetilina", "gra", "pre"),
     g("33", "Aclonifen", "Síntesis de plastoquinona", "Aclonifen", "anc gra", "pre")];
-  // Movimiento IRAC por ingrediente activo (lo que no está aquí usa la etiqueta del grupo). si sistémico · tl translaminar · co contacto · in ingestión
+  // Movimiento IRAC por ingrediente activo (lo que no está aquí usa la etiqueta del grupo). si sistémico · tl translaminar · co contacto · in ingestión · ih inhalación (solo con acción por vapor o gas documentada)
   const IA = [["carbaril", "co in"], ["metomil", "si co in"], ["tiodicarb", "co in"], ["carbofuran", "si co in"],
-    ["clorpirifos", "co in"], ["profenofos", "tl co in"], ["diazinon", "co in"], ["acefato", "si co in"], ["malati?on", "co in"],
+    ["clorpirifos", "co in ih"], ["profenofos", "tl co in"], ["diazinon", "co in ih"], ["acefato", "si co in"], ["malati?on", "co in ih"],
     ["fipronil", "si co in"], ["etiprol", "si co in"], ["cipermetrina|cialotr|chialotr|deltametrina|permetrina", "co in"],
     ["imidacloprid", "si co in"], ["t?h?iametox", "si tl co in"], ["acetamiprid", "si tl co in"], ["sulfoxaflor|flupyradifur", "si tl co in"],
     ["spinosad|spinetoram", "tl co in"], ["abamectin|emamectin", "tl co in"], ["piriproxifen", "tl co"], ["pymetroz", "si tl co in"], ["afidopyropen", "tl co in"],
@@ -141,6 +141,6 @@
       { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Lanchas (oomicetos)"], ["de", "Manchas (deuteromicetos)"], ["as", "Oídios (ascomicetos)"], ["ba", "Royas (basidiomicetos)"], ["bac", "Bacterias"]], grupos: FRAC },
       { id: "irac", titulo: "IRAC", sub: "Insectos y ácaros", usos: [["chu", "Chupadores"], ["mas", "Masticadores"], ["ras", "Raspadores"], ["min", "Minadores"], ["aca", "Ácaros"], ["hor", "Hormigas"], ["nem", "Nematodos"]], grupos: IRAC },
       { id: "hrac", titulo: "HRAC", sub: "Malezas", usos: [["anc", "Hoja ancha"], ["gra", "Gramíneas"], ["cyp", "Ciperáceas"], ["nsel", "No selectivos"]], grupos: HRAC }],
-    mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", pr: "Preventivo", ae: "Antiesporulante", ci: "Curativo inicial", cu: "Curativo", vf: "Curativo por verificar", pre: "Preemergente", post: "Posemergente" },
+    mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", ih: "Inhalación", pr: "Preventivo", ae: "Antiesporulante", ci: "Curativo inicial", cu: "Curativo", vf: "Curativo por verificar", pre: "Preemergente", post: "Posemergente" },
   };
 })();
