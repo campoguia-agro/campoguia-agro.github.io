@@ -863,3 +863,9 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .pw{position:relative;display:block}
 .pw input{padding-right:84px}
 .pw .pw-ver{position:absolute;right:4px;top:0;height:48px;min-width:72px;border:0;background:none;color:var(--verde-2);font-size:14px;font-weight:700;cursor:pointer}
+
+/* Recetar: producto nuevo de otra marca y dosis de otras marcas */
+.nuevo-prod{display:flex;flex-direction:column;gap:10px;margin-top:8px;border:1px solid var(--borde)}
+.dosis-otra{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.dosis-otra .unido{display:flex;gap:6px;align-items:center}
+.dosis-otra .unido input{flex:1;min-width:0}
