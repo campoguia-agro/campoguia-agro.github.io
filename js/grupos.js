@@ -135,8 +135,96 @@
   // el grupo reúne lo que hacen sus ingredientes
   IRAC.forEach((x) => { const partes = x.ia.replace(/\(.*?\)/g, "").split(", "), m = partes.map(movIA);
     if (m.some(Boolean)) { x.porIA = partes.map((n, k) => [n, m[k] || x.mov]); x.mov = [...new Set(x.porIA.flatMap((y) => y[1]))]; } });
-  // IRAC y HRAC: qué controla CADA ingrediente activo (según literatura; manda la etiqueta del producto).
+  // FRAC, IRAC y HRAC: qué controla CADA ingrediente activo (según literatura; manda la etiqueta del producto).
   // IRAC → «tipo:ejemplos». HRAC → [tipos de maleza, momento de aplicación]
+  // FRAC → «clase:ejemplos». Los multisitio son preventivos y cubren todos los grupos de hongos (criterio del asesor)
+  const HONGOS_IA = {
+    "carbendazim": "de:Fusarium, Botrytis;as:oídio, Sclerotinia",
+    "tiabendazol": "de:Fusarium, Botrytis;as:pudriciones de poscosecha",
+    "tiofanato metil": "de:Fusarium, Botrytis;as:oídio",
+    "iprodiona": "de:Botrytis, Rhizoctonia;as:Alternaria, Sclerotinia",
+    "procimidona": "de:Botrytis;as:Sclerotinia",
+    "difenoconazol": "de:Rhizoctonia, parcial;as:oídio, Alternaria, Cercospora, antracnosis;ba:roya",
+    "propiconazol": "as:Sigatoka, manchas foliares;ba:roya",
+    "tebuconazol": "de:Fusarium, Rhizoctonia;as:oídio, Sigatoka;ba:roya",
+    "ciproconazol": "as:oídio, Cercospora;ba:roya",
+    "penconazol": "as:oídio",
+    "metalaxil": "oo:Phytophthora, Pythium, mildiu",
+    "metalaxil-m": "oo:Phytophthora, Pythium, mildiu",
+    "benalaxil": "oo:Phytophthora, mildiu",
+    "fenpropidina": "as:oídio, Sigatoka;ba:roya",
+    "spiroxamina": "as:oídio;ba:roya",
+    "fenpropimorf": "as:oídio, Sigatoka;ba:roya",
+    "isoprotiolano": "as:Pyricularia",
+    "edifenfos": "de:Rhizoctonia;as:Pyricularia",
+    "boscalid": "de:Botrytis;as:oídio, Sclerotinia, Alternaria",
+    "fluopyram": "de:Botrytis;as:oídio, Sclerotinia",
+    "isopyrazam": "as:Sigatoka, oídio;ba:roya",
+    "pidiflumetofen": "de:Botrytis, Fusarium;as:oídio, Cercospora",
+    "carboxin": "de:Rhizoctonia;ba:roya, carbones",
+    "bupirimato": "as:oídio",
+    "ciprodinil": "de:Botrytis;as:Alternaria, sarna",
+    "pirimetanil": "de:Botrytis;as:sarna",
+    "azoxistrobina": "oo:mildiu;de:Rhizoctonia;as:oídio, antracnosis;ba:roya",
+    "piraclostrobina": "oo:mildiu;de:Rhizoctonia;as:antracnosis, Cercospora;ba:roya",
+    "trifloxistrobina": "de:Rhizoctonia;as:oídio, Sigatoka;ba:roya",
+    "kresoxim metil": "as:oídio, sarna",
+    "fludioxonil": "de:Botrytis, Fusarium, Rhizoctonia",
+    "quinoxifen": "as:oídio",
+    "quintozeno": "de:Rhizoctonia;ba:Sclerotium",
+    "tolclofos metil": "de:Rhizoctonia;ba:Sclerotium",
+    "etridiazol": "oo:Pythium, Phytophthora",
+    "triciclazol": "as:Pyricularia",
+    "fenhexamida": "de:Botrytis",
+    "fenpirazamina": "de:Botrytis",
+    "polioxina d": "de:Botrytis, Rhizoctonia;as:oídio, Alternaria",
+    "pencicuron": "de:Rhizoctonia",
+    "ciazofamida": "oo:Phytophthora, mildiu",
+    "amisulbrom": "oo:Phytophthora, mildiu",
+    "zoxamida": "oo:Phytophthora, mildiu",
+    "etaboxam": "oo:Phytophthora, Pythium",
+    "kasugamicina": "as:Pyricularia;bac:Erwinia, Pseudomonas",
+    "estreptomicina": "bac:Erwinia, Pseudomonas",
+    "cimoxanil": "oo:Phytophthora, mildiu",
+    "propamocarb": "oo:Pythium, Phytophthora, mildiu",
+    "fluazinam": "oo:Phytophthora;de:Botrytis;as:Sclerotinia",
+    "acido oxolinico": "bac:Erwinia, Burkholderia",
+    "mandipropamid": "oo:Phytophthora, mildiu",
+    "dimetomorf": "oo:Phytophthora, mildiu",
+    "oxitetraciclina": "bac:Erwinia, Xanthomonas",
+    "fluopicolide": "oo:Phytophthora, mildiu",
+    "ametoctradin": "oo:Phytophthora, mildiu",
+    "oxatiapiprolin": "oo:Phytophthora, mildiu",
+    "metrafenona": "as:oídio",
+    "piriofenona": "as:oídio",
+    "ipflufenoquin": "de:Botrytis;as:oídio, sarna",
+    "hidroxido": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya;bac:Erwinia, Xanthomonas",
+    "oxicloruro": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya;bac:Erwinia, Xanthomonas",
+    "sulfato y gluconato de cobre": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya;bac:Erwinia, Xanthomonas",
+    "azufre": "oo:lancha, mildiu;de:manchas, Botrytis;as:oídio;ba:roya",
+    "mancozeb": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "propineb": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "metiram": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "thiram": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "zineb": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "captan": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "folpet": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "clorotalonil": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "guazatina": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "iminoctadina": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "ditianon": "oo:lancha, mildiu;de:manchas, Botrytis;as:antracnosis, Cercospora;ba:roya",
+    "extracto de lupino": "de:Botrytis;as:oídio",
+    "arbol de te": "de:Botrytis;as:oídio",
+    "bacillus subtilis": "de:Botrytis;as:oídio;bac:Erwinia, Xanthomonas",
+    "b. amyloliquefaciens": "de:Botrytis;as:oídio;bac:Erwinia, Xanthomonas",
+    "trichoderma": "oo:Pythium;de:Fusarium, Rhizoctonia;ba:Sclerotium",
+    "streptomyces": "oo:Pythium;de:Fusarium",
+    "acibenzolar-s-metil": "as:oídio;bac:Xanthomonas, Pseudomonas",
+    "fosetil aluminio": "oo:Phytophthora, mildiu",
+    "acido fosforoso": "oo:Phytophthora, mildiu",
+    "ciflufenamid": "as:oídio",
+    "dodina": "as:sarna, Cercospora"
+  };
   const PLAGAS_IA = {
     "carbaril": "mas:gusanos, escarabajos;chu:chinches, saltahojas",
     "metomil": "mas:gusanos;chu:pulgones, saltahojas;ras:trips",
@@ -259,10 +347,10 @@
   const claveN = (t) => String(t).replace(/\(.*?\)/g, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   const controlIA = (fam, n) => { const k = claveN(n);
     if (fam === "hrac") { const d = MALEZAS_IA[k]; return d ? { usos: d[0].split(" "), momento: d[1].split(" ") } : null; }
-    const d = PLAGAS_IA[k]; if (!d) return null;
+    const d = (fam === "frac" ? HONGOS_IA : PLAGAS_IA)[k]; if (!d) return null;
     const ej = d.split(";").map((p) => p.split(":")); return { usos: ej.map((p) => p[0]), ejemplos: Object.fromEntries(ej) }; };
   // el grupo controla lo que controlen sus ingredientes (para filtrar y buscar)
-  [["irac", IRAC], ["hrac", HRAC]].forEach(([fam, lista]) => lista.forEach((x) => {
+  [["frac", FRAC], ["irac", IRAC], ["hrac", HRAC]].forEach(([fam, lista]) => lista.forEach((x) => {
     const d = x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => controlIA(fam, n));
     if (d.every(Boolean)) x.usos = [...new Set(d.flatMap((y) => y.usos))];
   }));
