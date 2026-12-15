@@ -1402,7 +1402,7 @@
     const { recs, lista, pf, mf } = productosTec(r.clase.clase, gf, pr0), gr = gf.map(grupo);
     const claseTxt = r.clase.clase === "Bacteria" ? "Bacteria" : (plaga ? "Plaga " : "Hongo ") + (plaga ? r.clase.clase.toLowerCase() : r.clase.clase);
     return `<div class="card ficha-clase" style="gap:4px"><b>«${h(ter)}» · ${h(claseTxt)}</b><span class="mini">${h((pr0 && pr0.como_actua) || L.CLASES[r.clase.clase].resumen)}</span>
-        ${pr0 && pr0.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr0.ciclo)}</span>` : ""}<span class="mini">${h(L.CLASES[r.clase.clase].control)}</span></div>
+        ${pr0 && pr0.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr0.ciclo)}</span>` : ""}${L.CLASES[r.clase.clase].tipo === "enfermedad" ? "" : `<span class="mini">${h(L.CLASES[r.clase.clase].control)}</span>`}</div>
       ${tit(`Grupos químicos ${cod}, del más eficiente (1) al menos`)}${gr.slice(0, 5).join("")}${mas(gr, 5, "Ver más grupos")}
       ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${plaga ? "" : LEY_CUANDO}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
       ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
@@ -1476,7 +1476,7 @@
       const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
       const ico = tipos.find((t) => t[0] === est.clase);
       cabe = `<div class="card bp-ficha"><div>${IC[ico[3]] || ""}<b>${h(pr ? pr.nombre : escrito ? est.prob : ico[1] + " · " + ico[2])}</b></div>
-          <span class="mini">${h((pr && pr.como_actua) || info.resumen)}</span>${pr && pr.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr.ciclo)}</span>` : ""}<span class="mini">${h(info.control)}</span></div>`;
+          <span class="mini">${h((pr && pr.como_actua) || info.resumen)}</span>${pr && pr.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr.ciclo)}</span>` : ""}${info.tipo === "enfermedad" ? "" : `<span class="mini">${h(info.control)}</span>`}</div>`;
       res = `${tit("Grupos químicos " + cod + " sugeridos")}<span class="mini">Del más eficiente (1) al menos. Toca un grupo para ver el detalle.</span>
         ${plaga ? LEY_LLEGA : maleza ? "" : LEY_CUANDO}${tarjetas.slice(0, 5).join("")}${mas(tarjetas, 5, "Ver más grupos")}
         ${multi.length ? tit("Aparte: multisitios (rotación)") + multi.join("") : ""}
