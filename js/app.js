@@ -1102,10 +1102,6 @@
 
   // Explorador de grupos químicos FRAC · IRAC · HRAC (técnico)
   const grAbiertos = new Set();
-  const SINONIMOS = [[/pulg|mosca blanca|cochinilla|chinche|chicharr|psilido|chupador/, "chu"], [/trips/, "ras chu"], [/gusano|oruga|cogollero|barrenador|lepidopt|diabrotica|crisomel|mosca de|masticador/, "mas"],
-    [/avispa|muruja|raspador/, "ras mas"], [/minador/, "min"], [/acaro|arana|arañita/, "aca"], [/hormiga/, "hor"], [/nematod/, "nem"], [/lancha|phytophthora|pythium|mildiu|oomicet|mazorca negra/, "oo"],
-    [/mancha|antracnosis|alternaria|cercospora|botrytis|fusarium|rhizoctonia|sigatoka|deuteromic/, "de"], [/oidio|sarna|monilia|ascomic/, "as"], [/roya|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
-    [/hoja ancha/, "anc"], [/gramin|paja|zacate/, "gra"], [/cyperus|coquito|ciper/, "cyp"]];
   const usosDeProblema = (p) => { const c = sinTilde(p.clasificacion || ""), n = sinTilde(p.nombre);
     if (p.tipo === "enfermedad") return c.includes("amplio") ? ["oo", "de", "as", "ba"] : [["oomic", "oo"], ["deuter", "de"], ["ascomic", "as"], ["basidi", "ba"], ["bacter", "bac"]].filter(([k]) => c.includes(k)).map((x) => x[1]);
     if (/trips/.test(n)) return ["chu", "ras"]; if (/acaro/.test(n)) return ["aca"]; if (/nemat/.test(n)) return ["nem"]; if (/hormiga/.test(n)) return ["hor"];
@@ -1255,8 +1251,7 @@
     pintar(`${barra("Grupos químicos", "Ingredientes activos y modo de acción", "#/consultas")}
       <main class="cont op2-cont">
         <div class="gr-fam" role="group" aria-label="Familia">${G.familias.map((f) => `<button type="button" data-fam="${f.id}" class="${f.id === fam.id ? "sel" : ""}" aria-pressed="${f.id === fam.id}">${icoFam[f.id]}<b>${f.titulo}</b><small>${f.sub}</small></button>`).join("")}</div>
-        <input id="grTxt" class="op2-input" type="search" autocomplete="off" placeholder="Código, I.A., plaga, enfermedad…" value="${h(est.txt)}">
-        ${fam.id === "frac" ? `<div class="bp-clases" role="group" aria-label="Grupo de enfermedad">${TIPOS_BUSCA.enfermedad.map(([k, t, sm, i]) => `<button type="button" data-gcl="${h(k)}">${IC[i] || ""}<b>${t}</b><small>${sm}</small></button>`).join("")}</div><div id="grClase"></div>` : ""}
+        <input id="grTxt" class="op2-input" type="search" autocomplete="off" placeholder="Código, grupo o ingrediente activo…" value="${h(est.txt)}">
         <label class="campo">¿Qué quieres controlar?<select id="grUso">${opt("", "Todo", est.uso)}<optgroup label="Por tipo">${fam.usos.map(([k, t]) => opt(k, t, est.uso)).join("")}</optgroup>${probs.length ? `<optgroup label="Problema del manual">${probs.map((p) => opt("p:" + p.id, p.nombre, est.uso)).join("")}</optgroup>` : ""}</select></label>
         <div class="grid2">${EJES[fam.id].map(([tit, ops], k) => `<label class="campo">${tit}<select id="grMov${k ? "2" : ""}">${opt("", "Todos", k ? est.mov2 : est.mov)}${ops.map((m) => opt(m, nomMov(m), k ? est.mov2 : est.mov)).join("")}</select></label>`).join("")}</div>
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
@@ -1271,10 +1266,8 @@
       // al escribir se busca en FRAC, IRAC y HRAC a la vez (salvo que después se elija un filtro)
       const global = !!t && !est.uso && !est.mov && !est.mov2;
       const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: "", cod: t } : null) : null;
-      const sin = t.length >= 4 ? [...new Set(SINONIMOS.filter(([re]) => re.test(t)).flatMap((x) => x[1].split(" ")))] : [];
       const propio = (f, x) => { if (!t) return true;
         if (cb) { const c = normCod(f.id, x.cod); if (cb.fam && cb.fam !== f.id) return false; if (!cb.cod) return true; const b = cb.fam ? cb : { fam: f.id, cod: normCod(f.id, cb.cod) }; return c === b.cod || coincideCod(c, b); }
-        if (sin.length) return x.usos.some((u) => sin.includes(u));
         return sinTilde([x.cod, x.nombre, x.sitio, x.ia, x.mov.map((m) => G.mov[m]).join(" "), prodGrupo(f.id, x.cod).map((p) => p.nombre).join(" ")].join(" ")).includes(t); };
       // ingrediente escrito como en el producto: en las mezclas se toma solo el grupo que corresponde a ese ingrediente
       const porIngrediente = (f, x) => prodGrupo(f.id, x.cod).some((p) => { const ias = String(p.ingrediente_activo || "").split("+"), cods = codigosProd(p), c = normCod(f.id, x.cod);
@@ -1284,18 +1277,13 @@
       const coincide = (f, x) => (hayPropio ? propio(f, x) : porIngrediente(f, x));
       // enfermedades: los mismos grupos y el mismo orden que la clasificación de «Buscar problema»
       const codigos = (gs) => gs.map((g) => { const d = fichaDeGrupo(g); return d && d.f.id === "frac" ? d.x.cod : null; }).filter(Boolean);
-      const escrito = !est.uso && t && !cb && (global || fam.id === "frac") ? L.claseDeBusqueda(est.txt) : null;
-      const deTexto = escrito && L.CLASES[escrito.clase].tipo === "enfermedad" ? escrito : null;
-      const porClase = fam.id === "frac" && prob ? codigos(L.gruposDelProblema(conClase(prob))) : deTexto ? codigos(deTexto.grupos) : null;
-      const clase = prob && fam.id === "frac" ? clasesProblema(prob)[0] : deTexto ? deTexto.clase : fam.id === "frac" ? (TIPOS_BUSCA.enfermedad.find(([k]) => USO_CLASE[k][0] === est.uso) || [])[0] : null;
+      const porClase = fam.id === "frac" && prob ? codigos(L.gruposDelProblema(conClase(prob))) : null;
+      const clase = prob && fam.id === "frac" ? clasesProblema(prob)[0] : fam.id === "frac" ? (TIPOS_BUSCA.enfermedad.find(([k]) => USO_CLASE[k][0] === est.uso) || [])[0] : null;
       const orden = porClase || (clase ? codigos(L.CLASES[clase].grupos) : []);
       const conMulti = clase !== "Bacteria";
-      let lista = (deTexto ? G.familias.filter((f) => f.id === "frac") : fams).flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u)) || (f.id === "frac" && orden.includes(x.cod)))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
+      let lista = fams.flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u)) || (f.id === "frac" && orden.includes(x.cod)))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
       const pos = (x) => { const i = orden.indexOf(x.f.id === "frac" ? x.x.cod : ""); return i < 0 ? 999 : i; };
       if (orden.length) lista = lista.slice().sort((a, b) => pos(a) - pos(b));
-      $$("[data-gcl]").forEach((b) => { const s = b.dataset.gcl === clase; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
-      const info = clase && L.CLASES[clase];
-      if ($("#grClase")) $("#grClase").innerHTML = info ? `<div class="card ficha-clase" style="gap:6px"><span class="mini">${h(info.resumen)}</span>${info.especiales && !prob && !deTexto ? `<span class="mini">${h(info.especiales)}</span>` : ""}</div>` : "";
       const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
       $$("[data-fam]").forEach((b) => { const s = !global && b.dataset.fam === fam.id; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
       $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "");
@@ -1306,7 +1294,6 @@
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vGrupos(); window.scrollTo(0, y); };
     $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "", mov2: "", txt: "" })));
     $("#grUso").addEventListener("change", (e) => re({ uso: e.target.value }));
-    $$("[data-gcl]").forEach((b) => b.addEventListener("click", () => { const u = USO_CLASE[b.dataset.gcl][0]; re({ uso: est.uso === u ? "" : u, txt: "" }); }));
     $("#grMov").addEventListener("change", (e) => re({ mov: e.target.value }));
     $("#grMov2").addEventListener("change", (e) => re({ mov2: e.target.value }));
     $("#grSolo").addEventListener("change", (e) => re({ solo: e.target.checked }));
