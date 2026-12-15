@@ -213,7 +213,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["visitas", "Solicitudes de visita"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -222,7 +222,7 @@
   function marco(seccion, contenido) {
     $("#adm").innerHTML = `<div class="adm">
       <nav class="adm-nav" aria-label="Secciones"><h1 style="display:flex;align-items:center;gap:10px"><img src="icons/logo-admin.png" alt="" width="36" height="36" style="border-radius:9px;flex-shrink:0">${h(NOMBRE)} · Admin</h1>
-        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
+        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : k === "visitas" ? (DB.solicitudes_visita || []).filter((x) => x.estado === "pendiente").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
         <div class="pie"><span>${h(usuario && usuario.email)}${A.modoDemo ? " · modo demo" : ""}</span><a href="index.html" style="padding:0;min-height:0;color:#DCE7F1">Abrir la app del agricultor →</a><button id="salir">Cerrar sesión</button></div>
       </nav>
       <main class="adm-main">${contenido}</main></div>`;
@@ -633,6 +633,33 @@
         store.set("cambios", true); toast("Reglas guardadas. Toca «Publicar a la app» para que lleguen a los celulares."); vReglas(); } catch (e) { toast(e.message); } });
   }
   // recetas descargadas o compartidas por agricultores y técnicos, y ranking de productos más recetados
+  // solicitudes de visita técnica de los agricultores: solo las ve el administrador; las asigna a un técnico o las coordina él mismo
+  async function vVisitas(q) {
+    if (!DB.agricultores) { marco("visitas", `<div class="mini">Cargando…</div>`); try { await cargarSeguimiento(); } catch (e) { DB.agricultores = []; } }
+    if (!DB.solicitudes_visita) { try { DB.solicitudes_visita = await A.listar("solicitudes_visita"); } catch (e) { DB.solicitudes_visita = []; } }
+    const est = q.e || "abiertas", ags = Object.fromEntries((DB.agricultores || []).map((a) => [a.id, a])), tecs = (DB.agricultores || []).filter((a) => a.rol === "tecnico" && a.activo !== false);
+    const abierta = (x) => x.estado !== "atendida", lista = DB.solicitudes_visita.filter((x) => est === "todas" || (est === "atendidas" ? x.estado === "atendida" : abierta(x))).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    const fecha = (t) => { try { return new Date(t).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return t || ""; } };
+    const wa = (t) => { let n = String(t || "").replace(/\D/g, ""); if (n.startsWith("0")) n = "593" + n.slice(1); return n.length >= 11 ? n : ""; };
+    const PILL = { pendiente: ["ambar", "Pendiente"], asignada: ["azul", "Asignada a técnico"], coordinando: ["azul", "La coordino yo"], atendida: ["verde", "Atendida"] };
+    const resumen = (x, a) => "Solicitud de visita técnica: " + (a ? a.nombres + ", " : "") + [x.cultivo, x.lote_nombre].filter(Boolean).join(" · ") + ". Ubicación: " + [x.sector, x.parroquia, x.canton, x.provincia].filter(Boolean).join(", ") + "." + (x.motivo ? " Motivo: " + x.motivo + "." : "") + (x.latitud ? " Mapa: https://www.google.com/maps?q=" + x.latitud + "," + x.longitud : "") + (a && a.telefono ? " Tel.: " + a.telefono : "");
+    marco("visitas", `
+      <div class="adm-cab"><div><h2>Solicitudes de visita</h2><div class="mini" style="margin-top:4px">Las pide el agricultor desde «Mi finca». Solo tú las ves: puedes pasarlas a un técnico o coordinarlas tú mismo · ${lista.length} ${est === "atendidas" ? "atendidas" : est === "todas" ? "en total" : "abiertas"}</div></div><div class="botones"><button class="btn sec" id="recargar">Actualizar</button></div></div>
+      <div class="adm-filtros"><label class="campo">Mostrar<select id="vsE">${[["abiertas", "Abiertas"], ["atendidas", "Atendidas"], ["todas", "Todas"]].map(([v, t]) => `<option value="${v}" ${v === est ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      ${lista.map((x) => { const a = ags[x.agricultor_id] || {}, t = ags[x.tecnico_id], p = PILL[x.estado] || PILL.pendiente, w = wa(a.telefono), ub = [x.sector, x.parroquia, x.canton, x.provincia].filter(Boolean).join(", ");
+        return `<div class="card" style="gap:8px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(a.nombres || "Agricultor")}</b><span class="pill ${p[0]}">${p[1]}${x.estado === "asignada" && t ? " · " + h(t.nombres) : ""}</span></div>
+          <span class="mini">${h(fecha(x.creado))} · ${h(a.telefono || "")} · ${h([x.cultivo, x.lote_nombre].filter(Boolean).join(" · "))}</span><span>${h(ub)}</span>${x.motivo ? `<span class="mini">Motivo: ${h(x.motivo)}</span>` : ""}
+          <div class="acciones">${w ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent("Hola " + String(a.nombres || "").split(" ")[0] + ", recibí su solicitud de visita técnica. ¿Qué día le conviene que lo visite?")}">WhatsApp al agricultor</a>` : ""}${x.latitud ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${h(x.latitud)},${h(x.longitud)}">Ver ubicación</a>` : ""}</div>
+          ${x.estado === "atendida" ? "" : `<div class="acciones" style="align-items:flex-end"><label class="campo" style="min-width:200px">Pasar a un técnico<select data-tec="${h(x.id)}"><option value="">Elige un técnico…</option>${tecs.map((g) => `<option value="${h(g.id)}" ${g.id === x.tecnico_id ? "selected" : ""}>${h(g.nombres)}${g.institucion ? " · " + h(g.institucion) : ""}</option>`).join("")}</select></label>
+            <button class="btn chico" data-asignar="${h(x.id)}">Asignar</button>${x.estado === "asignada" && t && wa(t.telefono) ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://wa.me/${wa(t.telefono)}?text=${encodeURIComponent("Hola " + String(t.nombres || "").split(" ")[0] + ", te asigno esta visita. " + resumen(x, a))}">Avisar al técnico</a>` : ""}
+            ${x.estado === "coordinando" ? "" : `<button class="btn sec chico" data-yo="${h(x.id)}">La coordino yo</button>`}<button class="btn sec chico" data-ok="${h(x.id)}">Marcar atendida</button></div>`}</div>`; }).join("") || `<div class="vacio">No hay solicitudes ${est === "atendidas" ? "atendidas" : "abiertas"}.</div>`}`);
+    const cambiar = async (id, cambios, msg) => { try { await A.actualizarSolicitud(id, cambios); DB.solicitudes_visita = await A.listar("solicitudes_visita"); router(); toast(msg); } catch (e) { toast("No se pudo guardar: " + (e.message || e)); } };
+    $("#recargar").addEventListener("click", async () => { try { await cargarSeguimiento(); DB.solicitudes_visita = await A.listar("solicitudes_visita"); } catch (e) {} router(); toast("Datos actualizados"); });
+    $("#vsE").addEventListener("change", (e) => { location.hash = "#visitas?e=" + e.target.value; });
+    $$("[data-asignar]").forEach((b) => b.addEventListener("click", () => { const tid = $(`[data-tec="${b.dataset.asignar}"]`).value; if (!tid) { toast("Elige un técnico"); return; } cambiar(b.dataset.asignar, { tecnico_id: tid, estado: "asignada", asignado: new Date().toISOString() }, "Visita asignada al técnico"); }));
+    $$("[data-yo]").forEach((b) => b.addEventListener("click", () => cambiar(b.dataset.yo, { tecnico_id: null, estado: "coordinando" }, "Quedó contigo")));
+    $$("[data-ok]").forEach((b) => b.addEventListener("click", () => cambiar(b.dataset.ok, { estado: "atendida", atendido: new Date().toISOString() }, "Marcada como atendida")));
+  }
   async function vRecetas(q) {
     if (!DB.recetas_log) { marco("recetas", `<div class="mini">Cargando recetas…</div>`); try { DB.recetas_log = await A.listar("recetas_log"); } catch (e) { DB.recetas_log = []; } }
     const dias = Number(q.d || 0), desde = dias ? Date.now() - dias * 864e5 : 0, rol = q.rol || "";
@@ -759,6 +786,7 @@
     if (k === "ajustes") return vAjustes();
     if (k === "agricultores") return vAgricultores(q);
     if (k === "recetas") return vRecetas(q);
+    if (k === "visitas") return vVisitas(q);
     if (k === "reglas") return vReglas();
     return vResumen();
   }

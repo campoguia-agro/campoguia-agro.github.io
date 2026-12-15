@@ -488,6 +488,7 @@
     async publicar() { return rpc("publicar_catalogo", {}); },
     async versionPublicada() { return Supa.versionCatalogo(); },
     async actualizarAgricultor(id, cambios) { const { error: e } = await cliente().from("agricultores").update(cambios).eq("id", id); if (e) throw error(e); },
+    async actualizarSolicitud(id, cambios) { const { error: e } = await cliente().from("solicitudes_visita").update(cambios).eq("id", id); if (e) throw error(e); },
     // genera una clave temporal de 6 dígitos (vale 7 días); la persona debe cambiarla al ingresar
     async restablecerClave(id) { return rpc("admin_restablecer_clave", { p_agricultor: id }); },
     // fotos del manual: se guardan en la carpeta pública «fotos» de Supabase Storage
@@ -508,6 +509,7 @@
     async listar(t) {
       if (["agricultores", "lotes", "registros"].includes(t)) return demoDB()[t];
       if (t === "recetas_log") return Store.get("demo_recetas", []);
+      if (t === "solicitudes_visita") return Store.get("demo_visitas", []).map((x) => Object.assign({ agricultor_id: "demo" }, x));
       if (t === "otros_productos") return Store.get("demo_otros", []);
       const b = await borradorDemo();
       if (t === "ajustes") return Object.entries(b.ajustes || {}).map(([clave, valor]) => ({ clave, valor }));
@@ -538,6 +540,7 @@
       Store.set("demo_publicado", pub); return v;
     },
     async versionPublicada() { return Demo.versionCatalogo(); },
+    async actualizarSolicitud(id, cambios) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, cambios) : x)); },
     async actualizarAgricultor(id, cambios) { const db = demoDB(); const a = db.agricultores.find((x) => x.id === id); if (a) Object.assign(a, cambios); demoSave(db); },
     async restablecerClave(id) { const db = demoDB(), a = db.agricultores.find((x) => x.id === id); if (!a) throw new Error("No encontramos esa cuenta."); const t = String(Math.floor(100000 + Math.random() * 900000)); a.clave_demo = t; a.clave_temporal = true; demoSave(db); return t; },
   };
