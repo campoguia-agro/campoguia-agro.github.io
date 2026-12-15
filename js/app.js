@@ -4103,7 +4103,7 @@
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}${todos ? " · " + h(a.lote) : ""}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
         ${!todos ? `<div class="ag-grid">${c ? tileAg("#/cultivo/" + h(c.id), Iconos.manual, "Manual del cultivo", "") : ""}${tileAg("#/lote/" + h(l.id) + "?v=editar", Iconos.finca, "Editar lote", "")}</div>
         <div class="card clima" id="climaBox"></div>
-        <a class="btn sec op2-grande" href="#/visita?lote=${h(l.id)}">${ic.pin || ic.mas}Solicitar visita técnica</a>` : `<a class="btn sec op2-grande" href="#/visita">${ic.pin || ic.mas}Solicitar visita técnica</a>`}
+        <a class="btn sec op2-grande" href="#/solicitar-visita?lote=${h(l.id)}">${ic.pin || ic.mas}Solicitar visita técnica</a>` : `<a class="btn sec op2-grande" href="#/solicitar-visita">${ic.pin || ic.mas}Solicitar visita técnica</a>`}
         <div class="op2-sec"><span>Próximas actividades</span>${prox.length && !todos ? `<a href="#/lote/${h(l.id)}?v=prox">Ver todas</a>` : ""}</div>
         <div class="op2-lista">${prox.slice(0, 3).map(({ r, dias, cada }) => `<a class="op2-item" href="#/lote/${h(r.lote_id)}?v=prox"><span class="op2-num ag">${Iconos.actividad(r.actividad)}</span><div class="tx"><b>${h(r.actividad)}${L.grupoActividad(r.actividad) === "labor" && r.producto_nombre ? " · " + h(r.producto_nombre) : ""}</b><span>${todos ? h(nomL(r.lote_id)) + " · " : ""}${h(fechaCorta(r.proxima_fecha))}${cada > 0 ? " · cada " + cada + " días" : ""}</span></div><span class="pill ${dias < 0 ? "claro-ambar" : dias === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${dias < 0 ? "atrasada " + -dias + (dias === -1 ? " día" : " días") : dias === 0 ? "hoy" : "en " + dias + (dias === 1 ? " día" : " días")}</span></a>`).join("") || `<div class="vacio">Sin actividades programadas. Marca «Recordarme la próxima» al anotar una actividad.</div>`}</div>
         <div class="op2-sec"><span>Últimos registros</span>${grupos.length ? (todos ? `<a href="#/cuentas">Ver cuentas</a>` : `<a href="#/lote/${h(l.id)}">Ver todo y costos</a>`) : ""}</div>
@@ -4141,7 +4141,7 @@
     } catch (e) { if (!igual) { const b = document.getElementById("climaBox"); if (b) b.innerHTML = `<b>Clima de la semana</b><span class="mini">No se pudo cargar. Se mostrará cuando abras la app con señal.</span>`; } }
   }
   // Solicitar visita técnica (agricultor): se guarda en la base para que el técnico la vea y se abre WhatsApp al asesor con los datos
-  function vVisita(q) {
+  function vSolicitarVisita(q) {
     const lotes = D.lotes(), l = lotes.find((x) => String(x.id) === String(q.lote)) || lotes[0] || null, ult = S.get("visita_ult", {}), per = D.sesion.perfil || {};
     const c = l && (cultLote(l) || ""), gps = !!(l && l.latitud && l.longitud);
     pintar(`${cabAg("Solicitar visita", "Un asesor técnico te visita", "")}
@@ -4893,7 +4893,7 @@
       case "cosecha": return esTecnico() ? vNoEncontrado() : vCosecha(q);
       case "agricultores": return esTecnico() ? vAgricultores(q) : vNoEncontrado();
       case "agricultor": return esTecnico() ? vAgricultor(q) : vNoEncontrado();
-      case "visita": return esTecnico() ? vNoEncontrado() : vVisita(q);
+      case "solicitar-visita": return esTecnico() ? vNoEncontrado() : vSolicitarVisita(q);
       case "agenda": return esTecnico() ? vAgenda() : vNoEncontrado();
       case "agendar": return esTecnico() ? vAgendar(q) : vNoEncontrado();
       case "consultas": return esTecnico() ? vConsultas() : vNoEncontrado();
