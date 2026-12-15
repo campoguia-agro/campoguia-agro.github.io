@@ -25,6 +25,9 @@
   let I = null;
   function indexar() {
     const c = D.catalogo || {};
+    // clasificación práctica de hongos (manchas foliares, oídios o polvos…) sobre los problemas ya guardados
+    (c.problemas || []).forEach((p) => { const k = L.clasePractica(p);
+      if (k && k !== p.clasificacion) { p.clasificacion = k; if (p.como_actua) p.como_actua = p.como_actua.replace(/es un Ascomiceto/, k === "Deuteromiceto" ? "se maneja como mancha foliar (Deuteromiceto) y" : "es un Ascomiceto"); } });
     // reglas de fertilización editadas por el admin (si no hay, quedan las de la app)
     try { const cfg = aj("reglas_fert", null); if (cfg) L.configurarReglas(typeof cfg === "string" ? JSON.parse(cfg) : cfg); } catch (er) { /* reglas mal formadas: se usan las de la app */ }
     const by = (arr, k) => { const m = {}; (arr || []).forEach((x) => { (m[x[k]] = m[x[k]] || []).push(x); }); return m; };
@@ -1101,7 +1104,7 @@
   const grAbiertos = new Set();
   const SINONIMOS = [[/pulg|mosca blanca|cochinilla|chinche|chicharr|psilido|chupador/, "chu"], [/trips/, "ras chu"], [/gusano|oruga|cogollero|barrenador|lepidopt|diabrotica|crisomel|mosca de|masticador/, "mas"],
     [/avispa|muruja|raspador/, "ras mas"], [/minador/, "min"], [/acaro|arana|arañita/, "aca"], [/hormiga/, "hor"], [/nematod/, "nem"], [/lancha|phytophthora|pythium|mildiu|oomicet|mazorca negra/, "oo"],
-    [/mancha|botrytis|fusarium|rhizoctonia|deuteromic/, "de"], [/oidio|sarna|antracnosis|alternaria|cercospora|sigatoka|ascomic/, "as"], [/roya|monilia|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
+    [/mancha|antracnosis|alternaria|cercospora|botrytis|fusarium|rhizoctonia|deuteromic/, "de"], [/oidio|sarna|sigatoka|monilia|ascomic/, "as"], [/roya|escoba|basidiomic/, "ba"], [/bacteri|erwinia/, "bac"],
     [/hoja ancha/, "anc"], [/gramin|paja|zacate/, "gra"], [/cyperus|coquito|ciper/, "cyp"]];
   const usosDeProblema = (p) => { const c = sinTilde(p.clasificacion || ""), n = sinTilde(p.nombre);
     if (p.tipo === "enfermedad") return c.includes("amplio") ? ["oo", "de", "as", "ba"] : [["oomic", "oo"], ["deuter", "de"], ["ascomic", "as"], ["basidi", "ba"], ["bacter", "bac"]].filter(([k]) => c.includes(k)).map((x) => x[1]);
@@ -1415,7 +1418,7 @@
     plaga: [["Masticador", "Masticador", "gusanos, hormigas", "masticador"], ["Masticador-lamedor", "Masticador-lamedor", "avispas, trips", "lamedor"],
       ["Picador-chupador", "Picador-chupador", "pulgones, chinches", "chupador"], ["Picador-chupador (quelíceros)", "Quelíceros", "ácaros", "acaro"],
       ["Picador-chupador (estilete)", "Estilete", "nematodos", "nematodo"], ["Raspador (rádula)", "Rádula", "babosas, caracoles", "babosa"]],
-    enfermedad: [["Oomiceto", "Lanchas", "Oomicetos", "lancha"], ["Deuteromiceto", "Manchas", "Deuteromicetos", "mancha"], ["Ascomiceto", "Oídios", "Ascomicetos", "oidio"],
+    enfermedad: [["Oomiceto", "Lanchas", "Oomicetos", "lancha"], ["Deuteromiceto", "Manchas foliares", "Deuteromicetos", "mancha"], ["Ascomiceto", "Oídios o polvos", "Ascomicetos", "oidio"],
       ["Basidiomiceto", "Royas", "Basidiomicetos", "roya"], ["Bacteria", "Bacterias", "no son hongos", "bacteria"]],
     maleza: [["Hoja ancha", "Hoja ancha", "dicotiledóneas", "ancha"], ["Gramíneas", "Gramíneas", "pastos", "pasto"], ["No selectivo (control total)", "No selectivo", "control total", "total"]],
   };
@@ -1734,7 +1737,7 @@
     "Picador-chupador (estilete)": "nematodos de la raíz", "Raspador (rádula)": "babosas y caracoles" };
   const HONGO_TEC = { Oomiceto: "Oomicetos", Ascomiceto: "Ascomicetos", Deuteromiceto: "Deuteromicetos", Basidiomiceto: "Basidiomicetos", Bacteria: "Bacterias" };
   // similitudes del asesor: ascomicetos = oídios y sarnas; oomicetos = lanchas; deuteromicetos = manchas foliares; basidiomicetos = royas
-  const HONGO_AGR = { Oomiceto: "lanchas", Ascomiceto: "oídios y sarnas", Deuteromiceto: "manchas de las hojas", Basidiomiceto: "royas", Bacteria: "bacterias" };
+  const HONGO_AGR = { Oomiceto: "lanchas", Ascomiceto: "oídios y polvos", Deuteromiceto: "manchas foliares", Basidiomiceto: "royas", Bacteria: "bacterias" };
   const MALEZA_TEC = { "No selectivo (control total)": "No selectivo (control total)", "Hoja ancha": "Hoja ancha", "Gramíneas": "Gramíneas" };
   const MALEZA_AGR = { "No selectivo (control total)": "toda la hierba que toca: se aplica dirigido, sin mojar el cultivo", "Hoja ancha": "malezas de hoja ancha", "Gramíneas": "pastos y gramas (hoja angosta)" };
   const QUE_ES = [

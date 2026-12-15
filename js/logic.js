@@ -474,25 +474,25 @@
       control: "Los insecticidas comunes no funcionan: se usan cebos molusquicidas.",
       grupos: [G(null, "Metaldehído", /metaldeh/), G(null, "Fosfato férrico", /fosfato ferric|ferric phosph/), G(null, "Carbamatos molusquicidas (metiocarb)", /metiocarb|methiocarb/), G("IRAC 14", "Nereistoxinas (tiociclam, efecto de contacto)")] },
 
-    "Oomiceto": { tipo: "enfermedad", resumen: "Pseudohongo de agua: pared de celulosa, sin ergosterol; se dispersa con zoosporas que nadan en el agua.",
+    "Oomiceto": { tipo: "enfermedad", resumen: "Lanchas: manchas negras irregulares, sin forma definida, con moho blanquecino en los bordes. Son falsos hongos (oomicetos), sin quitina en la pared.",
       control: "Metalaxil (fenilamidas) tiene excelente actividad; fosfonatos (fosetil-Al), carbamatos (propamocarb) y cimoxanil son específicos para oomicetos; las estrobilurinas tienen buena actividad. Los inhibidores del ergosterol (triazoles, FRAC 3), los bencimidazoles (FRAC 1) y la mayoría de carboxamidas (FRAC 7) no lo controlan, porque el oomiceto no tiene ergosterol.",
       grupos: [G("FRAC 4", "Fenilamidas (metalaxil)"), G("FRAC 40", "Amidas CAA (dimetomorf, mandipropamid)"), G("FRAC 49", "Oxatiapiprolina"),
         G("FRAC 27", "Cianoacetamida-oximas (cimoxanil)"), G("FRAC P07", "Fosfonatos (fosetil-Al), sistemia hacia la raíz"), G("FRAC 28", "Carbamatos (propamocarb)"),
         G("FRAC 43", "Benzamidas (fluopicolide)"), G("FRAC 21", "QiI (ciazofamida)"),
         G("FRAC 45", "QoSI (ametoctradina)"), G("FRAC 11", "Estrobilurinas (azoxistrobina, piraclostrobina)"), G("FRAC 29", "Fluazinam"),
         G(null, "Etridiazol (FRAC 14, al suelo)", /etridiaz/)] },
-    "Ascomiceto": { tipo: "enfermedad", resumen: "Hongo verdadero con esporas sexuales en ascas; pared de quitina con ergosterol.",
+    "Ascomiceto": { tipo: "enfermedad", resumen: "Oídios o polvos: afectaciones con moho o polvo blanco visible (oídios, monilia).",
       control: "Los inhibidores del ergosterol (triazoles, FRAC 3) tienen excelente actividad y acción curativa hasta unos 4 días después de la infección; las estrobilurinas y los bencimidazoles también son eficientes. Los multisitio (mancozeb, clorotalonil, captan, cobre) protegen antes de la infección. Rota modos de acción para evitar resistencia.",
       grupos: [G("FRAC 3", "Triazoles (difenoconazol, propiconazol, tebuconazol)"), G("FRAC 11", "Estrobilurinas"), G("FRAC 7", "Carboxamidas SDHI (boscalid, fluxapiroxad)"),
         G("FRAC 1", "Bencimidazoles (tiabendazol, carbendazim)"), G("FRAC 9", "Anilinopirimidinas (ciprodinil)"), G("FRAC 12", "Fenilpirroles (fludioxonil)"),
         G("FRAC 5", "Aminas (spiroxamina, fenpropidin)"), G("FRAC 2", "Dicarboximidas (iprodiona)"), G("FRAC 17", "Hidroxianilidas (fenhexamida)"), G("FRAC 29", "Fluazinam"),
         G("FRAC BM02", "Biológicos (Bacillus subtilis)")] },
-    "Deuteromiceto": { tipo: "enfermedad", resumen: "Grupo que se mantiene en la clasificación antigua para Botrytis, Fusarium y Rhizoctonia: hongos especiales que se controlan solo con determinados ingredientes activos.",
-      control: "Botrytis: fenhexamida, ciprodinil, fludioxonil, iprodiona, boscalid. Fusarium: tiabendazol o carbendazim y fludioxonil. Rhizoctonia: PCNB, carboxin o flutolanil y azoxistrobina. Los bencimidazoles son eficientes para deuteromicetos, pero generan resistencia: rota grupos, sobre todo con Botrytis.",
-      grupos: [G("FRAC 1", "Bencimidazoles (tiabendazol, carbendazim)"), G("FRAC 7", "Carboxamidas SDHI (boscalid, fluopyram, carboxin, flutolanil)"), G("FRAC 12", "Fenilpirroles (fludioxonil)"),
+    "Deuteromiceto": { tipo: "enfermedad", resumen: "Manchas foliares: secas, ovaladas o redondas, a veces con anillos concéntricos (tiro al blanco) y sin moho blanco (Alternaria, antracnosis, Cercospora, Septoria). Incluye Botrytis, Fusarium y Rhizoctonia. Clasificación práctica para escoger fungicidas; taxonómicamente la mayoría son ascomicetos.",
+      control: "Manchas foliares: triazoles y estrobilurinas, con multisitio para rotar; no usar bencimidazoles en antracnosis ni Alternaria. Botrytis: fenhexamida, ciprodinil, fludioxonil, iprodiona, boscalid. Fusarium: tiabendazol o carbendazim y fludioxonil. Rhizoctonia: PCNB, carboxin o flutolanil y azoxistrobina. Los bencimidazoles son eficientes para deuteromicetos, pero generan resistencia: rota grupos, sobre todo con Botrytis.",
+      grupos: [G("FRAC 3", "Triazoles (difenoconazol, propiconazol, tebuconazol)"), G("FRAC 1", "Bencimidazoles (tiabendazol, carbendazim)"), G("FRAC 7", "Carboxamidas SDHI (boscalid, fluopyram, carboxin, flutolanil)"), G("FRAC 12", "Fenilpirroles (fludioxonil)"),
         G("FRAC 9", "Anilinopirimidinas (ciprodinil, pirimetanil)"), G("FRAC 17", "Hidroxianilidas (fenhexamida)"),
         G("FRAC 2", "Dicarboximidas (iprodiona)"), G(null, "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", /pentacloronitro|quintoceno|pcnb/), G("FRAC 11", "Estrobilurinas (azoxistrobina)"), G("FRAC 29", "Fluazinam"), G("FRAC 24", "Kasugamicina (con cobre)"), G("FRAC BM02", "Biológicos (Bacillus subtilis)")] },
-    "Basidiomiceto": { tipo: "enfermedad", resumen: "Hongo verdadero con esporas sexuales en basidios (como royas, Moniliophthora y Sclerotium).",
+    "Basidiomiceto": { tipo: "enfermedad", resumen: "Hongo verdadero con esporas sexuales en basidios (como royas, carbones y Sclerotium).",
       control: "Estrobilurinas e inhibidores del ergosterol (triazoles) son los sistémicos más activos; las carboxamidas (carboxin, oxicarboxin) son selectivas para basidiomicetos como royas y carbones. Los cobres y el clorotalonil protegen la mazorca o el tejido antes de la infección. Los bencimidazoles no son eficientes en esta clase.",
       grupos: [G("FRAC 11", "Estrobilurinas (azoxistrobina, piraclostrobina)"), G("FRAC 3", "Triazoles (tebuconazol, propiconazol, difenoconazol)"), G("FRAC 7", "Carboxamidas SDHI (carboxin, flutolanil)"), G(null, "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", /pentacloronitro|quintoceno|pcnb/)] },
     "Bacteria": { tipo: "enfermedad", resumen: "No es un hongo: es una bacteria que entra por heridas y aberturas y se multiplica con humedad y calor.",
@@ -515,14 +515,19 @@
   // "Oomiceto + Deuteromiceto" → varias clases. Taxonomía actual; Botrytis, Fusarium y Rhizoctonia se mantienen como Deuteromicetos
   // ---------------- búsqueda por plaga, enfermedad o clase de hongo en el portafolio: qué clase es y en qué orden de
   // eficiencia van los grupos. "orden" (opcional) reemplaza el orden de la clase para plagas muy específicas.
+  // manchas foliares y afectaciones secas: se tratan con los mismos grupos que antes (triazoles, estrobilurinas…)
+  const MANCHAS = ["FRAC 3", "FRAC 11", "FRAC 7", "FRAC 1", "FRAC 9", "FRAC 12", "FRAC 2", "FRAC 29", "FRAC BM02"];
   const BUSCA_CLASE = [
     // enfermedades: géneros, especies y nombres comunes → clase del aplicativo (Botrytis, Fusarium y Rhizoctonia como Deuteromicetos)
     { re: /\boomicet|\boomycet|pseudohongo|phytophthora|pythium|peronospora|plasmopara|bremia|pseudoperonospora|albugo|mildiu velloso|mildeo velloso|mazorca negra|pudricion parda|lancha|tizon tardio|gota\b|damping|mal del talluelo/, clase: "Oomiceto" },
-    { re: /botrytis|moho gris/, clase: "Deuteromiceto", orden: ["FRAC 9", "FRAC 12", "FRAC 17", "FRAC 7", "FRAC 2", "FRAC 11", "FRAC 1"] },
-    { re: /rhizoctonia|thanatephorus/, clase: "Deuteromiceto", orden: ["Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", "FRAC 7", "FRAC 11", "FRAC 12", "FRAC 1"] },
-    { re: /deuteromicet|deuteromycet|deutero|imperfect|fusarium|fusariosis|punto rojo|mal de panama|marchitez vascular|pudricion basal|pie negro/, clase: "Deuteromiceto" },
-    { re: /basidiomicet|basidiomycet|basidio|monilia|moniliophthora|moniliasis|escoba de bruja|roya|hemileia|puccinia|uromyces|ustilago|carbon\b|sclerotium|athelia|ceratobasidium|mal de hilachas|marasmius|crinipellis|corticium|mal rosado/, clase: "Basidiomiceto" },
-    { re: /ascomicet|ascomycet|antracnosis|phyllachora|mancha de asfalto|exserohilum|turcicum|tizon foliar|cladosporium|stenocarpella|curvularia|colletotrichum|glomerella|alternaria|oidio|oidium|erysiphe|cenicilla|mildiu polvoso|sigatoka|mycosphaerella|pseudocercospora|cercospora|ojo de pollo|mancha foliar|lasiodiplodia|botryodiplodia|botryosphaeria|neofusicoccum|ascochyta|sclerotinia|moho blanco|monilinia|venturia|sarna|septoria|phoma|corynespora|helminthosporium|bipolaris|pyricularia|magnaporthe|pestalotiopsis|ceratocystis|mal del machete|diplodia|phyllosticta|nectria|verticillium|trichothecium/, clase: "Ascomiceto" },
+    { re: /botrytis|moho gris/, clase: "Deuteromiceto", orden: ["FRAC 9", "FRAC 12", "FRAC 17", "FRAC 7", "FRAC 2", "FRAC 11", "FRAC 1"], solo: true },
+    { re: /rhizoctonia|thanatephorus/, clase: "Deuteromiceto", orden: ["Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", "FRAC 7", "FRAC 11", "FRAC 12", "FRAC 1"], solo: true },
+    { re: /deuteromicet|deuteromycet|deutero|imperfect|fusarium|fusariosis|punto rojo|mal de panama|marchitez vascular|pudricion basal|pie negro/, clase: "Deuteromiceto", solo: true, orden: ["FRAC 1", "FRAC 7", "FRAC 12", "FRAC 9", "FRAC 11", "FRAC 29", "FRAC BM02"] },
+    { re: /monilia|moniliophthora roreri|moniliasis/, clase: "Ascomiceto", solo: true, orden: ["FRAC 11", "FRAC 3", "FRAC 7", "Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)"] },
+    { re: /antracnosis|colletotrichum|glomerella|alternaria|cercospora|septoria|helminthosporium|bipolaris|stemphylium|phyllosticta|cladosporium|curvularia|corynespora|exserohilum|turcicum|phyllachora|mancha de asfalto|tizon foliar|ojo de pollo|mancha foliar|ascochyta|phoma|pyricularia|magnaporthe|pestalotiopsis/, clase: "Deuteromiceto", solo: true, orden: MANCHAS },
+    { re: /lasiodiplodia|botryodiplodia|botryosphaeria|neofusicoccum|neoscytalidium|diplodia|stenocarpella|acremonium|verticillium|ceratocystis|mal del machete/, clase: "Deuteromiceto", solo: true, orden: MANCHAS },
+    { re: /basidiomicet|basidiomycet|basidio|escoba de bruja|roya|hemileia|puccinia|uromyces|phragmidium|melampsora|ustilago|carbon\b|sclerotium|athelia|ceratobasidium|mal de hilachas|marasmius|crinipellis|corticium|mal rosado/, clase: "Basidiomiceto" },
+    { re: /ascomicet|ascomycet|oidio|oidium|erysiphe|sphaerotheca|leveillula|cenicilla|mildiu polvoso|sclerotinia|moho blanco|monilinia|mycosphaerella|sigatoka|pseudocercospora|diplocarpon|capnodium|fumagina|venturia|sarna|nectria|trichothecium/, clase: "Ascomiceto" },
     { re: /bacteri|erwinia|pectobacterium|dickeya|xanthomonas|pseudomonas|ralstonia|moko|clavibacter|agrobacterium|pudricion blanda|chancro bacteriano/, clase: "Bacteria" },
     // plagas: nombres comunes y géneros → tipo de aparato bucal
     { re: /acaro|aranita|arana roja|arañita|tetranychus|polyphagotarsonemus|eriofido|phyllocoptruta|brevipalpus|oligonychus/, clase: "Picador-chupador (quelíceros)" },
@@ -555,7 +560,7 @@
       if (!x) return null;
     }
     const gf = CLASES[x.clase].grupos, es = (g, c) => g.c === c || g.n === c;
-    const orden = x.orden ? x.orden.map((c) => gf.find((g) => es(g, c)) || G(c, NOMBRE_GRUPO[c] || c)).concat(gf.filter((g) => !x.orden.some((c) => es(g, c)))) : gf;
+    const orden = x.orden ? x.orden.map((c) => gf.find((g) => es(g, c)) || G(c, NOMBRE_GRUPO[c] || c)).concat(x.solo ? [] : gf.filter((g) => !x.orden.some((c) => es(g, c)))) : gf;
     return { clase: x.clase, grupos: orden, termino, propio: !!x.orden };
   }
   // ---------------- "¿Qué problema tienes?" (inicio del agricultor): interpreta lo que escribe y lo lleva a los manuales
@@ -926,6 +931,13 @@
   const EXCLUSIONES = [
     { patron: /colletotrichum|antracnosis|alternaria/i, quitar: ["FRAC 1"] },
   ];
+  // Clasificación práctica del asesor (dic 2026): los problemas guardados con la taxonomía anterior se reubican por el nombre
+  function clasePractica(p) {
+    const c = String((p && p.clasificacion) || "");
+    if (!p || p.tipo !== "enfermedad" || !/^(Ascomiceto|Basidiomiceto|Deuteromiceto)$/.test(c)) return c;
+    const x = claseDeBusqueda(p.nombre);
+    return x && /miceto$/.test(x.clase) && x.clase !== "Oomiceto" ? x.clase : c;
+  }
   function gruposDelProblema(problema) {
     if (!problema) return [];
     const texto = [problema.nombre, problema.descripcion, problema.como_actua].filter(Boolean).join(" ");
@@ -1145,6 +1157,6 @@
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
