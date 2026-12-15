@@ -1111,14 +1111,18 @@
   const prodGrupo = (fam, cod) => { const b = { fam, cod: normCod(fam, cod) };
     return (I.c.productos || []).filter((p) => p.activo !== false && codigosProd(p).some((c) => coincideCod(c, b))).sort((a, b2) => a.nombre.localeCompare(b2.nombre)); };
   // por ingrediente: movimiento según propiedades (si hay dato) y el resto (ingestión, preventivo…) según la etiqueta del grupo
-  // «Curativo» (sin «Preventivo») solo para los sistémicos de choque
-  const esChoque = (n) => /metalaxil|mefenoxam/i.test(n);
-  const etqIA = (n, tags) => (tags.includes("cu") ? (esChoque(n) ? ["cu"] : tags.filter((t) => t !== "cu")) : tags);
+  // etiqueta según la fase del hongo que alcanza cada ingrediente: el modo de acción decide si puede curar
+  // (ci/cu en grupos.js) y la sistemia hasta dónde: sistémico = «Curativo»; limitado o translaminar = «Preventivo + Curativo inicial»
+  const CURA_CORTA = /c[iy]moxanil|ciflufenamid/i; // curación comprobada pero de pocos días, o sin moverse casi
+  const etqIA = (n, tags, m) => {
+    if (tags.includes("vf") || !tags.some((t) => t === "ci" || t === "cu")) return tags.filter((t) => t !== "ci" && t !== "cu");
+    if (CURA_CORTA.test(n)) return ["pr", "ci"];
+    return m === "si" || m === "ms" ? ["cu"] : m === "sl" || m === "tl" ? ["pr", "ci"] : ["pr"]; };
   const CUANDO = { frac: ["pr", "ci", "cu", "vf"], irac: ["co", "in"], hrac: ["pre", "post"] };
   const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
     return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
       const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
-      return { n, m, r, dato: !!(r || multi), otros: etqIA(n, tags).filter((t) => CUANDO[fam].includes(t)) }; }); };
+      return { n, m, r, dato: !!(r || multi), otros: (fam === "frac" ? etqIA(n, tags, m) : tags).filter((t) => CUANDO[fam].includes(t)) }; }); };
   const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
   function vGrupos() {
     const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
@@ -1142,6 +1146,7 @@
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
         ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. Grupos orientativos según el tipo; confirma en la etiqueta.</span>` : ""}
         <span class="mini" id="grInfo"></span>
+        ${fam.id === "frac" ? LEY_CUANDO : ""}
         <div id="grLista" style="display:flex;flex-direction:column;gap:8px"></div>
         <span class="mini">Usos y formas de acción orientativos; varían según el ingrediente. Manda la etiqueta del producto. Fuentes: FRAC, IRAC y HRAC.</span>
       </main>`, "consultas");
@@ -1315,15 +1320,24 @@
   const movTxt = (p) => [...new Set(propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c && CAT_IA[c.k] ? CAT_IA[c.k][1] : ""; }).filter(Boolean))].join(" + ");
   const cuandoTxt = (tags) => tags.includes("cu") ? "Curativo" : [tags.includes("pr") ? "Preventivo" : "", tags.includes("ci") ? "Curativo inicial" : tags.includes("vf") ? "curativo por verificar" : ""].filter(Boolean).join(" + ");
   const gruposFrac = () => window.Grupos.familias[0].grupos;
-  // etiqueta del grupo: en fenilamidas solo metalaxil es curativo; benalaxil no
+  const nomIA = (s) => sinTilde(s).replace(/[^a-z]/g, "");
+  const etqGrupo = (x) => porIngrediente_("frac", x).map((y) => ({ n: y.n.trim(), e: cuandoTxt(y.otros) }));
+  // etiqueta del grupo: si sus ingredientes difieren, se nombra cada uno
   const cuandoGrupo = (c) => { const x = gruposFrac().find((y) => "FRAC " + y.cod === c); if (!x) return "";
-    return x.mov.includes("cu") ? "Metalaxil y metalaxil-M: Curativo · benalaxil: Preventivo + Curativo inicial" : cuandoTxt(x.mov); };
-  // etiqueta del producto: la de su ingrediente más curativo
-  // metalaxil solo cuenta frente a oomicetos
+    const por = new Map(); etqGrupo(x).forEach((y) => por.set(y.e, (por.get(y.e) || []).concat(y.n.toLowerCase())));
+    return por.size === 1 ? [...por.keys()][0] : [...por].map(([e, ns]) => (ns.join(", ") + ": " + e).replace(/^./, (l) => l.toUpperCase())).join(" · "); };
+  // etiqueta del producto: la de su ingrediente más curativo (metalaxil solo cuenta frente a oomicetos)
   const cuandoProd = (p, oomi) => { if (!/fungic|bacteric|desinfec/i.test(p.categoria || "")) return "";
-    if (oomi && esChoque(p.ingrediente_activo || "")) return "Curativo";
-    const cods = codigosProd(p), tags = gruposFrac().filter((x) => (oomi || x.cod !== "4") && cods.some((c) => coincideCod(c, { fam: "frac", cod: normCod("frac", x.cod) }))).flatMap((x) => x.mov.filter((t) => t !== "cu").concat(x.mov.includes("cu") ? ["ci"] : []));
-    return cuandoTxt(tags); };
+    const cods = codigosProd(p), txt = nomIA(p.ingrediente_activo || "").replace(/mefenoxam/g, "metalaxil");
+    const et = gruposFrac().filter((x) => (oomi || x.cod !== "4") && cods.some((c) => coincideCod(c, { fam: "frac", cod: normCod("frac", x.cod) })))
+      .flatMap((x) => { const todos = etqGrupo(x), mios = todos.filter((y) => txt.includes(nomIA(y.n).slice(0, 6))); return (mios.length ? mios : todos).map((y) => y.e); });
+    return ["Curativo", "Preventivo + Curativo inicial", "Preventivo + curativo por verificar", "Preventivo"].find((e) => et.includes(e)) || ""; };
+  const LEY_CUANDO = `<details class="mini"><summary style="cursor:pointer;display:list-item">¿Qué significa cada etiqueta?</summary><div style="padding:4px 0 2px 14px">
+    <b>Preventivo:</b> actúa en la germinación y penetración del hongo (sin síntomas).<br>
+    <b>Curativo inicial:</b> frena al hongo que ya penetró, aún sin síntomas.<br>
+    <b>Curativo:</b> llega a la colonización, con los primeros síntomas.<br>
+    <b>Esporulación (tejido muy afectado):</b> ya no se recupera; se busca frenar esporas con contacto o multisitio.<br>
+    Orientativo: depende del hongo, el cultivo y la etiqueta.</div></details>`;
   function consultaTec(q, r, manual, botones) {
     const nomC = (id) => (cultivo(id) || {}).nombre || id;
     const pr0 = r.problemas[0] || null, plaga = L.CLASES[r.clase.clase].tipo === "plaga", cod = plaga ? "IRAC" : "FRAC";
@@ -1357,7 +1371,7 @@
     return `<div class="card ficha-clase" style="gap:4px"><b>«${h(ter)}» · ${h(claseTxt)}</b><span class="mini">${h((pr0 && pr0.como_actua) || L.CLASES[r.clase.clase].resumen)}</span>
         ${pr0 && pr0.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr0.ciclo)}</span>` : ""}<span class="mini">${h(L.CLASES[r.clase.clase].control)}</span></div>
       ${tit(`Grupos químicos ${cod}, del más eficiente (1) al menos`)}${gr.slice(0, 5).join("")}${mas(gr, 5, "Ver más grupos")}
-      ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
+      ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${plaga ? "" : LEY_CUANDO}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
       ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
       ${!plaga && r.clase.clase === "Oomiceto" && lista.some((x) => cuandoProd(x.p, true) === "Curativo") ? `<span class="mini"><b>Curativo:</b> frena infecciones ya establecidas, no recupera tejido dañado. Siempre en mezcla con un protectante y rotando grupo FRAC.</span>` : ""}
       ${notaRotacion({ tipo: plaga ? "plaga" : "enfermedad", ciclo: pr0 && pr0.ciclo })}
