@@ -39,33 +39,39 @@
     y = 38;
 
     // datos de la receta
-    const datos = (d.deAgricultor ? [] : [["Técnico", d.tecnico + (d.telefonoTecnico ? " · " + d.telefonoTecnico : "")]].concat(d.institucion ? [["Institución", d.institucion]] : [])).concat([["Agricultor", d.agricultor || "________________________________"],
+    const datos = (d.deAgricultor ? [] : [["Asesor técnico", d.tecnico + (d.telefonoTecnico ? " · " + d.telefonoTecnico : "")]].concat(d.institucion ? [["Institución", d.institucion]] : [])).concat([["Agricultor", d.agricultor || "________________________________"],
       ["Cultivo / lote", d.cultivo || "________________________________"], ["Aplicación", d.equipo || ""]]).concat(Array.isArray(d.extra) ? d.extra : []);
-    fill([245, 246, 241]); doc.roundedRect(M, y, AN, datos.length * 6.5 + 4, 2, 2, "F");
-    let yy = y + 6.5;
-    datos.forEach(([k, v]) => { fuente("bold", 10); color(SUAVE); doc.text(k + ":", M + 4, yy); fuente("normal", 10); color(TEXTO); doc.text(lineas(v, AN - 40)[0] || "", M + 36, yy); yy += 6.5; });
-    y += datos.length * 6.5 + 10;
+    fill([245, 246, 241]); doc.roundedRect(M, y, AN, datos.length * 7.2 + 4, 2, 2, "F");
+    let yy = y + 7;
+    datos.forEach(([k, v]) => { fuente("bold", 11); color(SUAVE); doc.text(k + ":", M + 4, yy); fuente("normal", 11); color(TEXTO); doc.text(lineas(v, AN - 46)[0] || "", M + 42, yy); yy += 7.2; });
+    y += datos.length * 7.2 + 10;
 
     const titulo = (t) => { espacio(14); fuente("bold", 12); color(VERDE); doc.text(limpio(t), M, y); y += 2; doc.setDrawColor(VERDE[0], VERDE[1], VERDE[2]); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); y += 5; };
 
     // cuerpo de la receta: tabla de productos (mezcla al tanque y/o fertilización al suelo)
     const tabla = (tit, lista, colTotal, colDosis) => {
       titulo(tit);
-      const cols = [{ t: "#", w: 7 }, { t: "Producto e ingrediente activo", w: 60 }, { t: colDosis || "Dosis", w: 44 }, { t: "Vía de aplicación", w: 32 }, { t: colTotal, w: AN - 143 }];
-      fuente("bold", 8.5); const lh = cols.map((c) => lineas(c.t, c.w - 3)), hh = Math.max(...lh.map((l) => l.length)) * 3.6 + 3.4;
+      const conTipo = lista.some((p) => p.tipo);
+      const cols = conTipo ? [{ k: "n", t: "#", w: 6 }, { k: "p", t: "Producto e ingrediente activo", w: 46 }, { k: "t", t: "Tipo / uso", w: 36 }, { k: "d", t: colDosis || "Dosis", w: 33 }, { k: "v", t: "Vía de aplicación", w: 24 }, { k: "o", t: colTotal, w: AN - 145 }]
+        : [{ k: "n", t: "#", w: 7 }, { k: "p", t: "Producto e ingrediente activo", w: 60 }, { k: "d", t: colDosis || "Dosis", w: 44 }, { k: "v", t: "Vía de aplicación", w: 32 }, { k: "o", t: colTotal, w: AN - 143 }];
+      const c = {}; cols.forEach((cc) => { c[cc.k] = cc; });
+      fuente("bold", 9); const lh = cols.map((cc) => lineas(cc.t, cc.w - 3)), hh = Math.max(...lh.map((l) => l.length)) * 3.9 + 3.4;
       espacio(10 + hh); fill(CLARO); doc.rect(M, y - 4, AN, hh, "F"); color(TEXTO);
-      let x = M; cols.forEach((c, i) => { doc.text(lh[i], x + 2, y + 0.5); x += c.w; }); y += hh - 1;
+      let x = M; cols.forEach((cc, i) => { doc.text(lh[i], x + 2, y + 0.5); x += cc.w; }); y += hh - 1;
       lista.forEach((p, i) => {
-        fuente("bold", 10); const ln = lineas(p.nombre, cols[1].w - 4); fuente("normal", 8.5); const li = p.ia ? lineas(p.ia, cols[1].w - 4) : [];
-        fuente("bold", 10); const ld = lineas(p.dosis, cols[2].w - 4); fuente("normal", 10); const lt = lineas(p.total, cols[4].w - 4); fuente("bold", 9.5); const lv = lineas(p.via || "", cols[3].w - 4);
-        const h = Math.max(alto(ln.length, 10) + alto(li.length, 8.5), alto(ld.length, 10), alto(lv.length, 9.5), alto(lt.length, 10)) + 2;
+        fuente("bold", 10.5); const ln = lineas(p.nombre, c.p.w - 4); fuente("normal", 9); const li = p.ia ? lineas(p.ia, c.p.w - 4) : [], lp = c.t ? lineas(p.tipo || "", c.t.w - 4) : [];
+        fuente("bold", 10.5); const ld = lineas(p.dosis, c.d.w - 4); fuente("normal", 10.5); const lt = lineas(p.total, c.o.w - 4); fuente("bold", 9.5); const lv = lineas(p.via || "", c.v.w - 4);
+        const h = Math.max(alto(ln.length, 10.5) + alto(li.length, 9), alto(lp.length, 9), alto(ld.length, 10.5), alto(lv.length, 9.5), alto(lt.length, 10.5)) + 2;
         espacio(h + 2);
-        x = M; fuente("bold", 10); color(VERDE); doc.text(String(i + 1), x + 2, y + 1);
-        x += cols[0].w; color(TEXTO); doc.text(ln, x + 2, y + 1);
-        if (li.length) { fuente("normal", 8.5); color(SUAVE); doc.text(li, x + 2, y + 1 + alto(ln.length, 10)); }
-        x += cols[1].w; fuente("bold", 10); color(TEXTO); doc.text(ld, x + 2, y + 1);
-        x += cols[2].w; fuente("bold", 9.5); color(VERDE); doc.text(lv, x + 2, y + 1);
-        x += cols[3].w; fuente("normal", 10); color(TEXTO); doc.text(lt, x + 2, y + 1);
+        x = M;
+        cols.forEach((cc) => {
+          if (cc.k === "n") { fuente("bold", 10.5); color(VERDE); doc.text(String(i + 1), x + 2, y + 1); }
+          else if (cc.k === "p") { fuente("bold", 10.5); color(TEXTO); doc.text(ln, x + 2, y + 1); if (li.length) { fuente("normal", 9); color(SUAVE); doc.text(li, x + 2, y + 1 + alto(ln.length, 10.5)); } }
+          else if (cc.k === "t") { fuente("normal", 9); color(TEXTO); doc.text(lp, x + 2, y + 1); }
+          else if (cc.k === "d") { fuente("bold", 10.5); color(TEXTO); doc.text(ld, x + 2, y + 1); }
+          else if (cc.k === "v") { fuente("bold", 9.5); color(VERDE); doc.text(lv, x + 2, y + 1); }
+          else { fuente("normal", 10.5); color(TEXTO); doc.text(lt, x + 2, y + 1); }
+          x += cc.w; });
         y += h; doc.setDrawColor(BORDE[0], BORDE[1], BORDE[2]); doc.setLineWidth(0.2); doc.line(M, y - 2, W - M, y - 2); y += 1;
       });
       y += 4;
@@ -110,7 +116,7 @@
       y += 2;
     }
 
-    if (limpio(d.indicaciones)) { titulo(`${++nSec}. Indicaciones del técnico`); texto(d.indicaciones, 10.5); y += 2; }
+    if (limpio(d.indicaciones)) { titulo(`${++nSec}. Indicaciones del asesor técnico`); texto(d.indicaciones, 10.5); y += 2; }
 
 
     if ((d.compras || []).length) {
@@ -120,16 +126,17 @@
         // subtotales (productos / fertilizantes) en normal; el costo total y por equipo en verde y negrita
         const esTot = i >= d.compras.length, fuerte = esTot && /^Costo/.test(a);
         if (i === d.compras.length) { doc.setDrawColor(BORDE[0], BORDE[1], BORDE[2]); doc.setLineWidth(0.2); doc.line(M, y - 3.5, W - M, y - 3.5); y += 1; }
-        fuente(fuerte || esTot ? "bold" : "normal", 10); const la = lineas(a, AN * 0.55), lb = lineas(b, AN * 0.42);
-        const h = Math.max(alto(la.length, 10), alto(lb.length, 10)) + 1.5; espacio(h);
+        fuente(fuerte || esTot ? "bold" : "normal", 11); const la = lineas(a, AN * 0.55), lb = lineas(b, AN * 0.42);
+        const h = Math.max(alto(la.length, 11), alto(lb.length, 11)) + 1.5; espacio(h);
         color(fuerte ? VERDE : TEXTO); doc.text(la, M, y); doc.text(lb, W - M, y, { align: "right" }); y += h;
       });
+      if (limpio(d.notaCostos)) { const [fo, ti] = AVISO.ambar; fuente("bold", 10); const l = lineas(d.notaCostos, AN - 8), hh = alto(l.length, 10) + 4; espacio(hh + 2); fill(fo); doc.roundedRect(M, y - 4, AN, hh, 1.5, 1.5, "F"); color(ti); doc.text(l, M + 4, y + 0.5); y += hh + 2; }
       y += 2;
     }
 
     // firma (solo la receta del técnico)
     if (!d.deAgricultor) { espacio(17); y += 8; doc.setDrawColor(TEXTO[0], TEXTO[1], TEXTO[2]); doc.setLineWidth(0.3); doc.line(M, y, M + 70, y);
-    fuente("bold", 10); color(TEXTO); doc.text(limpio(d.tecnico || ""), M, y + 4.5); fuente("normal", 9); color(SUAVE); doc.text("Técnico responsable", M, y + 8.5); y += 12; }
+    fuente("bold", 10); color(TEXTO); doc.text(limpio(d.tecnico || ""), M, y + 4.5); fuente("normal", 9); color(SUAVE); doc.text("Asesor técnico responsable", M, y + 8.5); y += 12; }
 
     // nota final sobre los costos
     if ((d.compras || []).length) { y += 6; texto("Nota: los costos de esta receta son referenciales y aproximados, calculados con el PVP (precio de venta al público) de los insumos. Pueden variar de acuerdo al punto de venta o al almacén.", 8.5, "italic", SUAVE); }
@@ -144,15 +151,23 @@
   }
 
   // comparte el PDF (WhatsApp, etc.); si el teléfono no puede compartir archivos, lo descarga y abre WhatsApp con el texto
-  async function compartir(d, nombre, textoPlano) {
+  const telWa = (t) => { const n = String(t || "").replace(/\D/g, ""); return !n ? "" : n.startsWith("593") && n.length >= 12 ? n : n.startsWith("0") && n.length === 10 ? "593" + n.slice(1) : n.length === 9 && n[0] === "9" ? "593" + n : n.length >= 11 ? n : ""; };
+  async function compartir(d, nombre, textoPlano, tel, mensaje) {
     const blob = crear(d).output("blob");
+    const numero = telWa(tel);
+    if (numero) { // el agricultor tiene celular: se descarga el PDF y se abre su chat con el mensaje predeterminado
+      const url0 = URL.createObjectURL(blob), a0 = document.createElement("a");
+      a0.href = url0; a0.download = nombre; document.body.appendChild(a0); a0.click(); a0.remove(); setTimeout(() => URL.revokeObjectURL(url0), 4000);
+      window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(mensaje || textoPlano || ""), "_blank", "noopener");
+      return "chat";
+    }
     const archivo = new File([blob], nombre, { type: "application/pdf" });
     try {
-      if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], title: d.titulo, text: "Receta técnica" }); return "pdf"; }
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], title: d.titulo, text: mensaje || "Receta técnica" }); return "pdf"; }
     } catch (e) { if (e && e.name === "AbortError") return "cancelado"; }
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-    if (textoPlano) window.open("https://wa.me/?text=" + encodeURIComponent(textoPlano), "_blank", "noopener");
+    if (mensaje || textoPlano) window.open("https://wa.me/?text=" + encodeURIComponent(mensaje || textoPlano), "_blank", "noopener");
     return "descargado";
   }
 
