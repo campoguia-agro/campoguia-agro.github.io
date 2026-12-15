@@ -4,41 +4,41 @@
   // usos: oo lanchas · de manchas · as oídios · ba royas · bac bacterias
   //       chu chupadores · mas masticadores · ras raspadores · min minadores · aca ácaros · nem nematodos · hor hormigas · bab babosas
   //       anc hoja ancha · gra gramíneas · cyp ciperáceas · nsel no selectivo
-  // mov: si sistémico · tl translaminar · co contacto · in ingestión · pr preventivo · cu curativo · pre preemergente · post posemergente
+  // mov: si sistémico · tl translaminar · co contacto · in ingestión · pr preventivo · ci curativo inicial (1 a 3 días, sin síntomas) · cu curativo (solo sistémicos de choque: metalaxil y metalaxil-M; no lleva «pr») · vf curativo por verificar · pre preemergente · post posemergente
   const MULTI = "oo de as ba";
   const g = (cod, nombre, sitio, ia, usos, mov, riesgo) => ({ cod, nombre, sitio, ia, usos: usos.split(" ").filter(Boolean), mov: mov.split(" ").filter(Boolean), riesgo: riesgo || "" });
   const FRAC = [
-    g("1", "Bencimidazoles (MBC)", "División celular (β-tubulina)", "Carbendazim, tiabendazol, tiofanato metil", "de as", "si pr cu", "Alto"),
-    g("2", "Dicarboximidas", "Señal osmótica (MAP quinasa)", "Iprodiona, procimidona", "de", "co pr", "Medio a alto"),
-    g("3", "Triazoles e imidazoles (DMI)", "Síntesis de esteroles de la membrana", "Difenoconazol, propiconazol, tebuconazol, ciproconazol, penconazol", "as ba de", "si pr cu", "Medio"),
-    g("4", "Fenilamidas", "Síntesis de ARN", "Metalaxil, metalaxil-M (mefenoxam), benalaxil", "oo", "si pr cu", "Alto"),
-    g("5", "Morfolinas y piperidinas (aminas)", "Síntesis de esteroles", "Fenpropidina, spiroxamina, fenpropimorf", "as ba", "si cu", "Bajo a medio"),
-    g("6", "Fosforotiolatos y ditiolanos", "Síntesis de fosfolípidos", "Isoprotiolano, edifenfos", "de", "si pr cu", "Bajo a medio"),
-    g("7", "Carboxamidas (SDHI)", "Respiración (complejo II)", "Boscalid, fluopyram, isopyrazam, pidiflumetofen, carboxin", "de as ba", "tl si pr", "Medio a alto"),
-    g("8", "Hidroxi-pirimidinas", "Metabolismo de ácidos nucleicos", "Bupirimato", "as", "si pr cu", "Medio"),
-    g("9", "Anilinopirimidinas", "Síntesis de aminoácidos (metionina)", "Ciprodinil, pirimetanil", "de as", "tl pr", "Medio"),
+    g("1", "Bencimidazoles (MBC)", "División celular (β-tubulina)", "Carbendazim, tiabendazol, tiofanato metil", "de as", "si pr ci", "Alto"),
+    g("2", "Dicarboximidas", "Señal osmótica (MAP quinasa)", "Iprodiona, procimidona", "de", "co pr ci", "Medio a alto"),
+    g("3", "Triazoles e imidazoles (DMI)", "Síntesis de esteroles de la membrana", "Difenoconazol, propiconazol, tebuconazol, ciproconazol, penconazol", "as ba de", "si pr ci", "Medio"),
+    g("4", "Fenilamidas", "Síntesis de ARN", "Metalaxil, metalaxil-M (mefenoxam), benalaxil", "oo", "si pr ci cu", "Alto"),
+    g("5", "Morfolinas y piperidinas (aminas)", "Síntesis de esteroles", "Fenpropidina, spiroxamina, fenpropimorf", "as ba", "si pr ci", "Bajo a medio"),
+    g("6", "Fosforotiolatos y ditiolanos", "Síntesis de fosfolípidos", "Isoprotiolano, edifenfos", "de", "si pr vf", "Bajo a medio"),
+    g("7", "Carboxamidas (SDHI)", "Respiración (complejo II)", "Boscalid, fluopyram, isopyrazam, pidiflumetofen, carboxin", "de as ba", "tl si pr ci", "Medio a alto"),
+    g("8", "Hidroxi-pirimidinas", "Metabolismo de ácidos nucleicos", "Bupirimato", "as", "si pr vf", "Medio"),
+    g("9", "Anilinopirimidinas", "Síntesis de aminoácidos (metionina)", "Ciprodinil, pirimetanil", "de as", "tl pr ci", "Medio"),
     g("11", "Estrobilurinas (QoI)", "Respiración (complejo III, sitio Qo)", "Azoxistrobina, piraclostrobina, trifloxistrobina, kresoxim metil", "oo de as ba", "tl pr", "Alto"),
     g("12", "Fenilpirroles", "Señal osmótica (MAP quinasa)", "Fludioxonil", "de", "co pr", "Bajo a medio"),
     g("13", "Azanaftalenos", "Señalización celular", "Quinoxifen", "as", "pr", "Medio"),
     g("14", "Hidrocarburos aromáticos", "Peroxidación de lípidos", "Quintozeno (PCNB), tolclofos metil, etridiazol", "de oo", "co pr", "Bajo a medio"),
     g("16.1", "Inhibidores de melanina (reductasa)", "Síntesis de melanina", "Triciclazol", "de", "si pr", "No conocido"),
     g("17", "Hidroxianilidas", "Síntesis de esteroles (ceto reductasa)", "Fenhexamida, fenpirazamina", "de", "co pr", "Bajo a medio"),
-    g("19", "Polioxinas", "Síntesis de quitina", "Polioxina D", "de as", "tl pr", "Medio"),
+    g("19", "Polioxinas", "Síntesis de quitina", "Polioxina D", "de as", "tl pr ci", "Medio"),
     g("20", "Fenilureas", "División celular", "Pencicuron", "de", "co pr", "No conocido"),
     g("21", "Cianoimidazoles (QiI)", "Respiración (complejo III, sitio Qi)", "Ciazofamida, amisulbrom", "oo", "co pr", "Medio a alto"),
     g("22", "Benzamidas y tiazol carboxamidas", "División celular (β-tubulina)", "Zoxamida, etaboxam", "oo", "co pr", "Bajo a medio"),
-    g("24", "Antibióticos hexopiranosilo", "Síntesis de proteínas", "Kasugamicina", "bac de", "si pr cu", "Medio"),
-    g("25", "Antibióticos glucopiranosilo", "Síntesis de proteínas", "Estreptomicina", "bac", "si pr cu", "Alto"),
-    g("27", "Cianoacetamida oximas", "Sitio de acción no conocido", "Cimoxanil", "oo", "tl cu", "Bajo a medio"),
+    g("24", "Antibióticos hexopiranosilo", "Síntesis de proteínas", "Kasugamicina", "bac de", "si pr vf", "Medio"),
+    g("25", "Antibióticos glucopiranosilo", "Síntesis de proteínas", "Estreptomicina", "bac", "si pr vf", "Alto"),
+    g("27", "Cianoacetamida oximas", "Sitio de acción no conocido", "Cimoxanil", "oo", "tl pr ci", "Bajo a medio"),
     g("28", "Carbamatos", "Permeabilidad de la membrana", "Propamocarb", "oo", "si pr", "Bajo a medio"),
     g("29", "Dinitroanilinas", "Desacopla la respiración", "Fluazinam", "oo de", "co pr", "Bajo"),
     g("31", "Ácidos carboxílicos", "Síntesis de ADN (bactericida)", "Ácido oxolínico", "bac", "si pr", "Medio a alto"),
-    g("40", "Amidas del ácido carboxílico (CAA)", "Formación de la pared (celulosa)", "Mandipropamid, dimetomorf", "oo", "tl pr cu", "Bajo a medio"),
+    g("40", "Amidas del ácido carboxílico (CAA)", "Formación de la pared (celulosa)", "Mandipropamid, dimetomorf", "oo", "tl pr ci", "Bajo a medio"),
     g("41", "Tetraciclinas", "Síntesis de proteínas (bactericida)", "Oxitetraciclina", "bac", "si pr", "Alto"),
     g("43", "Benzamidas (fluopicolida)", "Proteínas del citoesqueleto", "Fluopicolide", "oo", "tl pr", "Medio a alto"),
     g("45", "QoSI", "Respiración (complejo III)", "Ametoctradin", "oo", "co pr", "Medio a alto"),
-    g("49", "Piperidinil tiazoles (OSBPI)", "Transporte de lípidos", "Oxatiapiprolin", "oo", "si pr cu", "Medio a alto"),
-    g("50", "Aril fenil cetonas", "Citoesqueleto (actina)", "Metrafenona, piriofenona", "as", "tl pr", "Medio"),
+    g("49", "Piperidinil tiazoles (OSBPI)", "Transporte de lípidos", "Oxatiapiprolin", "oo", "si pr vf", "Medio a alto"),
+    g("50", "Aril fenil cetonas", "Citoesqueleto (actina)", "Metrafenona, piriofenona", "as", "tl pr ci", "Medio"),
     g("52", "Inhibidores DHODH", "Síntesis de pirimidinas", "Ipflufenoquin", "as de", "tl pr", "Medio a alto"),
     g("M01", "Cobres (multisitio)", "Varios sitios", "Hidróxido, oxicloruro, sulfato y gluconato de cobre", MULTI + " bac", "co pr", "Bajo"),
     g("M02", "Azufre (multisitio)", "Varios sitios", "Azufre", MULTI, "co pr", "Bajo"),
@@ -50,9 +50,9 @@
     g("BM01", "Biológicos: extractos de plantas", "Varios modos de acción", "Extracto de lupino, árbol de té", "de as", "co pr", "Bajo"),
     g("BM02", "Biológicos: microorganismos", "Varios modos de acción", "Bacillus subtilis, B. amyloliquefaciens, Trichoderma, Streptomyces", "de as oo bac", "co pr", "Bajo"),
     g("P01", "Inductores: benzotiadiazoles", "Activa las defensas de la planta", "Acibenzolar-S-metil", "bac de", "si pr", "No conocido"),
-    g("P07", "Fosfonatos", "Activa las defensas y acción directa", "Fosetil aluminio, ácido fosforoso", "oo", "si pr cu", "Bajo"),
-    g("U06", "Modo no conocido (ciflufenamid)", "No conocido", "Ciflufenamid", "as", "tl pr cu", "Con resistencia"),
-    g("U12", "Guanidinas (dodina)", "Membrana celular (propuesto)", "Dodina", "de", "co pr cu", "Bajo a medio")];
+    g("P07", "Fosfonatos", "Activa las defensas y acción directa", "Fosetil aluminio, ácido fosforoso", "oo", "si pr vf", "Bajo"),
+    g("U06", "Modo no conocido (ciflufenamid)", "No conocido", "Ciflufenamid", "as", "tl pr ci", "Con resistencia"),
+    g("U12", "Guanidinas (dodina)", "Membrana celular (propuesto)", "Dodina", "de", "co pr ci", "Bajo a medio")];
   const N = "Nervios y músculos", C = "Crecimiento y muda", R = "Respiración", I = "Intestino", O = "No definido";
   const IRAC = [
     g("1A", "Carbamatos", N + ": inhiben la acetilcolinesterasa", "Carbaril, metomil, tiodicarb, carbofuran", "chu mas nem hor", "co in si"),
@@ -141,6 +141,6 @@
       { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Lanchas (oomicetos)"], ["de", "Manchas (deuteromicetos)"], ["as", "Oídios (ascomicetos)"], ["ba", "Royas (basidiomicetos)"], ["bac", "Bacterias"]], grupos: FRAC },
       { id: "irac", titulo: "IRAC", sub: "Insectos y ácaros", usos: [["chu", "Chupadores"], ["mas", "Masticadores"], ["ras", "Raspadores"], ["min", "Minadores"], ["aca", "Ácaros"], ["hor", "Hormigas"], ["nem", "Nematodos"]], grupos: IRAC },
       { id: "hrac", titulo: "HRAC", sub: "Malezas", usos: [["anc", "Hoja ancha"], ["gra", "Gramíneas"], ["cyp", "Ciperáceas"], ["nsel", "No selectivos"]], grupos: HRAC }],
-    mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", pr: "Preventivo", cu: "Curativo", pre: "Preemergente", post: "Posemergente" },
+    mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", pr: "Preventivo", ci: "Curativo inicial", cu: "Curativo", vf: "Curativo por verificar", pre: "Preemergente", post: "Posemergente" },
   };
 })();

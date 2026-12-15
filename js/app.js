@@ -1111,16 +1111,19 @@
   const prodGrupo = (fam, cod) => { const b = { fam, cod: normCod(fam, cod) };
     return (I.c.productos || []).filter((p) => p.activo !== false && codigosProd(p).some((c) => coincideCod(c, b))).sort((a, b2) => a.nombre.localeCompare(b2.nombre)); };
   // por ingrediente: movimiento según propiedades (si hay dato) y el resto (ingestión, preventivo…) según la etiqueta del grupo
-  const CUANDO = { frac: ["pr", "cu"], irac: ["co", "in"], hrac: ["pre", "post"] };
+  // «Curativo» (sin «Preventivo») solo para los sistémicos de choque
+  const esChoque = (n) => /metalaxil|mefenoxam/i.test(n);
+  const etqIA = (n, tags) => (tags.includes("cu") ? (esChoque(n) ? ["cu"] : tags.filter((t) => t !== "cu")) : tags);
+  const CUANDO = { frac: ["pr", "ci", "cu", "vf"], irac: ["co", "in"], hrac: ["pre", "post"] };
   const porIngrediente_ = (fam, x) => { const multi = fam === "frac" && /^M/.test(x.cod), base = (x.porIA || x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => [n, x.mov]));
     return base.map(([n, tags]) => { const r = propsIA({ ingrediente_activo: n })[0], c = multi ? catIA({ _multi: true }) : r ? catIA(r) : null;
       const m = c ? c.k : tags.includes("si") ? "si" : tags.includes("tl") ? "tl" : "co";
-      return { n, m, r, dato: !!(r || multi), otros: tags.filter((t) => CUANDO[fam].includes(t)) }; }); };
+      return { n, m, r, dato: !!(r || multi), otros: etqIA(n, tags).filter((t) => CUANDO[fam].includes(t)) }; }); };
   const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
   function vGrupos() {
     const G = window.Grupos, est = ui.gr = Object.assign({ fam: "frac", uso: "", mov: "", txt: "", solo: false }, ui.gr || {});
     if (!est.mov2) est.mov2 = "";
-    const EJES = { frac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pr", "cu"]]], irac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cómo llega a la plaga?", ["co", "in"]]], hrac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pre", "post"]]] };
+    const EJES = { frac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pr", "ci", "cu"]]], irac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cómo llega a la plaga?", ["co", "in"]]], hrac: [["Movimiento en la planta", ["co", "tl", "si"]], ["¿Cuándo aplicarlo?", ["pre", "post"]]] };
     const nomMov = (m) => G.mov[m];
     const fam = G.familias.find((f) => f.id === est.fam) || G.familias[0];
     const icoFam = { frac: IC.enfermedad, irac: IC.plaga, hrac: IC.maleza };
@@ -1310,6 +1313,17 @@
   // técnico: resultado de una plaga o enfermedad: ficha, grupos químicos del más al menos eficiente, luego productos del
   // portafolio en ese orden; multisitios aparte, rotación y enlaces a los manuales
   const movTxt = (p) => [...new Set(propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c && CAT_IA[c.k] ? CAT_IA[c.k][1] : ""; }).filter(Boolean))].join(" + ");
+  const cuandoTxt = (tags) => tags.includes("cu") ? "Curativo" : [tags.includes("pr") ? "Preventivo" : "", tags.includes("ci") ? "Curativo inicial" : tags.includes("vf") ? "curativo por verificar" : ""].filter(Boolean).join(" + ");
+  const gruposFrac = () => window.Grupos.familias[0].grupos;
+  // etiqueta del grupo: en fenilamidas solo metalaxil es curativo; benalaxil no
+  const cuandoGrupo = (c) => { const x = gruposFrac().find((y) => "FRAC " + y.cod === c); if (!x) return "";
+    return x.mov.includes("cu") ? "Metalaxil y metalaxil-M: Curativo · benalaxil: Preventivo + Curativo inicial" : cuandoTxt(x.mov); };
+  // etiqueta del producto: la de su ingrediente más curativo
+  // metalaxil solo cuenta frente a oomicetos
+  const cuandoProd = (p, oomi) => { if (!/fungic|bacteric|desinfec/i.test(p.categoria || "")) return "";
+    if (oomi && esChoque(p.ingrediente_activo || "")) return "Curativo";
+    const cods = codigosProd(p), tags = gruposFrac().filter((x) => (oomi || x.cod !== "4") && cods.some((c) => coincideCod(c, { fam: "frac", cod: normCod("frac", x.cod) }))).flatMap((x) => x.mov.filter((t) => t !== "cu").concat(x.mov.includes("cu") ? ["ci"] : []));
+    return cuandoTxt(tags); };
   function consultaTec(q, r, manual, botones) {
     const nomC = (id) => (cultivo(id) || {}).nombre || id;
     const pr0 = r.problemas[0] || null, plaga = L.CLASES[r.clase.clase].tipo === "plaga", cod = plaga ? "IRAC" : "FRAC";
@@ -1328,11 +1342,12 @@
     const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
       .map((x) => Object.assign(x, { e: efi(x.p) }))
       .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || x.m - y.m);
-    const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p);
+    const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, r.clase.clase === "Oomiceto");
       return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
-        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span></div>${ic.flecha}</a>`; };
+        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span>${cuando ? `<span><span class="pill ${cuando === "Curativo" ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
     const grupo = (g, i) => `<div class="card" style="gap:4px;padding:8px 10px"><div><i class="gf-n">${i + 1}</i>${g.c ? `<b>${h(g.c)}</b> · ` : ""}${h(g.n)}</div>
+      ${!plaga && g.c && cuandoGrupo(g.c) ? `<span class="mini" style="color:var(--verde)">${cuandoGrupo(g.c)}</span>` : ""}
       ${g.c ? L.mecanismos(g.c).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item">${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("") : ""}</div>`;
     const aparte = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajeno(p)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
     const tit = (t) => `<div class="mini" style="margin-top:8px;color:var(--verde)"><b>${t}</b></div>`;
@@ -1344,6 +1359,7 @@
       ${tit(`Grupos químicos ${cod}, del más eficiente (1) al menos`)}${gr.slice(0, 5).join("")}${mas(gr, 5, "Ver más grupos")}
       ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
       ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
+      ${!plaga && r.clase.clase === "Oomiceto" && lista.some((x) => cuandoProd(x.p, true) === "Curativo") ? `<span class="mini"><b>Curativo:</b> frena infecciones ya establecidas, no recupera tejido dañado. Siempre en mezcla con un protectante y rotando grupo FRAC.</span>` : ""}
       ${notaRotacion({ tipo: plaga ? "plaga" : "enfermedad", ciclo: pr0 && pr0.ciclo })}
       <span class="mini">${recs.length ? "Los marcados «del manual» traen la dosis del manual de " + h(nomC(pr0.cultivo_id)) + ". " : ""}Confirma la dosis para tu cultivo en la etiqueta.</span>
       ${pr0 ? tit("En nuestros manuales") + manual(r.problemas.slice(0, 4)) + (r.relacionados.length ? tit("También relacionado") + manual(r.relacionados.slice(0, 3)) : "")
