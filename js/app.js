@@ -1334,7 +1334,7 @@
         <label class="campo">¿Qué quieres controlar?<select id="grUso">${opt("", "Todo", est.uso)}<optgroup label="Por tipo">${fam.usos.map(([k, t]) => opt(k, t, est.uso)).join("")}</optgroup>${probs.length ? `<optgroup label="Problema del manual">${probs.map((p) => opt("p:" + p.id, p.nombre, est.uso)).join("")}</optgroup>` : ""}</select></label>
         <div class="grid2">${EJES[fam.id].map(([tit, ops], k) => `<label class="campo">${tit}<select id="grMov${k ? "2" : ""}">${opt("", "Todos", k ? est.mov2 : est.mov)}${ops.map((m) => opt(m, nomMov(m), k ? est.mov2 : est.mov)).join("")}</select></label>`).join("")}</div>
         <label class="gr-solo"><input type="checkbox" id="grSolo" ${est.solo ? "checked" : ""}> Solo grupos con producto del portafolio</label>
-        ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. ${fam.id === "frac" ? "Grupos en orden de eficacia, como en «Buscar problema»" : "Grupos orientativos según el tipo"}; confirma en la etiqueta.</span>` : ""}
+        ${prob ? `<span class="mini" id="grNota"><b>${h(prob.nombre)}</b>: ${h(prob.clasificacion)}. ${fam.id === "frac" || clasesProblema(prob).length ? "Grupos en orden de eficacia, como en «Buscar problema»" : "Grupos orientativos según el tipo"}; confirma en la etiqueta.</span>` : ""}
         <span class="mini" id="grInfo"></span>
         ${fam.id === "frac" ? LEY_CUANDO : fam.id === "irac" ? LEY_LLEGA : ""}
         <div id="grLista" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -1359,14 +1359,18 @@
       const porClase = fam.id === "frac" && prob ? codigos(L.gruposDelProblema(conClase(prob))) : null;
       const clase = prob && fam.id === "frac" ? clasesProblema(prob)[0] : fam.id === "frac" ? (TIPOS_BUSCA.enfermedad.find(([k]) => USO_CLASE[k][0] === est.uso) || [])[0] : null;
       const orden = porClase || (clase ? codigos(L.CLASES[clase].grupos) : []);
+      // insectos y ácaros: grupos ordenados del más al menos eficiente según el tipo de plaga elegido (o el problema del manual)
+      const claseI = fam.id === "irac" ? (prob ? clasesProblema(prob)[0] : ({ chu: "Picador-chupador", mas: "Masticador", ras: "Masticador-lamedor", aca: "Picador-chupador (quelíceros)", nem: "Picador-chupador (estilete)" })[est.uso]) : null;
+      const gI = claseI && L.CLASES[claseI] ? (prob ? L.gruposDelProblema(conClase(prob)) : L.CLASES[claseI].grupos) : [];
+      const ordenI = gI.map((g) => { const d = fichaDeGrupo(g); return d && d.f.id === "irac" ? d.x.cod : null; }).filter(Boolean);
       const conMulti = clase !== "Bacteria";
-      let lista = fams.flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u)) || (f.id === "frac" && orden.includes(x.cod)))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
-      const pos = (x) => { const i = orden.indexOf(x.f.id === "frac" ? x.x.cod : ""); return i < 0 ? 999 : i; };
-      if (orden.length) lista = lista.slice().sort((a, b) => pos(a) - pos(b));
+      let lista = fams.flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u)) || (f.id === "frac" && orden.includes(x.cod)) || (f.id === "irac" && ordenI.includes(x.cod)))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
+      const pos = (x) => { const i = x.f.id === "frac" ? orden.indexOf(x.x.cod) : x.f.id === "irac" ? ordenI.indexOf(x.x.cod) : -1; return i < 0 ? 999 : i; };
+      if (orden.length || ordenI.length) lista = lista.slice().sort((a, b) => pos(a) - pos(b));
       const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
       $$("[data-fam]").forEach((b) => { const s = !global && b.dataset.fam === fam.id; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
-      $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "");
-      $("#grLista").innerHTML = lista.map(({ f, x }) => tarjetaGrupo(f, x, { usos, mov: est.mov, global })).join("")
+      $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "") + (!global && (orden.length || ordenI.length) ? " · del más al menos eficiente" : "");
+      $("#grLista").innerHTML = lista.map(({ f, x }, i) => tarjetaGrupo(f, x, { usos, mov: est.mov, global, num: !global && (orden.length || ordenI.length) && pos({ f, x }) < 999 ? i + 1 : 0 })).join("")
         || `<div class="vacio">${t ? "Ningún grupo coincide con lo que escribiste." : "Ningún grupo coincide. Cambia los filtros."}</div>`;
       $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
     };
@@ -4296,7 +4300,7 @@
     const d = Number(r.dias_trabajo) || 1;
     return `Mano de obra: ${dinero(r.costo_mano_obra)} (${L.fmt(Number(r.personas) || 0)} persona${Number(r.personas) === 1 ? "" : "s"} × ${dinero(r.pago_diario)} × ${L.fmt(d)} día${d === 1 ? "" : "s"})`;
   }
-  const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">Registros</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">Próximas actividades</a>${esTecnico() ? `<a href="#/emitidas?lote=${h(encodeURIComponent(l.id))}" class="${sel === "rec" ? "sel" : ""}" style="text-decoration:none;text-align:center">Recetas</a>` : ""}</div>`;
+  const tabsLote = (l, sel) => `<div class="seg" role="group" aria-label="Lote"><a href="#/lote/${h(encodeURIComponent(l.id))}" class="${sel === "reg" ? "sel" : ""}" style="text-decoration:none;text-align:center">${esTecnico() ? "Historial" : "Registros"}</a><a href="#/lote/${h(encodeURIComponent(l.id))}?v=prox" class="${sel === "prox" ? "sel" : ""}" style="text-decoration:none;text-align:center">${esTecnico() ? "Pendientes" : "Próximas actividades"}</a>${esTecnico() ? `<a href="#/emitidas?lote=${h(encodeURIComponent(l.id))}" class="${sel === "rec" ? "sel" : ""}" style="text-decoration:none;text-align:center">Recetas</a>` : ""}</div>`;
   // próximas actividades del lote: la última fecha «próxima» que se puso al registrar cada actividad (y producto o labor)
   function vLoteProx(l) {
     const items = [];
@@ -4385,9 +4389,18 @@
       </div>`;
     };
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", plantasLote(l), et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
-      <main class="cont">${tabsLote(l, "reg")}${esTecnico() ? cajaVisitasLote(l) : ""}
-        ${esTecnico() ? `<div class="card" style="gap:6px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
-          <button type="button" class="btn" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>` : ""}
+      <main class="cont">${tabsLote(l, "reg")}${esTecnico() ? `<div class="card" style="gap:8px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
+          <span class="mini">Lo que hace el agricultor en este lote queda guardado aquí como base de datos e historial de aplicaciones.</span>
+          <a class="btn" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad del agricultor</a>
+          <span class="mini" style="text-align:center">Fumigación, abono, labor o cosecha</span>
+          <button type="button" class="btn sec" data-recetar="${h(l.id)}">${ic.mezcla}Recetar para este lote</button></div>
+        ${(() => { const dias = (f) => { const d = L.diasEntre(f, hoy()); return d <= 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días"; };
+          const fila = (tit, gr) => { const rs = todosLote.filter((r) => g(r) === gr).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))); if (!rs.length) return `<div class="fila" style="padding:6px 0;border-top:1px solid var(--borde)"><b>${tit}</b><span class="mini">Sin registros</span></div>`;
+            const f0 = rs[0].fecha, nom = [...new Set(rs.filter((r) => r.fecha === f0).map((r) => r.producto_nombre).filter(Boolean))].slice(0, 3).join(" + ");
+            return `<div class="fila" style="padding:6px 0;border-top:1px solid var(--borde)"><span><b>${tit}</b><br><span class="mini">${h(nom || "—")}</span></span><span style="text-align:right"><b>${fechaCorta(f0)}</b><br><span class="mini">${dias(f0)}</span></span></div>`; };
+          return `<section class="card" style="gap:0"><span class="etq" style="margin-bottom:4px">Últimas aplicaciones</span>${fila("Fumigación", "fumigacion")}${fila("Fertilización", "fertilizacion")}${fila("Labores", "labor")}</section>`; })()}
+        ${cajaVisitasLote(l)}
+        <div class="etq" style="margin-top:4px">Historial completo</div>` : ""}
         <label class="campo">Periodo<select id="fPer"><option value="">Todo</option><option value="f" ${porFechas ? "selected" : ""}>Elegir fechas</option></select></label>
         ${porFechas ? `<div class="grid2"><label class="campo">Desde<input type="date" id="fDesde" value="${h(desde)}" max="${hoy()}"></label><label class="campo">Hasta<input type="date" id="fHasta" value="${h(hasta)}" max="${hoy()}"></label></div>` : ""}
         ${cargasDe(todos) ? `<section class="card" style="gap:4px"><div class="fila"><span class="etq">Total aplicado</span><b>${h(cargasDe(todos))}</b></div></section>` : ""}
