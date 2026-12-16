@@ -1318,7 +1318,7 @@
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
             ${x.usos.length ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
-            <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => filaIA(fam, y, o)).join("")}</div>
+            ${(() => { const ias = porIngrediente_(fam.id, x); return `<details class="ctl-det ias-det"><summary><b>Cómo actúa cada ingrediente</b><span class="ctl-res">${ias.length} ${ias.length === 1 ? "ingrediente" : "ingredientes"}</span></summary><div class="ias-lista">${ias.map((y) => filaIA(fam, y, o)).join("")}</div></details>`; })()}
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
           </div></details>`;
