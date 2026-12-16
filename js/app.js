@@ -2060,7 +2060,7 @@
     c.plagas.forEach((k) => pills.push(PLAGA_TEC[k]));
     c.malezas.forEach((k) => pills.push(MALEZA_TEC[k]));
     if (!pills.length) return p.control ? `<span class="mini">${/fungic|bacteric|desinfec|insectic|acaric|cebo|nematic|molusc|herbic/i.test(p.categoria || "") ? "Controla" : "Uso"}: <b>${h(String(p.control).replace(/^control (de|para)\s+/i, ""))}</b></span>` : "";
-    return ctlDet(pills.length === 1 ? pills[0].replace(/^Multisitio: t/, "T") : c.multi || c.mixto ? "Todas las clases" : pills.length + " usos", pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join(""));
+    return ctlDet(pills.length === 1 ? pills[0].replace(/^Multisitio: t/, "T") : c.multi || c.mixto ? "Todas las clases" : pills.length + (c.plagas.length && !c.hongos.length ? " tipos de plaga" : c.malezas.length && !c.hongos.length ? " tipos de maleza" : " grupos"), pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join(""));
   }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
