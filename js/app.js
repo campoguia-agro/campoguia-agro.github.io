@@ -1213,7 +1213,7 @@
   // tarjeta desplegable de un grupo químico: la usan «Grupos químicos» y «Buscar problema»
   function filaIA(fam, y, o) {
     const usos = o.usos || [], nomUso = (f, u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
-    return `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? `<span class="gr-ctl"><small>Controla</small>${y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")}</span>` : ""}</div>`;
+    return `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? ctlDet(y.ctl.usos.length === 1 ? (NOM_CTL[y.ctl.usos[0]] || nomUso(fam, y.ctl.usos[0])) : y.ctl.usos.length + (fam.id === "irac" ? " tipos de plaga" : fam.id === "hrac" ? " tipos de maleza" : " grupos"), y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")) : ""}</div>`;
   }
   // ---------------- buscador de Consultas: moléculas, grupos, códigos y etiquetas de toda la base FRAC · IRAC · HRAC
   // forma de comparar nombres: fitóftora = phytophthora, azoxistrobin = azoxistrobina
@@ -1257,7 +1257,7 @@
     return `<div class="card gr-item gr-mol"><div style="display:flex;gap:10px;align-items:center;padding:12px"><span class="gr-cod ${f.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(n.charAt(0).toUpperCase() + n.slice(1))}</b><small>${h(f.titulo)} ${h(x.cod)} · ${h(x.nombre)}</small></span></div>
       <div class="gr-det">
         <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
-        ${f.id === "frac" ? `<div><small>Controla (según su grupo)</small><span class="chips" style="gap:4px">${chipsControla(f, x, null, nomUso)}</span></div>` : ""}
+        ${x.usos.length ? ctlDet(resumenGrupo(f, x), chipsControla(f, x, null, nomUso)) : ""}
         <div><small>Cómo actúa</small>${filaIA(f, y, {})}</div>
         ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
         <div><small>En nuestro portafolio</small>${con.length ? con.map(itemProd).join("") : `<span class="mini">No tenemos un producto con este ingrediente activo.</span>`}
@@ -1301,9 +1301,14 @@
       ui.gr = { fam, uso: "", mov: "", mov2: "", txt: fam.toUpperCase() + " " + cod, solo: false }; grAbiertos.add(fam + cod); location.hash = "#/grupos"; }));
   }
   // «Controla» de un grupo FRAC: si cubre los 4 grupos de hongos (estrobilurinas y multisitios) va una sola etiqueta
-  const chipsControla = (f, x, usos, nomUso) => { const base = ["oo", "de", "as", "ba"], todos = base.every((u) => x.usos.includes(u)), sel = (u) => (usos || []).includes(u);
+  const chipsControla = (f, x, usos, nomUso) => { const base = ["oo", "de", "as", "ba"], todos = f.id === "frac" && base.every((u) => x.usos.includes(u)), sel = (u) => (usos || []).includes(u);
     if (!todos) return x.usos.map((u) => `<span class="pill ${usos ? (sel(u) ? "verde" : "gris") : "gris"}">${h(nomUso(u))}</span>`).join("");
     return `<span class="pill ${usos ? (base.some(sel) ? "verde" : "gris") : "gris"}" title="Oomicetos, deuteromicetos, ascomicetos y basidiomicetos">Todos los grupos de hongos</span>` + x.usos.filter((u) => !base.includes(u)).map((u) => `<span class="pill ${usos ? (sel(u) ? "verde" : "gris") : "gris"}">${h(nomUso(u))}</span>`).join(""); };
+  // «Controla» plegable: una línea con el resumen y la flecha; al tocarla salen todas las etiquetas
+  const ctlDet = (resumen, chips) => `<details class="ctl-det"><summary><b>Controla</b><span class="ctl-res">${h(resumen)}</span></summary><div class="chips" style="gap:4px;margin-top:8px">${chips}</div></details>`;
+  const resumenGrupo = (f, x) => { const n = x.usos.length, nom = (u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
+    if (f.id === "frac" && ["oo", "de", "as", "ba"].every((u) => x.usos.includes(u))) return x.usos.includes("bac") ? "Hongos y bacterias" : "Todos los grupos de hongos";
+    return n === 1 ? nom(x.usos[0]) : n + (f.id === "frac" ? " grupos" : f.id === "irac" ? " tipos de plaga" : " tipos de maleza"); };
   function tarjetaGrupo(fam, x, o) {
     o = o || {};
     const usos = o.usos || [], prods = o.prods || prodGrupo(fam.id, x.cod), k = (o.pref || "") + fam.id + x.cod;
@@ -1312,7 +1317,7 @@
           <div class="gr-det">
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
-            ${fam.id === "frac" ? `<div><small>Controla</small><span class="chips" style="gap:4px">${chipsControla(fam, x, usos, (u) => nomUso(fam, u))}</span></div>` : ""}
+            ${x.usos.length ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
             <div><small>Cómo actúa cada ingrediente</small>${porIngrediente_(fam.id, x).map((y) => filaIA(fam, y, o)).join("")}</div>
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
@@ -2055,7 +2060,7 @@
     c.plagas.forEach((k) => pills.push(PLAGA_TEC[k]));
     c.malezas.forEach((k) => pills.push(MALEZA_TEC[k]));
     if (!pills.length) return p.control ? `<span class="mini">${/fungic|bacteric|desinfec|insectic|acaric|cebo|nematic|molusc|herbic/i.test(p.categoria || "") ? "Controla" : "Uso"}: <b>${h(String(p.control).replace(/^control (de|para)\s+/i, ""))}</b></span>` : "";
-    return `<div class="controla"><span class="mini">Controla:</span>${pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join("")}</div>`;
+    return ctlDet(pills.length === 1 ? pills[0].replace(/^Multisitio: t/, "T") : c.multi || c.mixto ? "Todas las clases" : pills.length + " usos", pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join(""));
   }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };

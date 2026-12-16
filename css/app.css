@@ -877,3 +877,5 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .clima-d b{font-size:11px}.clima-d .e{font-size:20px;line-height:1.1}.clima-d .mx{font-weight:700}.clima-d .ll{color:#2563a8}
 .clima-d.hoy{outline:2px solid var(--verde,#1f6b3a)}
 .fuente-det summary{cursor:pointer}.fuente-det[open] summary{margin-bottom:2px}
+.ctl-det{margin:2px 0}.ctl-det summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 0}.ctl-det summary::-webkit-details-marker{display:none}
+.ctl-res{font-size:12px;color:var(--suave);display:flex;align-items:center;text-align:right}.ctl-res::after{content:"";flex-shrink:0;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-3px 2px 0 8px;transition:transform .15s}.ctl-det[open] .ctl-res::after{transform:rotate(-135deg);margin-top:3px}
