@@ -395,6 +395,10 @@
   const TANQUE = () => Number(aj("volumen_tanque_l", 200)), BOMBA = () => Number(aj("volumen_bomba_l", 20));
   const volL = () => (ui.vol === "tanque" ? TANQUE() : BOMBA());
   const volTxt = () => (ui.vol === "tanque" ? `tanque de ${TANQUE()} L` : `bomba de ${BOMBA()} L`);
+  // fuentes y bibliografía: cada tema y cada manual muestran de dónde salió la información
+  const limpiaFuente = (f) => String(f || "").replace(/[;,.]?\s*\brevisar\.?\s*(?=$|\s·)/gi, "").trim();
+  const fuenteTxt = (f) => { const t = limpiaFuente(f); return t ? (/^fuentes?(\s+\w+)?:/i.test(t) ? t : "Fuente: " + t) : ""; };
+  const bloqueFuentes = (titulo, filas) => filas.length ? `<details class="card fuente-det"><summary><b>${titulo}</b></summary>${filas.map((x) => `<p class="mini" style="margin:6px 0 0">${x}</p>`).join("")}</details>` : "";
   const TIPOS = [["general", "General"], ["plaga", "Plagas"], ["enfermedad", "Enfermedades"], ["maleza", "Malezas"], ["nutricion", "Nutrición"]];
   const RIESGO = { bajo: ["riesgo-bajo", "Riesgo bajo de sarna/hongos"], medio: ["riesgo-medio", "Riesgo medio de sarna/hongos"], ligero: ["riesgo-medio", "Riesgo medio de sarna/hongos"], alto: ["riesgo-alto", "Riesgo alto de sarna/hongos"] };
 
@@ -1784,6 +1788,11 @@
         <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${op2Ag() ? Iconos[k] : ""}${t}</button>`).join("")}</div>
         <label class="campo"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar en el manual…"></label>
         <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
+        ${(() => { const un = (l) => { const v = new Set(); return l.flatMap((x) => limpiaFuente(x).split(/\s·\s/)).map((x) => x.trim()).filter((x) => { const k = sinTilde(x); if (!x || v.has(k)) return false; v.add(k); return true; }); }, filas = [];
+          if (c.req_fuente) filas.push("<b>Requerimiento nutricional:</b> " + h(c.req_fuente)); if (c.fuente_suelo) filas.push("<b>Niveles de suelo:</b> " + h(c.fuente_suelo));
+          const fl = un(((I.c.etapas || []).filter((e) => e.cultivo_id === cid)).map((e) => e.fuente_lit)); if (fl.length) filas.push("<b>Fertilización:</b> " + fl.map(h).join("; "));
+          TIPOS.forEach(([k, t]) => { const fs = un(todos.filter((p) => p.tipo === k).map((p) => String(p.fuente || "").replace(/^fuentes?(\s+\w+)?:\s*/i, ""))); if (fs.length) filas.push(`<b>${h(t)}:</b> ` + fs.map(h).join("; ")); });
+          return bloqueFuentes("Fuentes y bibliografía de este manual", filas); })()}
       </main>`, "inicio");
     $$("[data-t]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY; ui.tipo = b.dataset.t; guardarUI(); vCultivo(cid); window.scrollTo(0, y); }));
     $("#buscar").addEventListener("input", (e) => {
@@ -2145,7 +2154,8 @@
     const grupos = new Set(recs.map((r) => P(r.producto_id).grupo).filter(Boolean));
     if (pr.tipo === "general") { // tema informativo del cultivo: texto, sin productos
       pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · General", q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}<main class="cont">${galeria(pr)}
-        <div class="card info-general">${String(pr.descripcion || "").split(/\n+/).filter((x) => x.trim()).map((x) => /^[-•]\s*/.test(x) ? `<p class="punto">${h(x.replace(/^[-•]\s*/, ""))}</p>` : `<p>${h(x)}</p>`).join("")}${pr.fuente ? `<span class="mini">${/^fuentes?:/i.test(pr.fuente) ? "" : "Fuente: "}${h(pr.fuente)}</span>` : ""}</div>
+        <div class="card info-general">${String(pr.descripcion || "").split(/\n+/).filter((x) => x.trim()).map((x) => /^[-•]\s*/.test(x) ? `<p class="punto">${h(x.replace(/^[-•]\s*/, ""))}</p>` : `<p>${h(x)}</p>`).join("")}</div>
+        ${bloqueFuentes("Fuentes y bibliografía", pr.fuente ? [h(fuenteTxt(pr.fuente))] : [])}
         <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(`Hola, tengo una consulta sobre ${pr.nombre.toLowerCase()} en mi cultivo de ${c ? c.nombre : ""}.`))}">${ic.wa}Consultar por WhatsApp</a></main>`, "inicio");
       conectarGaleria(pr); return; }
     pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
@@ -2157,6 +2167,7 @@
         ${recs.length ? carruselRecs(recs) : `<div class="vacio">Tu asesor aún no ha cargado recomendaciones para este tema.</div>`}
         ${otrasOpciones(pr, recs)}
         ${grupos.size > 1 ? `<div class="aviso azul">${ic.alerta}<div>Rota productos de <b>distinto grupo</b> (${[...grupos].map(h).join(", ")}) entre aplicaciones para evitar resistencia.</div></div>` : ""}
+        ${bloqueFuentes("Fuentes y bibliografía", pr.fuente ? [h(fuenteTxt(pr.fuente))] : [])}
         ${avisoSeguridad()}
         <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(`Hola, tengo una consulta sobre ${pr.nombre} en mi cultivo de ${c ? c.nombre : ""}. ¿Qué me recomienda?`))}">${ic.wa}Consultar por WhatsApp</a>
       </main>`, "inicio");
