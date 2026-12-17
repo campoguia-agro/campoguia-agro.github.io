@@ -1100,7 +1100,7 @@
         <div class="grid2">${sel("agCult", "Cultivo", cul, [["", "Todos"]].concat(cultivosL.map((x) => [x, x])))}${sel("agSec", "Sector", sec, [["", "Todos"]].concat(sectores.map((x) => [x, x])))}</div>
         ${sel("agFil", "Visitas", fil, [["", "Todos"], ["pend", "Visita pendiente"], ["sin", "Sin visita hace 30 días"]])}
         ${vis.map((a) => filaTec(fichaHref(a.k), icoLotes(a), h(a.nombre || "Sin agricultor"), h(detLotes(a)), pillAgr(a))).join("") || `<div class="vacio">${ags.length ? "Ningún agricultor coincide." : "Aún no hay agricultores."}</div>`}
-        ${!bus && !cul && !sec && !fil ? (mios ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : filaTec("#/lotes?nuevo=1&propio=1", IC.finca, "Mis lotes propios", "Aún no tienes: toca para agregar tu finca")) : ""}
+        ${!bus ? (mios ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : filaTec("#/lotes?nuevo=1&propio=1", IC.finca, "Mis lotes propios", "Aún no tienes: toca para agregar tu finca")) : ""}
         <a class="btn op2-grande" href="#/lotes?nuevo=1">${ic.mas}Nuevo agricultor</a>
       </main>`, "lotes");
     conectarMenu(); cargarSolicitudesVisita();
