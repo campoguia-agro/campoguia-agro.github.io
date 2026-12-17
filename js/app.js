@@ -924,7 +924,7 @@
       <main class="cont op2-cont">
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <div class="ag-grid">${TEMAS_AG.map(([k, t, s]) => `<button type="button" data-tema="${k}" class="ag-tile ${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
-        ${ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : `<span class="ag-mini">${IC[p.tipo] || IC.general}</span>`}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`).join("") || `<div class="vacio">Todavía no hay fichas de este tema.</div>`}</div>` : ""}
+        ${ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : `<span class="ag-mini">${IC[p.tipo] || IC.general}</span>`}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`).join("") || `<div class="vacio">Todavía no hay fichas de este tema.</div>`}</div>` : ""}
         <a class="ag-resumen" href="#/asesoria">${IC.plan}<span><b>¿Qué le pongo esta semana?</b><small>4 preguntas y te recomienda</small></span>${ic.flecha}</a>
         <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
       </main>`, "ayuda");
@@ -1894,7 +1894,7 @@
         <div class="etq" style="margin-top:4px">Información del cultivo, problemas y su manejo</div>
         <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${op2Ag() ? Iconos[k] : ""}${t}</button>`).join("")}</div>
         <label class="campo"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar en el manual…"></label>
-        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
+        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
         ${ui.tipo === "nutricion" ? bloqueDeficiencias(cid, todos) : ""}
         ${(() => { const un = (l) => { const v = new Set(); return l.flatMap((x) => limpiaFuente(x).split(/\s·\s/)).map((x) => x.trim()).filter((x) => { const k = sinTilde(x); if (!x || v.has(k)) return false; v.add(k); return true; }); }, filas = [];
           if (c.req_fuente) filas.push("<b>Requerimiento nutricional:</b> " + h(c.req_fuente)); if (c.fuente_suelo) filas.push("<b>Niveles de suelo:</b> " + h(c.fuente_suelo));
@@ -1906,7 +1906,7 @@
     $("#buscar").addEventListener("input", (e) => {
       const q = e.target.value.trim();
       if (q) { // buscar en todos los temas del cultivo, sin importar tildes ni errores de escritura
-        const fila = (p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h((TIPOS.find((t) => t[0] === p.tipo) || [])[1] || "")} · ${h(p.descripcion || "")}</span></div>${ic.flecha}</a>`;
+        const fila = (p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h((TIPOS.find((t) => t[0] === p.tipo) || [])[1] || "")} · ${h(p.descripcion || "")}</span></div>${ic.flecha}</a>`;
         const hallados = todos.filter((p) => L.coincideTexto(q, p.nombre + " " + (p.descripcion || "") + " " + (p.clasificacion || "")));
         if (hallados.length) { $("#probs").innerHTML = hallados.map(fila).join(""); return; }
         if (q.length < 3) { $("#probs").innerHTML = `<div class="vacio">Sin resultados.</div>`; return; }
@@ -1931,8 +1931,9 @@
   // ------------------------------------------------------------ PROBLEMA -> recomendaciones
   // fotos referenciales del manual (las carga el asesor desde el panel)
   const fotosDe = (pr) => (Array.isArray(pr && pr.fotos) ? pr.fotos : []).filter((x) => x && (/^https:\/\/[^\s"'<>]+$/i.test(String(x.url)) || /^data:image\/(jpeg|png|webp);base64,/.test(String(x.url))));
+  const ilusDe = (pr) => (window.Ilus && !fotosDe(pr).length ? window.Ilus.para(pr) : "");
   function galeria(pr) {
-    const fs = fotosDe(pr); if (!fs.length) return "";
+    const fs = fotosDe(pr); if (!fs.length) { const il = ilusDe(pr); return il ? `<figure class="ilus-fig">${il}<figcaption>Ilustración referencial (no es una foto real). Tu asesor puede reemplazarla con una foto del campo.</figcaption></figure>` : ""; }
     return `<div class="galeria" role="list" aria-label="Fotografías de ${h(pr.nombre)}">${fs.map((x, i) => `<figure role="listitem"><button type="button" class="foto-btn" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${h(x.url)}" alt="${h(pr.nombre)}${x.credito ? " · " + h(x.credito) : ""}" loading="lazy"></button>${x.credito || fs.length > 1 ? `<figcaption>${fs.length > 1 ? `<b>${i + 1}/${fs.length}</b> ` : ""}${h(x.credito || "")}</figcaption>` : ""}</figure>`).join("")}</div>`;
   }
   // zoom solo dentro del visor de fotos: pellizcar con dos dedos, arrastrar cuando está ampliada y doble toque
