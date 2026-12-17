@@ -564,6 +564,10 @@
   const rutaDe = (x) => (!x || x === "#" ? "#/" : x);
   const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
   const esFormulario = (x) => /^#\/(registrar|cosecha|agendar|visita)\b|[?&]nuevo=1/.test(x);
+  // al volver con la flecha, cada pantalla recupera el punto donde estaba
+  const scrollRuta = {}; let fueAtras = false, ultI = 0;
+  window.addEventListener("scroll", () => { scrollRuta[location.hash] = window.scrollY; }, { passive: true });
+  window.addEventListener("popstate", (e) => { const i = e.state && e.state.i; if (typeof i === "number" && i < ultI) { fueAtras = true; setTimeout(() => { fueAtras = false; }, 900); } });
   function anotarRuta() {
     const x = rutaDe(location.hash), ult = pila[pila.length - 1];
     const guardada = history.state && typeof history.state.i === "number" ? history.state.i : null;
@@ -575,6 +579,7 @@
     else if (ult && esFormulario(ult.h)) pila.pop(); // al salir de un formulario no se vuelve a él
     pila.push({ h: x, i: indice, menu });
     porMenu = false;
+    ultI = indice;
     try { history.replaceState({ i: indice }, ""); } catch (e) { /* sin historial */ }
   }
   function volverAtras(porDefecto) {
@@ -600,7 +605,7 @@
   function pintar(html, navSel) {
     const app = $("#app");
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
-    window.scrollTo(0, mantenerScroll === null ? 0 : mantenerScroll); mantenerScroll = null;
+    window.scrollTo(0, mantenerScroll === null ? (fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
     ponerVolver();
   }
   const opcionesProductos = (selId, filtro) => {
@@ -1402,22 +1407,23 @@
     const CULT = [["pitahaya", "Pitahaya"], ["cacao", "Cacao"], ["maiz", "Maíz"], ["malanga", "Malanga"]];
     const nomDonde = { vie: "Hojas viejas (abajo)", med: "Hojas medias", jov: "Hojas jóvenes (arriba)" };
     const prodPorNombre = (nom) => (I.c.productos || []).find((p) => sinTilde(p.nombre) === sinTilde(nom));
-    const seccion = (tit, res, cuerpo, abierto) => `<details class="ctl-det nu-sec" ${abierto ? "open" : ""}><summary><b>${tit}</b><span class="ctl-res">${h(res)}</span></summary><div class="nu-cuerpo">${cuerpo}</div></details>`;
+    const ab = est.ab = est.ab || {}; let cur = "";
+    const abre = (k, d) => (ab[k] !== undefined ? ab[k] : d) ? "open" : "";
+    const seccion = (tit, res, cuerpo, abierto) => `<details class="ctl-det nu-sec" data-k="${cur}|${tit}" ${abre(cur + "|" + tit, abierto)}><summary><b>${tit}</b><span class="ctl-res">${h(res)}</span></summary><div class="nu-cuerpo">${cuerpo}</div></details>`;
     function tarjeta(n, o) {
-      o = o || {};
+      o = o || {}; cur = n.id;
       const mec = n.abs.mec.map(([c, t]) => `<span class="pill ${t === "p" ? "verde" : "gris"}">${h(N.MEC[c])}${t === "p" ? " · principal" : ""}</span>`).join("");
       const prods = n.corr.prods.map(prodPorNombre).filter(Boolean);
       const cultivos = (est.cult ? CULT.filter((c) => c[0] === est.cult) : CULT).map(([k, t]) => `<p><b>${t}:</b> ${h(n.cult[k])}</p>`).join("");
       const donde = n.def.donde.map((d) => nomDonde[d]).join(" y ");
-      return `<details class="card gr-item nu-card" ${o.abierto ? "open" : ""}><summary><span class="gr-cod nu-${n.g}">${h(n.sim)}</span><span class="gr-tx"><b>${h(n.nombre)}</b><small>${h(N.GRUPOS[n.g])} · ${h(n.pl.mov)}</small></span>${o.coincide ? `<span class="pill ${o.coincide === 2 ? "verde" : "ambar"}">${o.coincide === 2 ? "Coincide" : "Posible"}</span>` : ""}<span class="nu-mini">${N.hoja(n.id)}</span></summary>
+      return `<details class="card gr-item nu-card" data-k="${n.id}" ${abre(n.id, o.abierto)}><summary><span class="gr-cod nu-${n.g}">${h(n.sim)}</span><span class="gr-tx"><b>${h(n.nombre)}</b><small>${h(N.GRUPOS[n.g])} · En la planta: ${h(n.pl.mov.split("(")[0].trim().toLowerCase())}</small></span>${o.coincide ? `<span class="pill ${o.coincide === 2 ? "verde" : "ambar"}">${o.coincide === 2 ? "Coincide" : "Posible"}</span>` : ""}<span class="nu-mini">${N.hoja(n.id)}</span></summary>
         <div class="gr-det nu-det">
           ${seccion("Deficiencia", donde, `<div class="nu-dib">${est.cult === "pitahaya" ? N.tallo(n) : N.hoja(n.id)}${N.planta(n.def.donde)}<div class="nu-dib-t"><small>Aparece primero en</small><b>${h(donde)}</b><small style="margin-top:6px">Se ve así</small>${n.def.patron.map((c) => `<span class="pill gris">${h(N.PATRON[c])}</span>`).join("")}</div></div>
             <p><b>A nivel fisiológico:</b> ${h(n.def.fisio)}</p><p><b>Síntomas:</b> ${h(n.def.sint)}</p>`, true)}
           ${seccion("En el suelo", n.suelo.mov.split(/[;·]/)[0].trim(), `<p>${h(n.suelo.txt)}</p>`)}
           ${seccion("Cómo lo absorbe la planta", n.abs.mec.filter((m) => m[1] === "p").map((m) => N.MEC[m[0]]).join(""), `<p><b>Forma que absorbe:</b> ${h(n.ion)}</p><div class="chips" style="gap:4px;margin-bottom:6px">${mec}</div><p>${h(n.abs.txt)}</p>`)}
           ${seccion("En la planta", n.pl.mov, `<p>${h(n.pl.txt)}</p><p><b>Función:</b> ${h(n.funcion)}</p>`)}
-          ${seccion("Exceso y toxicidad", "", `<p>${h(n.exc)}</p>`)}
-          ${seccion("Interacciones y antagonismos", "", `<p>${h(n.ant)}</p>`)}
+          ${seccion("Exceso y antagonismos", "", `<p><b>Si sobra:</b> ${h(n.exc)}</p><p><b>Con qué choca:</b> ${h(n.ant)}</p>`)}
           ${seccion("Cómo corregirlo", /foliar/i.test(n.corr.via) ? (/suelo|quelatos/i.test(n.corr.via) ? "Suelo o foliar" : "Foliar") : "Suelo", `<p>${h(n.corr.via)}</p><p><b>Fuentes:</b> ${h(n.corr.fuentes)}</p><p class="mini">Dosis y momento según análisis de suelo o foliar y la etiqueta del producto.</p>${prods.length ? `<small class="nu-sub">En nuestro portafolio</small>${prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.categoria].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("")}` : ""}`)}
           ${seccion(est.cult ? "En " + CULT.find((c) => c[0] === est.cult)[1].toLowerCase() : "En tus cultivos", "", cultivos)}
         </div></details>`;
@@ -1448,6 +1454,7 @@
         ${est.tab === "dx" ? dx() : (est.cult ? "" : "") + `<label class="campo">Cultivo<select id="nuCult"><option value="">Todos</option>${CULT.map(([k, t]) => `<option value="${k}" ${est.cult === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>` + elementos()}
       </main>`, "consultas");
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vNutricion(); window.scrollTo(0, y); };
+    $$("#app details[data-k]").forEach((d) => d.addEventListener("toggle", () => { ab[d.dataset.k] = d.open; }));
     $$("[data-tab]").forEach((b) => b.addEventListener("click", () => re({ tab: b.dataset.tab })));
     $$("[data-donde]").forEach((b) => b.addEventListener("click", () => re({ donde: est.donde === b.dataset.donde ? "" : b.dataset.donde })));
     $$("[data-que]").forEach((b) => b.addEventListener("click", () => { const c = b.dataset.que, q = (est.que || []).slice(); const i = q.indexOf(c); if (i >= 0) q.splice(i, 1); else q.push(c); re({ que: q }); }));
@@ -1457,6 +1464,7 @@
 
   // Consultas técnicas
   function vConsultas() {
+    if (ui.nu) ui.nu.ab = {};
     const cid = ui.cultivo || (cultivos()[0] || {}).id;
     pintar(`${cabTec("Consultas técnicas", "Busca o toca un tema")}
       <main class="cont op2-cont">
@@ -1869,13 +1877,12 @@
     pintar(`${barra("Falta de " + n.nombre.toLowerCase() + " (" + n.sim + ")", "Deficiencia en " + c.nombre, "#/cultivo/" + h(cid))}
       <main class="cont op2-cont">
         <div class="card nu-dib" style="padding:12px;align-items:center">${dibujoDef(n, cid)}${N.planta(n.def.donde)}<div class="nu-dib-t"><small>Aparece primero en</small><b>${h(donde)}</b></div></div>
-        <div class="card" style="gap:6px"><b>Cómo se ve en ${h(c.nombre.toLowerCase())}</b><p style="margin:0">${h(n.cult[cid] || n.def.sint)}</p>${n.cult[cid] ? `<details class="otras"><summary class="etq">Cómo se ve en general</summary><p style="margin:6px 0 0">${h(n.def.sint)}</p></details>` : ""}</div>
+        <div class="card" style="gap:6px"><b>Cómo se ve en ${h(c.nombre.toLowerCase())}</b><p style="margin:0">${h(n.cult[cid] || n.def.sint)}</p></div>
         <div class="card" style="gap:6px"><b>Qué hacer</b><p style="margin:0">${h(n.corr.via)}</p><p class="mini" style="margin:0">Dosis y momento según tu asesor, el análisis y la etiqueta del producto.</p></div>
         ${prods.length ? `<div class="card" style="gap:6px"><b>Productos que pueden ayudar</b>${prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.categoria].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("")}</div>` : ""}
         <div class="aviso ambar" style="padding:10px 12px">${ic.alerta}<div>Estos síntomas se parecen a los de plagas, enfermedades de la raíz, falta o exceso de agua y problemas del suelo. Confírmalo con tu asesor antes de aplicar.</div></div>
-        ${esTecnico() ? `<a class="btn sec" href="#/nutricion" id="verFichaNutri">Ver la ficha técnica completa (Consultas)</a>` : `<a class="btn wa chico" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", en mi " + c.nombre + " veo síntomas que parecen falta de " + n.nombre.toLowerCase() + ". ¿Me puede orientar?"))}" target="_blank" rel="noopener">${ic.wa}Consultar a mi asesor</a>`}
+        ${esTecnico() ? "" : `<a class="btn wa chico" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", en mi " + c.nombre + " veo síntomas que parecen falta de " + n.nombre.toLowerCase() + ". ¿Me puede orientar?"))}" target="_blank" rel="noopener">${ic.wa}Consultar a mi asesor</a>`}
       </main>`, "inicio");
-    const v = $("#verFichaNutri"); if (v) v.addEventListener("click", () => { ui.nu = Object.assign({ donde: "", que: [], cult: "" }, ui.nu || {}, { tab: "el", cult: cid }); guardarUI(); });
   }
 
   function vCultivo(cid) {

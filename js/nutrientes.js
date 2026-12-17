@@ -23,8 +23,8 @@
     def: { donde: ["vie"], patron: ["uni", "ena"],
       fisio: "Baja la síntesis de clorofila y proteínas: menos fotosíntesis y crecimiento lento. La planta recicla el N de las hojas viejas, por eso se amarillean primero. Los azúcares sobran y pueden formar pigmentos rojizos en tallos y peciolos.",
       sint: "Amarillamiento parejo que empieza en las hojas más viejas (las de abajo), normalmente desde la punta y a lo largo de la nervadura central en forma de «V»; luego la hoja se seca y cae. Plantas pálidas, hojas pequeñas, poca ramificación y floración; frutos pequeños y maduración temprana." },
-    exc: "Crecimiento vegetativo exagerado, follaje verde oscuro y blando, retraso de floración y cuajado, más ataque de plagas chupadoras y enfermedades, menos calidad y poscosecha. El nitrato sobrante contamina el agua.",
-    ant: "El amonio en exceso compite con K⁺, Ca²⁺ y Mg²⁺ y acidifica la rizosfera. Mucho N sin K descompensa el cultivo (relación N:K) y aumenta la demanda de P, K, Cu y Zn.",
+    exc: "Follaje verde oscuro y blando, crecimiento vegetativo exagerado, retraso de floración y cuajado, más plagas chupadoras y enfermedades, menos calidad y poscosecha. El nitrato sobrante contamina el agua.",
+    ant: "El amonio compite con K⁺, Ca²⁺ y Mg²⁺ y acidifica la rizosfera. Mucho N sin K descompensa la relación N:K y sube la demanda de P, K, Cu y Zn.",
     corr: { via: "Suelo, fraccionado, o foliar para una corrección rápida.", fuentes: "Urea (46 %), nitrato de amonio, sulfato de amonio (aporta S), nitrato de calcio y de potasio, fórmulas NPK. Aplica con humedad en el suelo; evita suelo seco o encharcado.",
       prods: ["Urea Granulada", "Nitrato de Amonio", "Sulfato de Amonio Granulado", "Soli Nitro", "Solei Nitroz 44", "Agronitrógeno"] },
     cult: { pitahaya: "Tallos (cladodios) verde pálido o amarillentos, delgados y de crecimiento lento. En un estudio DRIS en Ecuador el N fue de los nutrientes más limitantes.",
@@ -40,8 +40,8 @@
     def: { donde: ["vie"], patron: ["mor", "ena"],
       fisio: "Falta energía (ATP) y se frenan la síntesis de proteínas y la división celular. Se acumulan azúcares que estimulan pigmentos antocianinos (tonos morados). Raíz y brotes crecen poco y se retrasa la floración.",
       sint: "Plantas pequeñas, de crecimiento lento, con hojas verde oscuro o azuladas que luego toman tonos morados o rojizos, primero en hojas viejas (punta, bordes y peciolo). En casos fuertes puntas y bordes se secan. Pocas raíces, floración y cuajado tardíos, frutos pequeños y maduración tardía." },
-    exc: "Rara vez da síntomas directos. El exceso induce deficiencias de zinc, hierro, manganeso y cobre, y se acumula en el suelo (riesgo de contaminar el agua).",
-    ant: "Mucho P reduce la absorción de Zn, Fe y Cu (más P, menos Zn). El exceso de Ca (suelos calcáreos) precipita fosfatos. En suelos ácidos el Fe y Al lo fijan.",
+    exc: "Rara vez da síntomas directos. Se acumula en el suelo y puede contaminar el agua.",
+    ant: "Mucho P reduce la absorción de Zn, Fe, Mn y Cu (más P, menos Zn). El exceso de Ca (suelos calcáreos) precipita fosfatos; en suelos ácidos el Fe y el Al lo fijan.",
     corr: { via: "Suelo, localizado cerca de la raíz al sembrar o al inicio; el foliar solo como apoyo.", fuentes: "Fosfato diamónico (DAP) y monoamónico (MAP), superfosfatos, fosfato de urea; en foliar, fosfatos solubles. Si el suelo es muy ácido, corrige el pH (encalado) para liberar el P fijado.",
       prods: ["Urea Phosphate UP", "Radical Phos", "Soli Phos", "Solugro 12-48-8", "Rayphos", "Vitafol 10-40-10"] },
     cult: { pitahaya: "Tallos de crecimiento lento y poco enraizamiento. Importante en enraizamiento, floración y cuajado.",
@@ -57,8 +57,8 @@
     def: { donde: ["vie"], patron: ["bor", "man"],
       fisio: "Se pierde el control de estomas y de agua, se frena la síntesis de proteínas y azúcares y su transporte al fruto. Las células de los bordes mueren por falta de turgencia y se acumulan compuestos tóxicos (putrescina) que causan las manchas y la necrosis.",
       sint: "Hojas viejas con clorosis en puntas y bordes que avanza hacia dentro y luego se vuelve necrosis (quemazón marrón en el borde), a veces con manchas. Bordes curvados o enrollados. Frutos pequeños, de poca calidad y maduración despareja; más caída y más sensibilidad a sequía, frío y enfermedades." },
-    exc: "No suele verse directo, pero el exceso (sobre todo con KCl) reduce la absorción de Ca y Mg: falta de Mg en hojas viejas y de Ca en frutos. El cloruro aumenta la salinidad.",
-    ant: "El K compite con Ca²⁺, Mg²⁺ y NH₄⁺: mucho K, falta Mg y Ca; mucho Ca o Mg, falta K. Vigila las relaciones Ca:Mg:K del análisis de suelo.",
+    exc: "No suele verse directo. Con KCl, el cloruro aumenta la salinidad.",
+    ant: "Compite con Ca²⁺, Mg²⁺ y NH₄⁺: mucho K, falta Mg (hojas viejas) y Ca (frutos); mucho Ca o Mg, falta K. Vigila las relaciones Ca:Mg:K del análisis de suelo.",
     corr: { via: "Suelo, fraccionado (sobre todo en suelos arenosos), o foliar; clave en el llenado del fruto.", fuentes: "Sulfato de potasio, nitrato de potasio, muriato (KCl; ojo con el cloruro en cultivos sensibles) y fórmulas con K. En foliar, sulfato o nitrato de potasio.",
       prods: ["Sulfato de Potasio GR", "Nitrato de Potasio GR", "Muriato de Potasio GR Blanco", "Soli K", "Agropotasion", "Solei K 44 NT", "Nutriq. Cosecha", "Sugar Express 4-10-40"] },
     cult: { pitahaya: "Estudios en Ecuador reportan al K como el elemento más abundante en los tallos. Falta de K: tallos débiles, menos calidad y menos °Brix en el fruto.",
@@ -74,8 +74,8 @@
     def: { donde: ["jov"], patron: ["def", "yem", "bor", "fru"],
       fisio: "Las paredes celulares se debilitan y las membranas pierden integridad. Mueren los meristemos y las puntas de raíz, y los tejidos quedan blandos, necróticos o rajados.",
       sint: "Hojas jóvenes pequeñas, deformadas, con puntas dobladas o en gancho y necrosis de borde y punta; muerte de la yema terminal y de las puntas de raíz (raíces cortas y oscuras). En frutos: pudrición apical, «bitter pit», rajaduras, frutos blandos y mala poscosecha; flores que caen y mal cuajado." },
-    exc: "Por sí solo casi no se ve, pero sube el pH y reduce la absorción de Mg, K, B, Fe, Zn y Mn (deficiencias inducidas).",
-    ant: "Compite con K⁺, Mg²⁺ y NH₄⁺. Mucho Ca (suelos calcáreos o encalado excesivo) causa deficiencias de Mg, K, B, Zn, Fe y Mn. Mucho K o Mg dificulta la absorción de Ca. El Ca y el B trabajan juntos en la pared celular.",
+    exc: "Por sí solo casi no se ve; sube el pH del suelo (encalado excesivo o suelos calcáreos).",
+    ant: "Compite con K⁺, Mg²⁺ y NH₄⁺: mucho Ca causa deficiencias de Mg, K, B, Zn, Fe y Mn; mucho K o Mg dificulta absorber Ca. El Ca y el B trabajan juntos en la pared celular.",
     corr: { via: "Suelo con enmiendas según pH y análisis; foliar dirigido a brotes y frutos nuevos, repetido.", fuentes: "Cal agrícola, dolomita (aporta también Mg), yeso agrícola, nitrato de calcio, cloruro de calcio o quelatos foliares. Al ser inmóvil, el foliar debe repetirse en brotes y frutos en crecimiento.",
       prods: ["Nitrato de Calcio + Boro", "Calbit", "Solei CaO 20", "Alcaplant", "Caldolomita", "Calcimend granulado", "Calcimend polvo", "Granumax", "Azufertil 2E"] },
     cult: { pitahaya: "En un estudio DRIS en Ecuador el calcio fue de los nutrientes más limitantes. También se reportan costras blanco-grisáceas con cristales de oxalato de calcio en tallos maduros de Hylocereus (no siempre es deficiencia). Más Ca en el fruto mejora su duración.",
@@ -91,8 +91,8 @@
     def: { donde: ["vie", "med"], patron: ["ent"],
       fisio: "Se degrada la clorofila y baja la fotosíntesis. Se acumulan azúcares en la hoja y se frena su transporte; con mucha luz el cloroplasto se daña más.",
       sint: "Amarillamiento entre las nervaduras, que se quedan verdes. Empieza en el borde y avanza al centro, a veces con tonos bronce o rojizos, y puede llegar a necrosis. Queda una zona verde junto a la nervadura y la base de la hoja. Caída temprana de hojas, menos rendimiento y calibre." },
-    exc: "Raro. Reduce la absorción de K y Ca (deficiencias inducidas) y compacta suelos con alta relación Mg:Ca.",
-    ant: "Competencia de doble vía con K y Ca: mucho K, falta Mg (muy común en hojas viejas con fertilización pesada de K). El NH₄⁺ también la reduce. Busca equilibrio según el análisis de suelo.",
+    exc: "Raro. Compacta los suelos con alta relación Mg:Ca.",
+    ant: "Competencia de doble vía con K y Ca: mucho K, falta Mg (muy común en hojas viejas con fertilización pesada de K); mucho Mg reduce K y Ca. El NH₄⁺ también la reduce.",
     corr: { via: "Suelo (dolomita o sulfato de magnesio) o foliar para respuesta rápida.", fuentes: "Dolomita o cal dolomítica (si hay que subir el pH), sulfato de magnesio (kieserita o epsomita), óxido de magnesio. En foliar, sulfato de magnesio en dosis bajas y repetido.",
       prods: ["Sulfato de Magnesio GR Kieserite", "Tigsamag 1E", "Tigsamag 4E", "Caldolomita", "Granumax", "Granumax 2.1 S"] },
     cult: { pitahaya: "En los tallos se ve como pérdida de verde; vigila el equilibrio K:Mg si fertilizas fuerte con potasio (orientativo).",
@@ -108,8 +108,8 @@
     def: { donde: ["jov"], patron: ["uni", "ena"],
       fisio: "Baja la síntesis de proteínas (cisteína, metionina) y de clorofila; se acumulan N no proteico y nitratos.",
       sint: "Amarillamiento parejo y pálido que empieza en las hojas jóvenes (parece deficiencia de N, pero arriba) y puede abarcar toda la planta. Tallos delgados y duros, poco desarrollo, madurez retrasada y menos proteína." },
-    exc: "Raramente tóxico. El exceso puede acidificar el suelo y subir la salinidad; mucho sulfato compite con el molibdeno.",
-    ant: "Compite con Mo (molibdato). Mucho N sin S reduce la eficiencia del N (relación N:S descompensada).",
+    exc: "Raramente tóxico. Puede acidificar el suelo y subir la salinidad.",
+    ant: "Compite con Mo (molibdato). Mucho N sin S reduce la eficiencia del N (relación N:S).",
     corr: { via: "Suelo o foliar.", fuentes: "Sulfato de amonio, sulfato de potasio, sulfato de magnesio, yeso, sulfatos de microelementos, tiosulfato; o azufre elemental (lento).",
       prods: ["Sulfato de Amonio Granulado", "Azufertil 2E", "Azufertil 5E", "Sulfato de Potasio GR", "Sulfato de Magnesio GR Kieserite", "Soli Nitro", "Urea+S Active"] },
     cult: { pitahaya: "Tallos nuevos con verde pálido general; se confunde con N (el N afecta lo viejo, el S lo nuevo) (orientativo).",
@@ -125,8 +125,8 @@
     def: { donde: ["jov"], patron: ["ent"],
       fisio: "Se frena la formación de clorofila (hojas amarillas o casi blancas) y bajan la fotosíntesis y la respiración. También crecen menos las raíces.",
       sint: "Hojas jóvenes con amarillamiento entre nervaduras muy fino (red verde sobre fondo amarillo claro), que puede llegar a blanco-amarillento con quemadura del borde; las hojas viejas siguen verdes. Brotes cortos. Es frecuente con pH alto o exceso de cal, mal drenaje, raíces dañadas (nematodos) o exceso de P, Mn, Zn y Cu." },
-    exc: "Toxicidad en suelos ácidos y anegados: bronceado y puntos marrones en hojas viejas, raíces oscuras; reduce P, Zn y Mn.",
-    ant: "El exceso de P, Zn, Mn, Cu y bicarbonato reduce su disponibilidad; mucho Fe puede inducir falta de Mn y Zn. El nitrato favorece la clorosis; el amonio la reduce.",
+    exc: "Toxicidad en suelos ácidos y anegados: bronceado y puntos marrones en hojas viejas, raíces oscuras.",
+    ant: "El exceso de P, Zn, Mn, Cu y bicarbonato reduce su disponibilidad; mucho Fe puede inducir falta de Mn, Zn y P. El nitrato favorece la clorosis; el amonio la reduce.",
     corr: { via: "Quelatos al suelo o foliar; corrige también drenaje y pH.", fuentes: "Quelatos de hierro (EDDHA o HBED estables en pH alto; EDTA o DTPA en pH menores), sulfato ferroso foliar con acidificante; mejora la materia orgánica y el drenaje.",
       prods: ["Magma HQ-Massó", "Grow Combi 1"] },
     cult: { pitahaya: "Aclaramiento general de tallos nuevos en suelos calcáreos o encharcados (orientativo).",
@@ -142,8 +142,8 @@
     def: { donde: ["jov", "med"], patron: ["ent", "man"],
       fisio: "Se afecta la fotosíntesis (fotosistema II) y la síntesis de clorofila y lignina: la hoja queda con menos pigmento entre las nervaduras.",
       sint: "Hojas jóvenes o medias con clorosis entre nervaduras en red (nervaduras verdes más gruesas que en Fe), con motas amarillo-grisáceas y pequeñas manchas necróticas o puntos marrones." },
-    exc: "Hojas viejas con puntos marrón-negros, quemazón y arrugamiento (suelos ácidos y anegados); reduce Fe, Mg y Ca e induce clorosis.",
-    ant: "Compite con Fe, Mg, Ca, Zn y Cu. Exceso de Mn, falta de Fe (clorosis); exceso de Fe, falta de Mn.",
+    exc: "Hojas viejas con puntos marrón-negros, quemazón y arrugamiento (suelos ácidos y anegados).",
+    ant: "Compite con Fe, Mg, Ca, Zn y Cu: exceso de Mn, falta de Fe (clorosis), Mg y Ca; exceso de Fe, falta de Mn.",
     corr: { via: "Foliar (rápido) o suelo; corrige el pH con cuidado.", fuentes: "Sulfato de manganeso, quelatos de Mn en foliar, fórmulas de microelementos. Si el pH es muy alto, acidifica con azufre o fertilizantes acidificantes.",
       prods: ["Soli Plex", "Magma HQ-Massó", "Grow Combi 1"] },
     cult: { pitahaya: "En un estudio DRIS en Ecuador se encontró acumulación excesiva de Mn en pitahaya: es más probable el exceso que la falta. Manchas oscuras en suelo ácido, piensa en exceso.",
@@ -159,8 +159,8 @@
     def: { donde: ["jov", "med"], patron: ["def", "ent", "ena"],
       fisio: "Baja la síntesis de auxinas y proteínas, y se acortan entrenudos y hojas: crecimiento en roseta, hojas pequeñas y estrechas.",
       sint: "Entrenudos cortos y hojas jóvenes pequeñas, estrechas y agrupadas en roseta («hoja pequeña»), con clorosis entre nervaduras o bandas amarillas junto a la nervadura central, a veces con manchas bronceadas. Brotes pequeños, poca floración y cuajado." },
-    exc: "Toxicidad: clorosis (inducida de Fe), manchas marrones y poco desarrollo de raíces, en suelos ácidos contaminados.",
-    ant: "El exceso de P es la principal causa de deficiencia de Zn (P-Zn). También compiten Ca, Fe, Cu y Mn; el N alto aumenta la demanda de Zn.",
+    exc: "Toxicidad en suelos ácidos contaminados: manchas marrones y poco desarrollo de raíces.",
+    ant: "El exceso de P es la principal causa de deficiencia de Zn (P-Zn). También compiten Ca, Fe, Cu y Mn; mucho Zn induce clorosis por falta de Fe; el N alto aumenta la demanda de Zn.",
     corr: { via: "Foliar para respuesta rápida y suelo en lotes con historial de deficiencia.", fuentes: "Sulfato de zinc (suelo y foliar), quelato Zn-EDTA, óxido de zinc (lento) y fertilizantes con Zn. Evita dosis altas de P.",
       prods: ["Sulfato de Zinc Granulado", "Boro Zinc 10-10", "Soli Tec", "Azufertil 5E", "Tigsamag 4E", "Solei Nitroz 44"] },
     cult: { pitahaya: "Tallos nuevos finos o de crecimiento corto (orientativo).",
@@ -176,8 +176,8 @@
     def: { donde: ["jov"], patron: ["def", "yem", "uni"],
       fisio: "Se afecta la lignificación y la formación del polen: los tejidos nuevos se doblan y quedan débiles, y baja la fotosíntesis.",
       sint: "Hojas jóvenes pálidas con puntas blanquecinas que se enrollan, tallos débiles que se doblan, torcedura y secado de brotes (muerte regresiva). En cereales, puntas blancas y espigas vacías por esterilidad del polen." },
-    exc: "Raíces oscuras y con pocos pelos, clorosis de Fe inducida y crecimiento detenido; frecuente tras años de aspersiones cúpricas en suelos ácidos.",
-    ant: "Compite con Fe, Zn y Mn. Mucho N, P o Zn inducen deficiencia de Cu; mucho Cu induce falta de Fe.",
+    exc: "Raíces oscuras y con pocos pelos, crecimiento detenido; frecuente tras años de aspersiones cúpricas en suelos ácidos.",
+    ant: "Compite con Fe, Zn y Mn: mucho Cu induce clorosis por falta de Fe; mucho N, P o Zn inducen deficiencia de Cu.",
     corr: { via: "Foliar con sulfato o quelato en dosis bajas; revisa el historial de fungicidas cúpricos.", fuentes: "Sulfato de cobre, oxicloruro, quelato de cobre y fórmulas de microelementos. Evita dosis altas (fitotoxicidad).",
       prods: ["Grow Combi 1"] },
     cult: { pitahaya: "Poco documentado; los fungicidas cúpricos ya aportan Cu, revisa antes de añadir más.",
@@ -244,8 +244,8 @@
     def: { donde: ["jov"], patron: ["bor", "man"],
       fisio: "Sin ureasa la urea se acumula en la punta de la hoja y causa necrosis; baja el uso del N y germina peor la semilla.",
       sint: "Rara en campo: puntas de hojas jóvenes necróticas con halo amarillo (por acumulación de urea), hojas jóvenes redondeadas («oreja de ratón» en nogal pecán), brotes en roseta y germinación pobre. Aparece donde se aplica mucha urea foliar; confirma con análisis." },
-    exc: "Tóxico en suelos serpentínicos o contaminados: clorosis y manchas; reduce Fe y Zn.",
-    ant: "Compite con Zn, Fe, Cu y Mn; el exceso induce clorosis de Fe.",
+    exc: "Tóxico en suelos serpentínicos o contaminados: clorosis y manchas.",
+    ant: "Compite con Zn, Fe, Cu y Mn; el exceso reduce Fe y Zn e induce clorosis de Fe.",
     corr: { via: "Casi no se corrige: confirma con análisis y descarta otras causas.", fuentes: "Sulfato de níquel foliar (cantidades mínimas) solo con diagnóstico y casos documentados.", prods: [] },
     cult: { pitahaya: "No documentado en pitahaya.", cacao: "No documentado.", maiz: "No documentado.", malanga: "No documentado." } });
 
@@ -279,10 +279,9 @@
   }
   // esquema de planta: en rojo, la zona donde aparece primero
   function planta(zonas) {
-    const niveles = { vie: 118, med: 84, jov: 50 }, lados = [[1, -1], [-1, 1]];
-    const hoj = (y, hl) => `<ellipse cx="22" cy="${y}" rx="15" ry="6.5" transform="rotate(-22 22 ${y})" fill="${hl ? "#d9473a" : "#5aa05a"}"/><ellipse cx="58" cy="${y}" rx="15" ry="6.5" transform="rotate(22 58 ${y})" fill="${hl ? "#d9473a" : "#5aa05a"}"/>`;
-    const sel = (k) => zonas.includes(k);
-    return `<svg class="nu-planta" viewBox="0 0 80 140" role="img" aria-label="Zona de la planta donde aparece primero"><path d="M40 134V22" stroke="#6b8f4e" stroke-width="3" fill="none"/><ellipse cx="40" cy="16" rx="7" ry="10" fill="${sel("jov") ? "#d9473a" : "#7fbf6a"}"/>${hoj(niveles.jov, sel("jov"))}${hoj(niveles.med, sel("med"))}${hoj(niveles.vie, sel("vie"))}<path d="M28 134H52" stroke="#8a6a3b" stroke-width="3"/></svg>`;
+    const niveles = { vie: 118, med: 84, jov: 50 }, sel = (k) => zonas.includes(k);
+    const hoj = (y, hl) => { const f = hl ? "#ff6a00" : "#d6dfd0", st = hl ? "#8f3600" : "#9fae98", w = hl ? 1.8 : 1; return `<ellipse cx="25" cy="${y}" rx="16" ry="7" transform="rotate(-22 25 ${y})" fill="${f}" stroke="${st}" stroke-width="${w}"/><ellipse cx="65" cy="${y}" rx="16" ry="7" transform="rotate(22 65 ${y})" fill="${f}" stroke="${st}" stroke-width="${w}"/>${hl ? `<path d="M3 ${y}l9 -6v12z" fill="#ff6a00" stroke="#8f3600" stroke-width="1.2"/>` : ""}`; };
+    return `<svg class="nu-planta" viewBox="0 0 90 140" role="img" aria-label="Zona de la planta donde aparece primero (en naranja)"><path d="M45 134V22" stroke="#7d9a68" stroke-width="3.5" fill="none"/><ellipse cx="45" cy="16" rx="8" ry="11" fill="${sel("jov") ? "#ff6a00" : "#d6dfd0"}" stroke="${sel("jov") ? "#8f3600" : "#9fae98"}" stroke-width="${sel("jov") ? 1.8 : 1}"/>${hoj(niveles.jov, sel("jov"))}${hoj(niveles.med, sel("med"))}${hoj(niveles.vie, sel("vie"))}<path d="M30 134H60" stroke="#8a6a3b" stroke-width="3"/></svg>`;
   }
   // tallo (cladodio) de pitahaya: no tiene hojas, el síntoma se ve en el tallo
   function tallo(n) {
