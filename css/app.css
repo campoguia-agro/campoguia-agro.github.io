@@ -879,3 +879,20 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .fuente-det summary{cursor:pointer}.fuente-det[open] summary{margin-bottom:2px}
 .ctl-det{margin:2px 0}.ctl-det summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 0}.ctl-det summary::-webkit-details-marker{display:none}
 .ctl-res{font-size:12px;color:var(--suave);display:flex;align-items:center;text-align:right}.ctl-res::after{content:"";flex-shrink:0;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-3px 2px 0 8px;transition:transform .15s}.ctl-det[open] .ctl-res::after{transform:rotate(-135deg);margin-top:3px}
+
+/* Nutrición de la planta */
+.gr-cod.nu-p{background:#1f5c3a}.gr-cod.nu-s{background:#7a5a14}.gr-cod.nu-m{background:#3a5a8f}
+.nu-tabs button{flex:1}.nu-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nu-filtros{display:flex;flex-direction:column;gap:8px}.nu-chips{display:flex;flex-wrap:wrap;gap:6px}
+.nu-chip{border:1px solid var(--borde);background:#fff;color:var(--texto);font:inherit;font-size:13px;border-radius:999px;padding:6px 12px;cursor:pointer}
+.nu-chip.sel{border:2px solid var(--verde);background:#e6f2e9;font-weight:700;padding:5px 11px}
+.nu-lista,.nu-grupo{display:flex;flex-direction:column;gap:8px}
+.nu-mini{width:30px;flex-shrink:0}.nu-mini .nu-hoja{width:30px;height:40px;display:block}
+.nu-dib{display:flex;gap:10px;align-items:flex-end}.nu-dib .nu-hoja{width:84px;height:112px;flex-shrink:0}.nu-dib .nu-planta{width:56px;height:98px;flex-shrink:0}
+.nu-dib-t{display:flex;flex-direction:column;gap:4px;min-width:0}.nu-dib-t small,.nu-sub{font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--suave)}
+.nu-det{gap:2px}.nu-det .nu-sec{border-top:1px solid var(--borde);padding:2px 0}.nu-det .nu-sec>summary{padding:8px 0}
+.nu-cuerpo{display:flex;flex-direction:column;gap:6px;padding:2px 0 10px;font-size:14px}.nu-cuerpo p{margin:0}
+.nu-sec>summary b{white-space:nowrap}.nu-sec .ctl-res{min-width:0}
+.nu-dib-t .pill{white-space:normal;text-align:left;align-self:flex-start;line-height:1.25}
+.nu-mini-g{width:46px!important;display:flex;align-items:center;justify-content:center;margin-right:4px}.nu-mini-g .nu-hoja{width:40px;height:52px}
+.nu-tallo{width:84px;height:98px}
