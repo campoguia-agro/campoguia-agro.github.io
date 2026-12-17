@@ -1171,7 +1171,7 @@
   function vAgendar(q) {
     const lotes = D.lotes().slice().sort((a, b) => nomAgr(a).localeCompare(nomAgr(b)));
     if (!lotes.length) { toast("Primero crea un agricultor con su lote"); location.hash = "#/lotes?nuevo=1"; return; }
-    const fIni = esFecha(q.f) && q.f >= hoy() ? q.f : L.sumarDias(hoy(), 7);
+    const fIni = esFecha(q.f) && q.f >= hoy() ? q.f : diaHabil(L.sumarDias(hoy(), 7));
     pintar(`${barra("Agendar visita", "La verás en tu agenda", "#/agenda")}
       <form class="cont" id="fa" novalidate><div class="ag-cab-ico">${IC.hoy}</div>
         <label class="campo">Agricultor y lote<select name="lote"><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${q.lote === l.id ? "selected" : ""}>${h([nomAgr(l), l.nombre, cultLote(l)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
@@ -3757,7 +3757,8 @@
         ${bloqueUbicacion(ui.nlGps, { titulo: "Ubicación del lote (opcional)", texto: "Si estás dentro del lote, toca el botón para guardar su punto GPS. Funciona sin internet.", boton: "Estoy en el lote: tomar ubicación" })}
         <span class="mini">Obligatorios: agricultor, celular, cultivo y hectáreas.</span>
         <button type="button" class="btn" id="nlGuardar">Guardar agricultor y lote</button></div>`;
-    const bloqueProx = visSi ? `<div class="vis-blq" id="visProxBlq">${selProxVisita(ui.recProx || "", ui.recProxF || "")}</div>` : "";
+    const bloqueProx = visSi ? `<div class="vis-blq" id="visProxBlq">${selProxVisita(ui.recProx || "", ui.recProxF || "")}</div>`
+      : tec && lote ? `<div class="vis-blq" id="visProxBlq">${selProxVisita(ui.recProx || "", ui.recProxF || "", null, "Próxima visita (opcional)")}<span class="mini">Se guarda en tu Agenda al enviar la receta.</span></div>` : "";
     // Recetar del técnico (Opción 2): 3 pasos — Agricultor → Productos → Enviar
     function htmlRecetarOp2Tec() {
       const paso = ui.autoPDF ? 3 : Math.min(3, Math.max(1, Number(ui.recPaso) || (lote || m.length ? 2 : 1))); ui.recPaso = paso;
@@ -4026,6 +4027,8 @@
       const loteV = loteNuevo ? crearLoteNuevo() : lote;
       if (visSi && loteV) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
         D.guardarRegistros([{ id, lote_id: loteV.id, fecha: hoy(), actividad: VISITA, objetivo: "Receta", producto_nombre: m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ").slice(0, 150) || null, observaciones: (ui.recInd || "").trim().slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
+      else if (!visSi && lote && proxFechaDe(ui.recProx, ui.recProxF)) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
+        D.guardarRegistros([{ id, lote_id: lote.id, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: ("Receta: " + (m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ") || "seguimiento")).slice(0, 300), proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
       const d = armar(); bRec.disabled = true;
       logReceta(d, "recetar");
       try { const tAg = (ui.recTel || (lote && lote.agricultor_telefono) || "").trim(), r = await Receta.compartir(d, nomArch(d), texto(), tAg, msgWa("receta", { agricultor: primerNombre(ui.recAgr), asesor: nombreAsesor(), cultivo: (ui.recCult || "").trim() })); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); else if (r === "chat") toast("Se abrió el chat del agricultor. Adjunta el PDF descargado (clip → Documento)."); }
@@ -4143,12 +4146,14 @@
   const pillVis = (d) => `<span class="pill ${d < 0 ? "claro-ambar" : d === 0 ? "op2-hoy" : "verde"}" style="white-space:nowrap">${diasVisTxt(d)}</span>`;
   const fechaLarga = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
   const fechaMedia = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" });
-  const proxFechaDe = (sel, otra, desde) => (sel === "otra" ? (esFecha(otra) ? otra : null) : Number(sel) > 0 ? L.sumarDias(desde || hoy(), Number(sel)) : null);
+  // las visitas se programan de lunes a viernes: si cae sábado o domingo, pasa al lunes
+  const diaHabil = (iso) => { if (!iso) return iso; const w = new Date(iso + "T12:00:00").getDay(); return w === 6 ? L.sumarDias(iso, 2) : w === 0 ? L.sumarDias(iso, 1) : iso; };
+  const proxFechaDe = (sel, otra, desde) => (sel === "otra" ? (esFecha(otra) ? otra : null) : Number(sel) > 0 ? diaHabil(L.sumarDias(desde || hoy(), Number(sel))) : null);
   // botones de próxima visita: 7, 15, 30 días u otra fecha
-  const selProxVisita = (sel, otra, desde) => { const pf = proxFechaDe(sel, otra, desde);
-    return `<div class="vis-prox"><b>Próxima visita</b><div class="a2-chips">${["7", "15", "30"].map((d) => `<button type="button" class="a2-ch ${String(sel) === d ? "sel" : ""}" data-pv="${d}">${d} días</button>`).join("")}<button type="button" class="a2-ch ${sel === "otra" ? "sel" : ""}" data-pv="otra">${ic.calendario || ""}Otra fecha</button></div>
+  const selProxVisita = (sel, otra, desde, titulo) => { const pf = proxFechaDe(sel, otra, desde), crudo = sel !== "otra" && Number(sel) > 0 ? L.sumarDias(desde || hoy(), Number(sel)) : null, movida = crudo && pf && crudo !== pf;
+    return `<div class="vis-prox"><b>${titulo || "Próxima visita"}</b><div class="a2-chips">${["7", "15", "30"].map((d) => `<button type="button" class="a2-ch ${String(sel) === d ? "sel" : ""}" data-pv="${d}">${d} días</button>`).join("")}<button type="button" class="a2-ch ${sel === "otra" ? "sel" : ""}" data-pv="otra">${ic.calendario || ""}Otra fecha</button></div>
       ${sel === "otra" ? `<label class="campo">Fecha de la próxima visita<input type="date" data-pvf value="${h(otra || "")}" min="${h(hoy())}"></label>` : ""}
-      <span class="mini">${pf ? "Volverás el <b>" + h(fechaLarga(pf)) + "</b>" : "Elige cuándo vuelves al predio."}</span></div>`; };
+      <span class="mini">${pf ? "Volverás el <b>" + h(fechaLarga(pf)) + "</b>" + (movida ? " · cae en fin de semana, se agenda el lunes" : "") : "Elige cuándo vuelves al predio."}</span></div>`; };
   const conectarProxVisita = (box, k, kOtra, re) => {
     $$("[data-pv]", box).forEach((b) => b.addEventListener("click", () => { ui[k] = ui[k] === b.dataset.pv ? "" : b.dataset.pv; guardarUI(); re(); }));
     const f = $("[data-pvf]", box); if (f) f.addEventListener("change", () => { ui[kOtra] = f.value; guardarUI(); re(); });
