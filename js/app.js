@@ -1100,7 +1100,7 @@
         <div class="grid2">${sel("agCult", "Cultivo", cul, [["", "Todos"]].concat(cultivosL.map((x) => [x, x])))}${sel("agSec", "Sector", sec, [["", "Todos"]].concat(sectores.map((x) => [x, x])))}</div>
         ${sel("agFil", "Visitas", fil, [["", "Todos"], ["pend", "Visita pendiente"], ["sin", "Sin visita hace 30 días"]])}
         ${vis.map((a) => filaTec(fichaHref(a.k), icoLotes(a), h(a.nombre || "Sin agricultor"), h(detLotes(a)), pillAgr(a))).join("") || `<div class="vacio">${ags.length ? "Ningún agricultor coincide." : "Aún no hay agricultores."}</div>`}
-        ${mios && !bus && !cul && !sec && !fil ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : ""}
+        ${!bus && !cul && !sec && !fil ? (mios ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : filaTec("#/lotes?nuevo=1&propio=1", IC.finca, "Mis lotes propios", "Aún no tienes: toca para agregar tu finca")) : ""}
         <a class="btn op2-grande" href="#/lotes?nuevo=1">${ic.mas}Nuevo agricultor</a>
       </main>`, "lotes");
     conectarMenu(); cargarSolicitudesVisita();
@@ -4222,7 +4222,8 @@
     const per = D.sesion.perfil || {};
     return `<form class="card" id="fl">
       <b>${l ? "Editar lote" : "Nuevo lote"}</b>
-      ${tecL ? `<div class="card agr-lote" style="gap:8px"><span class="etq">Agricultor del lote</span>
+      ${tecL && pr.propio ? `<div class="card agr-lote" style="gap:6px"><span class="etq">Lote propio</span><span class="mini">Este lote queda como tu propia finca, en «Mis lotes propios».</span>
+        <input type="hidden" name="agr_nombre" value=""><input type="hidden" name="agr_cedula" value=""><input type="hidden" name="agr_tel" value=""></div>` : tecL ? `<div class="card agr-lote" style="gap:8px"><span class="etq">Agricultor del lote</span>
         <label class="campo">Nombres del agricultor<input name="agr_nombre" list="agrLista" autocomplete="off" value="${h(lo.agricultor_nombre || pr.agr || "")}" placeholder="Escribe o elige un agricultor"></label>
         <datalist id="agrLista">${agrs.map((a) => `<option value="${h(a.nombre)}">`).join("")}</datalist>
         <div class="grid2"><label class="campo">Cédula (opcional)<input name="agr_cedula" inputmode="numeric" maxlength="10" value="${h(lo.agricultor_cedula || pr.ced || "")}"></label>
@@ -4420,7 +4421,7 @@
         ${al.map((a) => a.tipo === "carencia"
           ? `<div class="aviso rojo"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)${a.producto ? " · " + h(a.producto) : ""}</div></div>`
           : `<div class="aviso ambar"><span class="pill ambar">RECORDATORIO</span><div><b>${h(a.lote)}:</b> ${h(a.actividad)}${a.producto ? " (" + h(a.producto) + ")" : ""} ${a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada " + -a.dias + " días"}</div></div>`).join("")}
-        ${nuevo ? formLote(null, { agr: q.agr || "", ced: q.ced || "", tel: q.tel || "" }) : ""}
+        ${nuevo ? formLote(null, { agr: q.agr || "", ced: q.ced || "", tel: q.tel || "", propio: !!q.propio }) : ""}
         ${tecLotes && !nuevo ? listaVisitas() : ""}
         ${op1() && lotes.length ? `<div class="op1-resumen-lotes"><div><b>${lotes.length}</b><span>lote${lotes.length === 1 ? "" : "s"}</span></div><div><b>${L.fmt(totalHa)} ha</b><span>sembradas</span></div>${tecLotes ? "" : `<div><b>${dinero(L.resumenCostos(regs).total)}</b><span>costo</span></div>`}</div>` : ""}
         <div class="fila" ${op1() ? "hidden" : ""}><div class="etq">${lotes.length} lote${lotes.length === 1 ? "" : "s"}${totalHa ? " · " + L.fmt(totalHa) + " ha" : ""}</div>${!nuevo ? `<a class="btn sec chico" href="#/lotes?nuevo=1">+ Nuevo lote</a>` : ""}</div>
@@ -4636,7 +4637,8 @@
   // ------------------------------------------------------------ REGISTRAR APLICACIÓN
   // técnico: un lote es suyo solo si está registrado con su cédula; en los lotes de sus agricultores no se anotan mano de obra, clima, aplicador ni maquinaria
   const cedDig = (c) => String(c || "").replace(/\D/g, "");
-  const lotePropio = (l) => !esTecnico() || !!(l && cedDig(l.agricultor_cedula) && cedDig(l.agricultor_cedula) === cedDig(D.sesion.perfil.cedula));
+  // propio = a nombre de la cédula del técnico, o sin agricultor (el formulario dice «si es tu propio lote, deja el nombre vacío»)
+  const lotePropio = (l) => !esTecnico() || !!(l && ((cedDig(l.agricultor_cedula) && cedDig(l.agricultor_cedula) === cedDig(D.sesion.perfil.cedula)) || (!agrLote(l) && !cedDig(l.agricultor_cedula))));
   const sinMO = (r) => Object.assign({}, r, { costo: null, personas: null, pago_diario: null, dias_trabajo: null, costo_mano_obra: null, aplicador: null, clima: null });
   const regsVista = (regs, l) => (lotePropio(l) ? regs : regs.map(sinMO));
   const ACTIVIDADES = ["Fumigación planta", "Fumigación suelo", "Fertilización al suelo", "Fertilización foliar", "Enmienda", "Herbicida", "Labor cultural", "Maquinaria y equipos", "Otra"];
