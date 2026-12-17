@@ -1257,7 +1257,7 @@
     return `<div class="card gr-item gr-mol"><div style="display:flex;gap:10px;align-items:center;padding:12px"><span class="gr-cod ${f.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(n.charAt(0).toUpperCase() + n.slice(1))}</b><small>${h(f.titulo)} ${h(x.cod)} · ${h(x.nombre)}</small></span></div>
       <div class="gr-det">
         <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
-        ${x.usos.length ? ctlDet(resumenGrupo(f, x), chipsControla(f, x, null, nomUso)) : ""}
+        ${x.usos.length && !y.ctl ? ctlDet(resumenGrupo(f, x), chipsControla(f, x, null, nomUso)) : ""}
         <div><small>Cómo actúa</small>${filaIA(f, y, {})}</div>
         ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
         <div><small>En nuestro portafolio</small>${con.length ? con.map(itemProd).join("") : `<span class="mini">No tenemos un producto con este ingrediente activo.</span>`}
