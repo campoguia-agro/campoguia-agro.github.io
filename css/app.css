@@ -916,3 +916,4 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .perf-tipo{display:flex;gap:8px}.perf-tipo button{flex:1;padding:10px;border:2px solid #dfe6d8;border-radius:12px;background:#fff;font:inherit;font-weight:600;color:inherit}.perf-tipo button.sel{border-color:var(--verde);background:#eaf3e6;color:var(--verde)}
 .perf-body textarea{width:100%;font:inherit;padding:10px;border:1px solid #cfd8c7;border-radius:12px;resize:vertical}
 .perf-body form{display:flex;flex-direction:column;gap:10px}.perf-body .btn:not(.chico){width:100%}
+.bp-sug{display:flex;flex-direction:column;gap:6px}.bp-sug:empty{display:none}.bp-sg{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid #dfe6d8;border-radius:12px;background:#fff;font:inherit;color:inherit}.bp-sg svg{width:26px;height:26px;flex:none}.bp-sg span{display:flex;flex-direction:column}.bp-sg small{color:var(--suave);font-size:12.5px}
