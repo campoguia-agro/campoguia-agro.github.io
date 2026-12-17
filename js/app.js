@@ -565,6 +565,9 @@
   const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
   const esFormulario = (x) => /^#\/(registrar|cosecha|agendar|visita)\b|[?&]nuevo=1/.test(x);
   // al volver con la flecha, cada pantalla recupera el punto donde estaba
+  // cambiar la dirección sin crear pantalla nueva (replaceState) no debe borrar el número de pantalla del historial,
+  // si no la flecha «atrás» calcula mal cuántas pantallas retroceder y salta hasta el menú
+  (function () { const rs = history.replaceState.bind(history); history.replaceState = function (st, t, u) { const act = history.state; return rs(st == null && act && typeof act.i === "number" ? { i: act.i } : st, t, u); }; })();
   const scrollRuta = {}; let fueAtras = false, ultI = 0;
   window.addEventListener("scroll", () => { scrollRuta[location.hash] = window.scrollY; }, { passive: true });
   window.addEventListener("popstate", (e) => { const i = e.state && e.state.i; if (typeof i === "number" && i < ultI) { fueAtras = true; setTimeout(() => { fueAtras = false; }, 900); } });
@@ -575,7 +578,9 @@
     let i = -1; for (let k = pila.length - 1; k >= 0; k--) if (claveRuta(pila[k].h) === claveRuta(x)) { i = k; break; }
     const indice = guardada !== null ? guardada : ult ? ult.i + (ult.h === x ? 0 : 1) : 0;
     let menu = porMenu;
-    if (i >= 0) { if (!porMenu) menu = pila[i].menu; pila.length = i; }
+    // al volver con la flecha (la entrada ya tiene número) o al cambiar de pestaña se recorta el recorrido; si se llegó con un enlace
+    // a una pantalla ya visitada, es una pantalla nueva en el historial y se apila: la flecha regresa a la anterior, no al menú
+    if (i >= 0) { if (!porMenu) menu = pila[i].menu; if (guardada !== null || porMenu || i === pila.length - 1) pila.length = i; }
     else if (ult && esFormulario(ult.h)) pila.pop(); // al salir de un formulario no se vuelve a él
     pila.push({ h: x, i: indice, menu });
     porMenu = false;
@@ -598,9 +603,9 @@
     if (!ult || ult.h !== x) anotarRuta();
     const act = pila[pila.length - 1];
     if (!act || act.menu || pila.length < 2 || claveRuta(x) === "#/") return;
-    const cab = $("#app .ag-cab, #app .op2-cab");
+    const cab = $("#app .ag-cab, #app .op2-cab, #app .top .fila");
     if (!cab || cab.querySelector('[aria-label="Volver"]')) return;
-    cab.insertAdjacentHTML("afterbegin", `<a class="op2-redondo vol" href="#/" aria-label="Volver">${ic.atras}</a>`);
+    cab.insertAdjacentHTML("afterbegin", cab.matches(".fila") ? `<a class="icono-btn vol" href="#/" aria-label="Volver" style="margin-right:8px">${ic.atras}</a>` : `<a class="op2-redondo vol" href="#/" aria-label="Volver">${ic.atras}</a>`);
   }
   function pintar(html, navSel) {
     const app = $("#app");
