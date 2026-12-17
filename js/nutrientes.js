@@ -296,5 +296,11 @@
     const areolas = [[44, 30], [76, 30], [44, 60], [76, 60], [44, 90], [76, 90], [44, 118], [76, 118]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#e8e2c8"/>`).join("");
     return `<svg class="nu-hoja nu-tallo" viewBox="0 0 120 140" role="img" aria-label="Tallo de pitahaya con deficiencia de ${n.id}"><defs><clipPath id="${u}"><path d="${TALLO}"/></clipPath></defs><path d="${TALLO}" fill="${fondo}"/><g clip-path="url(#${u})">${a}<path d="M60 4V132" stroke="#2f6e36" stroke-width="2.5" opacity=".6"/>${b}</g>${areolas}<path d="${TALLO}" fill="none" stroke="#1f4d26" stroke-opacity=".4" stroke-width="1.5"/></svg>`;
   }
-  window.Nutri = { lista: E, MEC, DONDE, PATRON, GRUPOS, hoja, planta, tallo };
+  // % del elemento que llega a la raíz por [intercepción, flujo de masas, difusión] (maíz). Macros: Havlin et al. 2005 (en Spectrum Analytic); Mn calculado de Barber (Univ. de Florida, IFAS).
+  const REP = { N: [1, 99, 0], P: [2, 4, 94], K: [2, 20, 78], Ca: [12, 88, 0], Mg: [27, 73, 0], S: [4, 94, 2], Mn: [43, 22, 35] };
+  const REP_EST = { Mn: true };
+  const REP_COL = ["#8a5a2b", "#2f7fc1", "#e0a526"], REP_NOM = ["Intercepción", "Flujo de masas", "Difusión"];
+  function repTxt(id, corto) { const r = REP[id]; if (!r) return ""; const o = r.map((v, i) => [v, i]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]); return o.map(([v, i]) => (corto ? REP_NOM[i].toLowerCase() : REP_NOM[i]) + " " + v + " %").join(" · "); }
+  function repBarra(id) { const r = REP[id]; if (!r) return ""; return `<div class="nu-rep" role="img" aria-label="${repTxt(id)}">${r.map((v, i) => v > 0 ? `<span style="flex:${v};background:${REP_COL[i]}">${v >= 12 ? v + " %" : ""}</span>` : "").join("")}</div><div class="nu-rep-l">${r.map((v, i) => v > 0 ? `<span><i style="background:${REP_COL[i]}"></i>${REP_NOM[i]} ${v} %</span>` : "").join("")}</div>`; }
+  window.Nutri = { lista: E, MEC, DONDE, PATRON, GRUPOS, hoja, planta, tallo, REP, REP_EST, repTxt, repBarra };
 })();
