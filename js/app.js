@@ -4965,12 +4965,17 @@
       <button class="btn sec chico" data-rol="tecnico">Solicitar cambio a técnico agrícola</button>`;
     return `<section class="card"><div class="fila"><span class="mini">Tipo de cuenta</span><b>${p.rol === "tecnico" ? "Técnico agrícola" : "Agricultor"}</b></div>${cuerpo}</section>`;
   }
+  const perfAb = new Set(["datos"]);
   function vPerfil() {
     const p = D.sesion.perfil, cat = D.catalogo || {}, ub = {};
-    pintar(`${barra("Mi cuenta", p.rol === "tecnico" ? "Técnico agrícola" : "Agricultor", "#/")}
-      <main class="cont">
-        <form class="card" id="fp">
-          <div class="dato"><span>Cédula (para ingresar)</span><b>${h(p.cedula)}</b></div>
+    const sec = (k, ico, tit, res, cuerpo) => `<details class="perf-sec" data-k="${k}" ${perfAb.has(k) ? "open" : ""}><summary><span class="perf-ic">${ico}</span><span class="perf-t"><b>${tit}</b><small>${h(res)}</small></span><span class="perf-fl">${ic.flecha}</span></summary><div class="perf-body">${cuerpo}</div></details>`;
+    const sync = D.ultimaSync ? new Date(D.ultimaSync).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }) : "—", pend = D.hayPendientes();
+    const rolTxt = p.rol === "tecnico" ? "Técnico agrícola" : "Agricultor";
+    pintar(`${barra("Mi cuenta", rolTxt, "#/")}
+      <main class="cont perf">
+        <section class="card perf-res"><div class="perf-id"><span class="perf-av">${h((p.nombres || "?").trim().charAt(0).toUpperCase())}</span><div><b>${h(p.nombres)}</b><small>${h(rolTxt)} · Cédula ${h(p.cedula)}</small></div></div>
+          <div class="perf-sync"><span class="mini">Última sincronización: <b>${h(sync)}</b>${pend ? ` · <b style="color:var(--ambar,#b7791f)">${pend} sin enviar</b>` : ""}</span><button class="btn sec chico" id="sync" type="button">Sincronizar</button></div></section>
+        ${sec("datos", ic.persona, "Mis datos", "Nombre, celular, cultivo y hectáreas", `<form id="fp">
           <label class="campo">Nombres<input name="nombres" value="${h(p.nombres)}"></label>
           <div class="grid2"><label class="campo">Edad<input name="edad" inputmode="numeric" maxlength="3" value="${h(p.edad || "")}" placeholder="Años"></label>
           <label class="campo">Celular<input name="telefono" type="tel" value="${h(p.telefono || "")}"></label></div>
@@ -4979,25 +4984,30 @@
           <div class="grid2"><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" value="${h(p.cultivo_texto || (cultivo(p.cultivo_id) || {}).nombre || "")}" autocomplete="off"></label>
           <label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(p.hectareas === null || p.hectareas === undefined ? "" : p.hectareas)}"></label></div>
           <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Mi asesor puede ver mis registros y la ubicación de mi finca.</label>
-          <button class="btn" type="submit">Guardar cambios</button>
-        </form>
-        ${bloqueUbicacion(p)}
-        ${cardTipoCuenta(p)}
-        <section class="card"><div class="fila"><span class="mini">Clave de ingreso</span><b>${p.tiene_clave ? "Creada" : "Sin clave"}</b></div>
+          <button class="btn" type="submit">Guardar cambios</button></form>`)}
+        ${sec("finca", IC.finca || ic.lotes, "Mi finca", "Ubicación de la finca", bloqueUbicacion(p))}
+        ${sec("cuenta", ic.escudo, "Cuenta y seguridad", (p.tiene_clave ? "Clave creada" : "Sin clave") + " · " + rolTxt, `${cardTipoCuenta(p)}
+          <section class="card"><div class="fila"><span class="mini">Clave de ingreso</span><b>${p.tiene_clave ? "Creada" : "Sin clave"}</b></div>
           <p class="mini" style="margin:0">${p.tiene_clave ? "Ingresas con tu cédula y tu clave." : "Hoy ingresas con tu celular. Crea una clave para proteger tu cuenta."}</p>
           <a class="btn sec chico" href="#/clave">${p.tiene_clave ? "Cambiar mi clave" : "Crear mi clave"}</a></section>
-        ${p.rol === "tecnico" || p.rol_solicitado === "tecnico" ? bloqueLogo(D.logo ? D.logo() : null) : ""}
-        <section class="card">
-          <div class="fila"><span class="mini">Información técnica</span><b>Versión ${h(cat.version || "—")}</b></div>
-          <div class="fila"><span class="mini">Última sincronización</span><b>${D.ultimaSync ? new Date(D.ultimaSync).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }) : "—"}</b></div>
-          <div class="fila"><span class="mini">Pendientes de enviar</span><b>${D.hayPendientes()}</b></div>
-          <button class="btn sec" id="sync">Sincronizar ahora</button>
-        </section>
-        ${D.modoDemo ? `<a class="btn azul" href="admin.html">Abrir panel del administrador (demo)</a>` : ""}
-        ${cardInstalar(true)}
+          ${p.rol === "tecnico" || p.rol_solicitado === "tecnico" ? bloqueLogo(D.logo ? D.logo() : null) : ""}`)}
+        ${sec("info", ic.hoja, "Información y app", "Versión " + (cat.version || "—"), `<section class="card"><div class="fila"><span class="mini">Información técnica</span><b>Versión ${h(cat.version || "—")}</b></div>
+          <div class="fila"><span class="mini">Pendientes de enviar</span><b>${pend}</b></div></section>
+          ${D.modoDemo ? `<a class="btn azul" href="admin.html">Abrir panel del administrador (demo)</a>` : ""}${cardInstalar(true)}`)}
+        ${sec("ayuda", IC.anotar || ic.editar, "Sugerencias y errores", "Cuéntanos qué mejorar o qué falló", `<form id="fsug">
+          <div class="perf-tipo" role="group" aria-label="Tipo de mensaje"><button type="button" data-st="sugerencia" class="sel" aria-pressed="true">Sugerencia</button><button type="button" data-st="error" aria-pressed="false">Reportar un error</button></div>
+          <label class="campo"><span id="sugEt">¿Qué te gustaría que mejoremos?</span><textarea name="mensaje" rows="4" maxlength="1000" placeholder="Escribe aquí con tus palabras…" required></textarea></label>
+          <span class="mini">Se envía junto con la versión de la app y tu teléfono. Gracias por ayudarnos a mejorar.</span>
+          <button class="btn" type="submit">Enviar</button></form>`)}
         <button class="btn peligro" id="salir">Cerrar sesión</button>
         <p class="mini" style="text-align:center">${h(NOMBRE)} · Asesoría técnica Ecuaquímica. Recomendaciones referenciales: lee siempre la etiqueta del producto.</p>
       </main>`, null);
+    $$(".perf-sec").forEach((d) => d.addEventListener("toggle", () => { if (d.open) perfAb.add(d.dataset.k); else perfAb.delete(d.dataset.k); }));
+    let tipoSug = "sugerencia";
+    $$("[data-st]").forEach((b) => b.addEventListener("click", () => { tipoSug = b.dataset.st; $$("[data-st]").forEach((x) => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); }); $("#sugEt").textContent = tipoSug === "error" ? "¿Qué falló? Cuéntanos en qué pantalla y qué pasó" : "¿Qué te gustaría que mejoremos?"; }));
+    $("#fsug").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, msg = f.mensaje.value.trim(); if (msg.length < 5) return toast("Escribe un poco más para que te entendamos");
+      try { await D.enviarSugerencia({ tipo: tipoSug, mensaje: msg, version: String(cat.version || ""), dispositivo: String(navigator.userAgent || "").replace(/^Mozilla\/5\.0 /, "").slice(0, 150) }); f.reset(); toast(tipoSug === "error" ? "Reporte enviado. ¡Gracias!" : "Sugerencia enviada. ¡Gracias!"); }
+      catch (er) { toast(er.codigo === "red" ? "Necesitas internet para enviar tu mensaje." : er.message === "demasiadas_sugerencias" ? "Ya enviaste varios mensajes hoy. Inténtalo mañana." : "No se pudo enviar. Inténtalo de nuevo."); } });
     conectarLogo($(".logo-tec"), async (d) => { const est = $(".logo-tec .logo-estado"); await D.guardarLogo(d);
       const enBase = !D.logoPendiente(); est.textContent = d ? (enBase ? "Logo guardado. Aparecerá en tus recetas en PDF." : "Logo guardado en este teléfono; se enviará cuando tengas señal.") : "Logo quitado.";
       if (d && p.rol !== "tecnico") est.textContent += " Se verá en las recetas cuando el administrador apruebe tu acceso de técnico."; });

@@ -112,6 +112,7 @@
     estadoReceta: (token, uid, estado) => rpc("app_estado_receta", { p_token: token, p_uid: uid, p_estado: estado }),
     estadosRecetas: (token) => rpc("app_estados_recetas", { p_token: token }),
     solicitarVisita: (token, p) => rpc("app_solicitar_visita", { p_token: token, p }),
+    enviarSugerencia: (token, p) => rpc("app_enviar_sugerencia", { p_token: token, p }),
     solicitudesVisita: (token) => rpc("app_solicitudes_visita", { p_token: token }),
     atenderVisita: (token, id) => rpc("app_atender_visita", { p_token: token, p_id: id }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
@@ -219,6 +220,7 @@
     async registrarReceta(token, p) { const l = Store.get("demo_recetas", []); if (p.uid && l.some((x) => x.uid === p.uid)) return;
       const db = demoDB(); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString(), agricultor_id: db.sesiones[token] || null }, p)); Store.set("demo_recetas", l); },
     async estadoReceta() {},
+    async enviarSugerencia(token, p) { const l = Store.get("demo_sugerencias", []); l.push(Object.assign({ id: String(Date.now()), estado: "nueva", creado: new Date().toISOString(), agricultor_id: "demo" }, p)); Store.set("demo_sugerencias", l); },
     async solicitarVisita(token, p) { const l = Store.get("demo_visitas", []); l.push(Object.assign({ id: String(Date.now()), estado: "pendiente", creado: new Date().toISOString(), agricultor: "Demo" }, p)); Store.set("demo_visitas", l); },
     async solicitudesVisita() { return Store.get("demo_visitas", []); },
     async atenderVisita(token, id) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, { estado: "atendida" }) : x)); },
@@ -312,6 +314,7 @@
     // seguimiento de recetas: "" enviada, "aplicada" o "resultado"; sin señal queda pendiente
     estadoReceta(uid) { return Store.get("recetas_estado", {})[uid] || ""; },
     solicitarVisita(p) { return B.solicitarVisita(this.sesion && this.sesion.token, p); },
+    enviarSugerencia(p) { return B.enviarSugerencia(this.sesion && this.sesion.token, p); },
     solicitudesVisita() { return B.solicitudesVisita(this.sesion && this.sesion.token); },
     atenderVisita(id) { return B.atenderVisita(this.sesion && this.sesion.token, id); },
     marcarReceta(uid, estado) {
@@ -489,6 +492,7 @@
     async versionPublicada() { return Supa.versionCatalogo(); },
     async actualizarAgricultor(id, cambios) { const { error: e } = await cliente().from("agricultores").update(cambios).eq("id", id); if (e) throw error(e); },
     async actualizarSolicitud(id, cambios) { const { error: e } = await cliente().from("solicitudes_visita").update(cambios).eq("id", id); if (e) throw error(e); },
+    async actualizarSugerencia(id, cambios) { const { error: e } = await cliente().from("sugerencias").update(cambios).eq("id", id); if (e) throw error(e); },
     // genera una clave temporal de 6 dígitos (vale 7 días); la persona debe cambiarla al ingresar
     async restablecerClave(id) { return rpc("admin_restablecer_clave", { p_agricultor: id }); },
     // fotos del manual: se guardan en la carpeta pública «fotos» de Supabase Storage
@@ -510,6 +514,7 @@
       if (["agricultores", "lotes", "registros"].includes(t)) return demoDB()[t];
       if (t === "recetas_log") return Store.get("demo_recetas", []);
       if (t === "solicitudes_visita") return Store.get("demo_visitas", []).map((x) => Object.assign({ agricultor_id: "demo" }, x));
+      if (t === "sugerencias") return Store.get("demo_sugerencias", []);
       if (t === "otros_productos") return Store.get("demo_otros", []);
       const b = await borradorDemo();
       if (t === "ajustes") return Object.entries(b.ajustes || {}).map(([clave, valor]) => ({ clave, valor }));
@@ -541,6 +546,7 @@
     },
     async versionPublicada() { return Demo.versionCatalogo(); },
     async actualizarSolicitud(id, cambios) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, cambios) : x)); },
+    async actualizarSugerencia(id, cambios) { Store.set("demo_sugerencias", Store.get("demo_sugerencias", []).map((x) => x.id === id ? Object.assign(x, cambios) : x)); },
     async actualizarAgricultor(id, cambios) { const db = demoDB(); const a = db.agricultores.find((x) => x.id === id); if (a) Object.assign(a, cambios); demoSave(db); },
     async restablecerClave(id) { const db = demoDB(), a = db.agricultores.find((x) => x.id === id); if (!a) throw new Error("No encontramos esa cuenta."); const t = String(Math.floor(100000 + Math.random() * 900000)); a.clave_demo = t; a.clave_temporal = true; demoSave(db); return t; },
   };

@@ -907,3 +907,12 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .mp-cults{flex-wrap:wrap;justify-content:center;overflow:visible;row-gap:12px}
 .nu-rep{display:flex;height:22px;border-radius:7px;overflow:hidden;margin:6px 0 4px}.nu-rep span{color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;min-width:2px}
 .nu-rep-l{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-bottom:4px}.nu-rep-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.perf{display:flex;flex-direction:column;gap:10px}.perf-res{gap:10px}.perf-id{display:flex;gap:12px;align-items:center}.perf-id small{display:block;color:var(--suave);font-size:13px}.perf-av{width:44px;height:44px;border-radius:50%;background:var(--verde);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+.perf-sync{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.perf-sec{background:#fff;border:1px solid #e3e9dd;border-radius:16px;overflow:hidden}.perf-sec>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer}.perf-sec>summary::-webkit-details-marker{display:none}
+.perf-ic{width:38px;height:38px;border-radius:12px;background:#eaf3e6;display:flex;align-items:center;justify-content:center;flex:none}.perf-ic svg{width:22px;height:22px}.perf-t{flex:1;display:flex;flex-direction:column}.perf-t small{color:var(--suave);font-size:12.5px;font-weight:400}
+.perf-fl{transition:transform .2s;display:flex}.perf-fl svg{width:18px;height:18px}.perf-sec[open] .perf-fl{transform:rotate(90deg)}
+.perf-body{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}.perf-body>.card,.perf-body>section.card{border:none;box-shadow:none;padding:0;background:none}.perf-body #ubic{background:none!important;padding:0!important;border:none!important}
+.perf-tipo{display:flex;gap:8px}.perf-tipo button{flex:1;padding:10px;border:2px solid #dfe6d8;border-radius:12px;background:#fff;font:inherit;font-weight:600;color:inherit}.perf-tipo button.sel{border-color:var(--verde);background:#eaf3e6;color:var(--verde)}
+.perf-body textarea{width:100%;font:inherit;padding:10px;border:1px solid #cfd8c7;border-radius:12px;resize:vertical}
+.perf-body form{display:flex;flex-direction:column;gap:10px}.perf-body .btn:not(.chico){width:100%}

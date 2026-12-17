@@ -213,7 +213,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["visitas", "Solicitudes de visita"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["visitas", "Solicitudes de visita"], ["sugerencias", "Sugerencias y errores"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -222,7 +222,7 @@
   function marco(seccion, contenido) {
     $("#adm").innerHTML = `<div class="adm">
       <nav class="adm-nav" aria-label="Secciones"><h1 style="display:flex;align-items:center;gap:10px"><img src="icons/logo-admin.png" alt="" width="36" height="36" style="border-radius:9px;flex-shrink:0">${h(NOMBRE)} · Admin</h1>
-        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : k === "visitas" ? (DB.solicitudes_visita || []).filter((x) => x.estado === "pendiente").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
+        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : k === "visitas" ? (DB.solicitudes_visita || []).filter((x) => x.estado === "pendiente").length : k === "sugerencias" ? (DB.sugerencias || []).filter((x) => x.estado === "nueva").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
         <div class="pie"><span>${h(usuario && usuario.email)}${A.modoDemo ? " · modo demo" : ""}</span><a href="index.html" style="padding:0;min-height:0;color:#DCE7F1">Abrir la app del agricultor →</a><button id="salir">Cerrar sesión</button></div>
       </nav>
       <main class="adm-main">${contenido}</main></div>`;
@@ -633,6 +633,31 @@
         store.set("cambios", true); toast("Reglas guardadas. Toca «Publicar a la app» para que lleguen a los celulares."); vReglas(); } catch (e) { toast(e.message); } });
   }
   // recetas descargadas o compartidas por agricultores y técnicos, y ranking de productos más recetados
+  // sugerencias y reportes de error que envían los usuarios desde «Mi cuenta»
+  async function vSugerencias(q) {
+    if (!DB.agricultores) { marco("sugerencias", `<div class="mini">Cargando…</div>`); try { await cargarSeguimiento(); } catch (e) { DB.agricultores = []; } }
+    if (!DB.sugerencias) { try { DB.sugerencias = await A.listar("sugerencias"); } catch (e) { DB.sugerencias = []; DB.sugerenciasErr = true; } }
+    const est = q.e || "nuevas", tip = q.t || "", ags = Object.fromEntries((DB.agricultores || []).map((a) => [a.id, a]));
+    const lista = DB.sugerencias.filter((x) => (est === "todas" || (est === "revisadas" ? x.estado === "revisada" : x.estado !== "revisada")) && (!tip || x.tipo === tip)).sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    const fecha = (t) => { try { return new Date(t).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return t || ""; } };
+    const wa = (t) => { let n = String(t || "").replace(/\D/g, ""); if (n.startsWith("0")) n = "593" + n.slice(1); return n.length >= 11 ? n : ""; };
+    marco("sugerencias", `
+      <div class="adm-cab"><div><h2>Sugerencias y errores</h2><div class="mini" style="margin-top:4px">Los usuarios las envían desde «Mi cuenta» · ${lista.length} ${est === "revisadas" ? "revisadas" : est === "todas" ? "en total" : "nuevas"}</div></div><div class="botones"><button class="btn sec" id="recargar">Actualizar</button></div></div>
+      ${DB.sugerenciasErr ? `<div class="aviso ambar">No se pudo leer la tabla de sugerencias. Si es la primera vez, corre en Supabase el archivo supabase/migraciones/2026-12-17_sugerencias.sql.</div>` : ""}
+      <div class="adm-filtros"><label class="campo">Mostrar<select id="sgE">${[["nuevas", "Nuevas"], ["revisadas", "Revisadas"], ["todas", "Todas"]].map(([v, t]) => `<option value="${v}" ${v === est ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="campo">Tipo<select id="sgT">${[["", "Todos"], ["error", "Errores"], ["sugerencia", "Sugerencias"]].map(([v, t]) => `<option value="${v}" ${v === tip ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      ${lista.map((x) => { const a = ags[x.agricultor_id] || {}, w = wa(a.telefono);
+        return `<div class="card" style="gap:8px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(a.nombres || "Usuario")}</b><span class="pill ${x.tipo === "error" ? "ambar" : "azul"}">${x.tipo === "error" ? "Error" : "Sugerencia"}${x.estado === "revisada" ? " · revisada" : ""}</span></div>
+          <span class="mini">${h(fecha(x.creado))} · ${h(a.rol === "tecnico" ? "Técnico" : "Agricultor")}${a.telefono ? " · " + h(a.telefono) : ""}${x.version ? " · versión " + h(x.version) : ""}</span>
+          <span style="white-space:pre-wrap">${h(x.mensaje)}</span>${x.dispositivo ? `<span class="mini">${h(x.dispositivo)}</span>` : ""}
+          <div class="acciones">${w ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent("Hola " + String(a.nombres || "").split(" ")[0] + ", gracias por tu " + (x.tipo === "error" ? "reporte" : "sugerencia") + " en CampoGuía.")}">Responder por WhatsApp</a>` : ""}${x.estado === "revisada" ? `<button class="btn sec chico" data-nueva="${h(x.id)}">Volver a nueva</button>` : `<button class="btn chico" data-ok="${h(x.id)}">Marcar revisada</button>`}</div></div>`; }).join("") || `<div class="vacio">No hay sugerencias ${est === "revisadas" ? "revisadas" : "nuevas"}.</div>`}`);
+    const cambiar = async (id, cambios, msg) => { try { await A.actualizarSugerencia(id, cambios); DB.sugerencias = await A.listar("sugerencias"); router(); toast(msg); } catch (e) { toast("No se pudo guardar: " + (e.message || e)); } };
+    $("#recargar").addEventListener("click", async () => { try { DB.sugerencias = await A.listar("sugerencias"); DB.sugerenciasErr = false; } catch (e) {} router(); toast("Datos actualizados"); });
+    const filtro = () => { location.hash = "#sugerencias?e=" + $("#sgE").value + "&t=" + $("#sgT").value; };
+    $("#sgE").addEventListener("change", filtro); $("#sgT").addEventListener("change", filtro);
+    $$("[data-ok]").forEach((b) => b.addEventListener("click", () => cambiar(b.dataset.ok, { estado: "revisada", revisado: new Date().toISOString() }, "Marcada como revisada")));
+    $$("[data-nueva]").forEach((b) => b.addEventListener("click", () => cambiar(b.dataset.nueva, { estado: "nueva", revisado: null }, "Volvió a nuevas")));
+  }
   // solicitudes de visita técnica de los agricultores: solo las ve el administrador; las asigna a un técnico o las coordina él mismo
   async function vVisitas(q) {
     if (!DB.agricultores) { marco("visitas", `<div class="mini">Cargando…</div>`); try { await cargarSeguimiento(); } catch (e) { DB.agricultores = []; } }
@@ -787,6 +812,7 @@
     if (k === "agricultores") return vAgricultores(q);
     if (k === "recetas") return vRecetas(q);
     if (k === "visitas") return vVisitas(q);
+    if (k === "sugerencias") return vSugerencias(q);
     if (k === "reglas") return vReglas();
     return vResumen();
   }
