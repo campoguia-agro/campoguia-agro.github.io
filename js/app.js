@@ -1403,10 +1403,11 @@
 
   // ---------------- Nutrición de la planta: fichas por elemento y diagnóstico por síntomas ----------------
   function vNutricion() {
-    const N = window.Nutri, est = ui.nu = Object.assign({ tab: "dx", donde: "", que: [], cult: "" }, ui.nu || {});
+    const N = window.Nutri, est = ui.nu = Object.assign({ tab: "dx", donde: "", que: [], cult: "" }, ui.nu || {}); est.cult = "";
     const CULT = [["pitahaya", "Pitahaya"], ["cacao", "Cacao"], ["maiz", "Maíz"], ["malanga", "Malanga"]];
     const nomDonde = { vie: "Hojas viejas (abajo)", med: "Hojas medias", jov: "Hojas jóvenes (arriba)" };
     const prodPorNombre = (nom) => (I.c.productos || []).find((p) => sinTilde(p.nombre) === sinTilde(nom));
+    const movPl = (n) => { const m = n.pl.mov.split("(")[0].trim().toLowerCase(); return m.charAt(0).toUpperCase() + m.slice(1) + " en la planta"; };
     const ab = est.ab = est.ab || {}; let cur = "";
     const abre = (k, d) => (ab[k] !== undefined ? ab[k] : d) ? "open" : "";
     const seccion = (tit, res, cuerpo, abierto) => `<details class="ctl-det nu-sec" data-k="${cur}|${tit}" ${abre(cur + "|" + tit, abierto)}><summary><b>${tit}</b><span class="ctl-res">${h(res)}</span></summary><div class="nu-cuerpo">${cuerpo}</div></details>`;
@@ -1414,18 +1415,18 @@
       o = o || {}; cur = n.id;
       const mec = n.abs.mec.map(([c, t]) => `<span class="pill ${t === "p" ? "verde" : "gris"}">${h(N.MEC[c])}${t === "p" ? " · principal" : ""}</span>`).join("");
       const prods = n.corr.prods.map(prodPorNombre).filter(Boolean);
-      const cultivos = (est.cult ? CULT.filter((c) => c[0] === est.cult) : CULT).map(([k, t]) => `<p><b>${t}:</b> ${h(n.cult[k])}</p>`).join("");
+      const cultivos = CULT.map(([k, t]) => `<p><b>${t}:</b> ${h(n.cult[k])}</p>`).join("");
       const donde = n.def.donde.map((d) => nomDonde[d]).join(" y ");
-      return `<details class="card gr-item nu-card" data-k="${n.id}" ${abre(n.id, o.abierto)}><summary><span class="gr-cod nu-${n.g}">${h(n.sim)}</span><span class="gr-tx"><b>${h(n.nombre)}</b><small>${h(N.GRUPOS[n.g])} · En la planta: ${h(n.pl.mov.split("(")[0].trim().toLowerCase())}</small></span>${o.coincide ? `<span class="pill ${o.coincide === 2 ? "verde" : "ambar"}">${o.coincide === 2 ? "Coincide" : "Posible"}</span>` : ""}<span class="nu-mini">${N.hoja(n.id)}</span></summary>
+      return `<details class="card gr-item nu-card" data-k="${n.id}" data-b="${h(sinTilde([n.sim, n.nombre, n.ion].join(" ")))}" ${abre(n.id, o.abierto)}><summary><span class="gr-cod nu-${n.g}">${h(n.sim)}</span><span class="gr-tx"><b>${h(n.nombre)}</b><small>${h(N.GRUPOS[n.g])} · Se absorbe por ${h(n.abs.mec.filter((m) => m[1] === "p").map((m) => N.MEC[m[0]].toLowerCase()).join(" y "))} · ${h(movPl(n))}</small></span>${o.coincide ? `<span class="pill ${o.coincide === 2 ? "verde" : "ambar"}">${o.coincide === 2 ? "Coincide" : "Posible"}</span>` : ""}<span class="nu-mini">${N.hoja(n.id)}</span></summary>
         <div class="gr-det nu-det">
           ${seccion("Deficiencia", donde, `<div class="nu-dib">${est.cult === "pitahaya" ? N.tallo(n) : N.hoja(n.id)}${N.planta(n.def.donde)}<div class="nu-dib-t"><small>Aparece primero en</small><b>${h(donde)}</b><small style="margin-top:6px">Se ve así</small>${n.def.patron.map((c) => `<span class="pill gris">${h(N.PATRON[c])}</span>`).join("")}</div></div>
             <p><b>A nivel fisiológico:</b> ${h(n.def.fisio)}</p><p><b>Síntomas:</b> ${h(n.def.sint)}</p>`, true)}
           ${seccion("En el suelo", n.suelo.mov.split(/[;·]/)[0].trim(), `<p>${h(n.suelo.txt)}</p>`)}
           ${seccion("Cómo lo absorbe la planta", n.abs.mec.filter((m) => m[1] === "p").map((m) => N.MEC[m[0]]).join(""), `<p><b>Forma que absorbe:</b> ${h(n.ion)}</p><div class="chips" style="gap:4px;margin-bottom:6px">${mec}</div><p>${h(n.abs.txt)}</p>`)}
-          ${seccion("En la planta", n.pl.mov, `<p>${h(n.pl.txt)}</p><p><b>Función:</b> ${h(n.funcion)}</p>`)}
-          ${seccion("Exceso y antagonismos", "", `<p><b>Si sobra:</b> ${h(n.exc)}</p><p><b>Con qué choca:</b> ${h(n.ant)}</p>`)}
+          ${seccion("En la planta", movPl(n), `<p>${h(n.pl.txt)}</p><p><b>Función:</b> ${h(n.funcion)}</p>`)}
+          ${seccion("Exceso y antagonismos", "", `<p>${h(n.exc)}</p><p>${h(n.ant)}</p>`)}
           ${seccion("Cómo corregirlo", /foliar/i.test(n.corr.via) ? (/suelo|quelatos/i.test(n.corr.via) ? "Suelo o foliar" : "Foliar") : "Suelo", `<p>${h(n.corr.via)}</p><p><b>Fuentes:</b> ${h(n.corr.fuentes)}</p><p class="mini">Dosis y momento según análisis de suelo o foliar y la etiqueta del producto.</p>${prods.length ? `<small class="nu-sub">En nuestro portafolio</small>${prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.categoria].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("")}` : ""}`)}
-          ${seccion(est.cult ? "En " + CULT.find((c) => c[0] === est.cult)[1].toLowerCase() : "En tus cultivos", "", cultivos)}
+          ${seccion("Síntomas en cada cultivo", "", cultivos, true)}
         </div></details>`;
     }
     const chip = (k, v, t, sel) => `<button type="button" class="nu-chip ${sel ? "sel" : ""}" data-${k}="${v}" aria-pressed="${sel}">${h(t)}</button>`;
@@ -1438,8 +1439,7 @@
       const tope = res.length ? res[0].sc : 0;
       return `<section class="card nu-filtros"><b>1. ¿Dónde aparece primero?</b><div class="chips nu-chips">${[["vie", "Hojas viejas (abajo)"], ["med", "Hojas medias"], ["jov", "Hojas jóvenes (arriba)"], ["todas", "Toda la planta / no sé"]].map(([v, t]) => chip("donde", v, t, est.donde === v)).join("")}</div>
           <b style="margin-top:6px">2. ¿Cómo se ve? <span class="mini">(puedes elegir varios)</span></b><div class="chips nu-chips">${Object.keys(N.PATRON).map((c) => chip("que", c, N.PATRON[c], q.includes(c))).join("")}</div>
-          <label class="campo" style="margin-top:6px">Cultivo<select id="nuCult"><option value="">Todos</option>${CULT.map(([k, t]) => `<option value="${k}" ${est.cult === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-          ${hay ? `<button type="button" class="btn sec" id="nuLimpiar">Limpiar</button>` : ""}</section>
+                    ${hay ? `<button type="button" class="btn sec" id="nuLimpiar">Limpiar</button>` : ""}</section>
         ${est.cult === "pitahaya" ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div><b>En pitahaya no hay hojas verdaderas:</b> mira los tallos (cladodios) y los brotes nuevos.</div></div>` : ""}
         ${hay ? `<span class="mini" id="nuInfo">${res.length ? res.length + (res.length === 1 ? " elemento posible" : " elementos posibles") + " · del más al menos probable" : "Ningún elemento coincide con esa combinación. Quita alguna opción."}</span>
           <div class="nu-lista">${res.map(({ n, sc }, i) => tarjeta(n, { coincide: sc >= tope && tope >= 3 ? 2 : 1, abierto: res.length === 1 })).join("")}</div>
@@ -1451,14 +1451,15 @@
     pintar(`${barra("Nutrición de la planta", "Elementos y deficiencias", "#/consultas")}
       <main class="cont op2-cont">
         <div class="gr-fam nu-tabs" role="group" aria-label="Vista"><button type="button" data-tab="dx" class="${est.tab === "dx" ? "sel" : ""}" aria-pressed="${est.tab === "dx"}">${IC.problema}<b>Por síntoma</b><small>¿Qué le falta?</small></button><button type="button" data-tab="el" class="${est.tab === "el" ? "sel" : ""}" aria-pressed="${est.tab === "el"}">${IC.nutricion || IC.abono}<b>Elementos</b><small>14 fichas</small></button></div>
-        ${est.tab === "dx" ? dx() : (est.cult ? "" : "") + `<label class="campo">Cultivo<select id="nuCult"><option value="">Todos</option>${CULT.map(([k, t]) => `<option value="${k}" ${est.cult === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>` + elementos()}
+        ${est.tab === "dx" ? dx() : `<label class="campo"><span class="sr">Buscar elemento</span><input id="nuBus" type="search" autocomplete="off" placeholder="Buscar elemento: fósforo, P, calcio…" value="${h(est.q || "")}"></label><div class="vacio" id="nuVacio" hidden>Ningún elemento coincide con esa búsqueda.</div>` + elementos()}
       </main>`, "consultas");
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vNutricion(); window.scrollTo(0, y); };
     $$("#app details[data-k]").forEach((d) => d.addEventListener("toggle", () => { ab[d.dataset.k] = d.open; }));
     $$("[data-tab]").forEach((b) => b.addEventListener("click", () => re({ tab: b.dataset.tab })));
     $$("[data-donde]").forEach((b) => b.addEventListener("click", () => re({ donde: est.donde === b.dataset.donde ? "" : b.dataset.donde })));
     $$("[data-que]").forEach((b) => b.addEventListener("click", () => { const c = b.dataset.que, q = (est.que || []).slice(); const i = q.indexOf(c); if (i >= 0) q.splice(i, 1); else q.push(c); re({ que: q }); }));
-    const cs = $("#nuCult"); if (cs) cs.addEventListener("change", (e) => re({ cult: e.target.value }));
+    const bus = $("#nuBus");
+    if (bus) { const filtra = () => { const q = sinTilde(bus.value.trim()); est.q = bus.value; let n = 0, ult = null; $$(".nu-card").forEach((d) => { const ok = !q || d.dataset.b.split(" ").some((w) => w === q) || d.dataset.b.includes(q) && q.length > 1; d.hidden = !ok; if (ok) { n++; ult = d; } }); $$(".nu-grupo").forEach((g) => { g.hidden = !g.querySelector(".nu-card:not([hidden])"); }); $("#nuVacio").hidden = n > 0; if (q && n === 1 && ult) ult.open = true; }; bus.addEventListener("input", filtra); filtra(); }
     const lm = $("#nuLimpiar"); if (lm) lm.addEventListener("click", () => re({ donde: "", que: [] }));
   }
 
@@ -1904,10 +1905,10 @@
         <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
         ${ui.tipo === "nutricion" ? bloqueDeficiencias(cid, todos) : ""}
         ${(() => { const un = (l) => { const v = new Set(); return l.flatMap((x) => limpiaFuente(x).split(/\s·\s/)).map((x) => x.trim()).filter((x) => { const k = sinTilde(x); if (!x || v.has(k)) return false; v.add(k); return true; }); }, filas = [];
-          if (c.req_fuente) filas.push("<b>Requerimiento nutricional:</b> " + h(c.req_fuente)); if (c.fuente_suelo) filas.push("<b>Niveles de suelo:</b> " + h(c.fuente_suelo));
-          const fl = un(((I.c.etapas || []).filter((e) => e.cultivo_id === cid)).map((e) => e.fuente_lit)); if (fl.length) filas.push("<b>Fertilización:</b> " + fl.map(h).join("; "));
-          TIPOS.forEach(([k, t]) => { const fs = un(todos.filter((p) => p.tipo === k).map((p) => String(p.fuente || "").replace(/^fuentes?(\s+\w+)?:\s*/i, ""))); if (fs.length) filas.push(`<b>${h(t)}:</b> ` + fs.map(h).join("; ")); });
-          return bloqueFuentes("Fuentes y bibliografía de este manual", filas); })()}
+          if (ui.tipo === "nutricion") { if (c.req_fuente) filas.push("<b>Requerimiento nutricional:</b> " + h(c.req_fuente)); if (c.fuente_suelo) filas.push("<b>Niveles de suelo:</b> " + h(c.fuente_suelo));
+            const fl = un(((I.c.etapas || []).filter((e) => e.cultivo_id === cid)).map((e) => e.fuente_lit)); if (fl.length) filas.push("<b>Fertilización:</b> " + fl.map(h).join("; ")); }
+          TIPOS.filter(([k]) => k === ui.tipo).forEach(([k, t]) => { const fs = un(todos.filter((p) => p.tipo === k).map((p) => String(p.fuente || "").replace(/^fuentes?(\s+\w+)?:\s*/i, ""))); if (fs.length) filas.push(`<b>${h(t)}:</b> ` + fs.map(h).join("; ")); });
+          return bloqueFuentes("Fuentes y bibliografía · " + ((TIPOS.find((x) => x[0] === ui.tipo) || [])[1] || "este manual"), filas); })()}
       </main>`, "inicio");
     $$("[data-t]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY; ui.tipo = b.dataset.t; guardarUI(); vCultivo(cid); window.scrollTo(0, y); }));
     $("#buscar").addEventListener("input", (e) => {
