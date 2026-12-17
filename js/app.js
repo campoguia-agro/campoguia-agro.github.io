@@ -1323,7 +1323,7 @@
           <div class="gr-det">
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
             <div><small>Ingredientes activos</small>${h(x.ia)}</div>
-            ${x.usos.length ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
+            ${x.usos.length && fam.id === "frac" ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
             ${(() => { const ias = porIngrediente_(fam.id, x); return `<details class="ctl-det ias-det"><summary><b>Cómo actúa cada ingrediente</b><span class="ctl-res">${ias.length} ${ias.length === 1 ? "ingrediente" : "ingredientes"}</span></summary><div class="ias-lista">${ias.map((y) => filaIA(fam, y, o)).join("")}</div></details>`; })()}
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
             <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
@@ -1360,6 +1360,16 @@
       // al escribir se busca en FRAC, IRAC y HRAC a la vez (salvo que después se elija un filtro)
       const global = !!t && !est.uso && !est.mov && !est.mov2;
       const cb = t ? codigoBuscado(est.txt) || (/^\d{1,2}(\.\d)?$/.test(t) ? { fam: "", cod: t } : null) : null;
+      // al escribir un ingrediente activo se muestra solo su ficha (con la etiqueta de su grupo), no la tarjeta del grupo
+      const mol = global && !cb && !/^(cobre|copper|cupric)/.test(t) ? buscarMoleculas(est.txt, false) : [];
+      if (mol.length) {
+        $$("[data-fam]").forEach((b) => { b.classList.remove("sel"); b.setAttribute("aria-pressed", "false"); });
+        $("#grInfo").textContent = mol.length === 1 ? "1 ingrediente activo" : mol.length + " ingredientes activos";
+        $("#grLista").innerHTML = mol.length <= 2 ? mol.map(fichaMolecula).join("") : mol.slice(0, 10).map(botonMol).join("");
+        $$("#grLista [data-mol]").forEach((b) => b.addEventListener("click", () => { est.txt = b.dataset.mol; $("#grTxt").value = est.txt; guardarUI(); dibujar(); window.scrollTo(0, 0); }));
+        $$("#grLista [data-grupo]").forEach((b) => b.addEventListener("click", () => { const [fm, cod] = b.dataset.grupo.split("|"); est.txt = fm.toUpperCase() + " " + cod; grAbiertos.add(fm + cod); $("#grTxt").value = est.txt; guardarUI(); dibujar(); window.scrollTo(0, 0); }));
+        return;
+      }
       const propio = (f, x) => { if (!t) return true;
         if (cb) { const c = normCod(f.id, x.cod); if (cb.fam && cb.fam !== f.id) return false; if (!cb.cod) return true; const b = cb.fam ? cb : { fam: f.id, cod: normCod(f.id, cb.cod) }; return c === b.cod || coincideCod(c, b); }
         return sinTilde([x.cod, x.nombre, x.sitio, x.ia, x.mov.map((m) => G.mov[m]).join(" "), prodGrupo(f.id, x.cod).map((p) => p.nombre).join(" ")].join(" ")).includes(t); };
