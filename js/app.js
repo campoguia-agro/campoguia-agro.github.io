@@ -930,6 +930,7 @@
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <div class="ag-grid">${TEMAS_AG.map(([k, t, s]) => `<button type="button" data-tema="${k}" class="ag-tile ${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
         ${ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : `<span class="ag-mini">${IC[p.tipo] || IC.general}</span>`}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`).join("") || `<div class="vacio">Todavía no hay fichas de este tema.</div>`}</div>` : ""}
+        <a class="ag-resumen" href="#/mi-planta?ini=1">${IC.nutricion || IC.abono}<span><b>Mi planta se ve rara</b><small>Qué nutriente puede faltarle</small></span>${ic.flecha}</a>
         <a class="ag-resumen" href="#/asesoria">${IC.plan}<span><b>¿Qué le pongo esta semana?</b><small>4 preguntas y te recomienda</small></span>${ic.flecha}</a>
         <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
       </main>`, "ayuda");
@@ -1864,11 +1865,61 @@
     if (!lista.length) return "";
     const corto = (t) => { const f = String(t).split(/(?<=\.)\s/)[0]; return f.length > 120 ? f.slice(0, 117).replace(/\s+\S*$/, "") + "…" : f; };
     const fila = (n) => `<a class="item" href="#/deficiencia/${h(cid)}/${h(n.id)}"><span class="nu-mini nu-mini-g">${dibujoDef(n, cid)}</span><div class="tx" style="flex:1"><b>Falta de ${h(n.nombre.toLowerCase())} (${h(n.sim)})</b><span>${h(corto(n.cult[cid] || n.def.sint))}</span></div>${ic.flecha}</a>`;
-    return `<div class="etq" style="margin-top:8px">Deficiencias de elementos</div>
+    return `<a class="ag-resumen" href="#/mi-planta?ini=1" style="margin-top:8px">${IC.nutricion || IC.abono}<span><b>¿Qué le falta a mi planta?</b><small>Responde 3 preguntas y te sugiere</small></span>${ic.flecha}</a>
+      <div class="etq" style="margin-top:8px">Deficiencias de elementos</div>
       ${cid === "pitahaya" ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div>La pitahaya no tiene hojas verdaderas: los síntomas se ven en los tallos y brotes.</div></div>` : ""}
       <div class="lista">${lista.slice(0, 7).map(fila).join("")}</div>
       ${lista.length > 7 ? `<details class="otras"><summary class="etq">Ver los demás elementos (${lista.length - 7})</summary><div class="lista">${lista.slice(7).map(fila).join("")}</div></details>` : ""}
       <span class="mini">Guía orientativa por síntomas. Confírmala con tu asesor o con un análisis de suelo u hoja antes de aplicar.</span>`;
+  }
+  // ---------------- Asistente para el agricultor: "Mi planta se ve rara" (qué elemento puede faltar) ----------------
+  let mp = { paso: 1, cult: null, donde: null, que: [] };
+  function vPlanta(q) {
+    const N = window.Nutri; if (!N) return vNoEncontrado();
+    if (q && q.ini) { mp = { paso: 1, cult: ui.cultivo || (cultivos()[0] || {}).id, donde: null, que: [] }; }
+    if (!mp.cult) mp.cult = ui.cultivo || (cultivos()[0] || {}).id;
+    const cid = mp.cult, pit = cid === "pitahaya", c = cultivo(cid) || {}, otro = cid === "otro";
+    const po = (id) => N.lista.find((n) => n.id === id);
+    const OPC = [["uni", "Toda la hoja amarilla, pareja", "N"], ["ent", "Amarilla, pero las venas siguen verdes", "Fe"], ["bor", "Bordes o puntas secas, como quemadas", "K"], ["man", "Manchas secas o color bronce", "Mn"], ["mor", "Morada o rojiza", "P"], ["def", "Hojas chicas, torcidas o deformes", "Zn"], ["yem", "Se seca el brote o la yema", "Ca"], ["ena", "Planta bajita, entrenudos cortos", "Zn"], ["fru", "Fruto rajado o mal cuajado", "B"]];
+    const txtOpc = (k, s) => pit ? s.replace("Toda la hoja amarilla, pareja", "Todo el tallo amarillo, parejo").replace("Amarilla, pero las venas siguen verdes", "Amarillo, pero las costillas siguen verdes").replace("Hojas chicas, torcidas o deformes", "Brotes chicos, torcidos o deformes").replace("Bordes o puntas secas, como quemadas", "Bordes o puntas secas, como quemados").replace("Morada o rojiza", "Morado o rojizo") : s;
+    const dib = (id) => (pit ? N.tallo(po(id)) : N.hoja(id));
+    const DON = [["vie", pit ? "Tallos viejos (los de abajo)" : "Hojas de abajo (las más viejas)"], ["med", pit ? "Tallos de la mitad" : "Hojas de en medio"], ["jov", pit ? "Brotes y tallos nuevos" : "Hojas de arriba (las nuevas)"], ["todas", "No sé / toda la planta"]];
+    const barraPaso = (n) => `<div class="mp-pasos" aria-label="Paso ${n} de 4">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
+    let cuerpo = "", sub = "";
+    if (mp.paso === 1) {
+      sub = "Paso 1 de 4 · Tu cultivo";
+      cuerpo = `<h2 class="mp-t">¿Qué cultivo es?</h2><div class="op2-cultivos mp-cults" role="group" aria-label="Cultivo">${cultivos().map((x) => `<button type="button" data-mc="${h(x.id)}" class="${x.id === cid ? "sel" : ""}"><span>${icoCult(x.id)}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}<button type="button" data-mc="otro" class="${cid === "otro" ? "sel" : ""}"><span class="mp-otro">+</span>Otro cultivo</button></div>${cid === "otro" ? `<p class="mini">Si tu cultivo no está, te damos una orientación general que sirve para casi cualquier planta de hojas.</p>` : ""}<button type="button" class="btn op2-grande" data-ir="2">Siguiente</button>`;
+    } else if (mp.paso === 2) {
+      sub = "Paso 2 de 4 · Dónde empieza";
+      cuerpo = `<h2 class="mp-t">¿Dónde empieza a verse el problema?</h2>${pit ? `<p class="mini">La pitahaya no tiene hojas verdaderas: mira los tallos.</p>` : ""}<div class="mp-grid">${DON.map(([k, tx]) => `<button type="button" class="mp-op" data-md="${k}">${k === "todas" ? `<span class="mp-ic">?</span>` : N.planta([k])}<b>${tx}</b></button>`).join("")}</div>`;
+    } else if (mp.paso === 3) {
+      sub = "Paso 3 de 4 · Cómo se ve";
+      cuerpo = `<h2 class="mp-t">¿Cómo se ve${pit ? "n" : ""}?</h2><p class="mini">Puedes marcar hasta 2.</p><div class="mp-grid">${OPC.map(([k, tx, id]) => `<button type="button" class="mp-op ${mp.que.includes(k) ? "sel" : ""}" data-mq="${k}" aria-pressed="${mp.que.includes(k)}">${dib(id)}<b>${h(txtOpc(k, tx))}</b></button>`).join("")}</div><button type="button" class="btn op2-grande" data-ir="4" ${mp.que.length ? "" : "disabled"}>Ver qué puede ser</button>`;
+    } else {
+      sub = "Paso 4 de 4 · Resultado";
+      const orden = (ORDEN_DEF[cid] || ORDEN_DEF.maiz).split(" ");
+      const res = N.lista.map((n) => { let sc = 0; if (mp.donde && mp.donde !== "todas" && n.def.donde.includes(mp.donde)) sc += 3; mp.que.forEach((k) => { if (n.def.patron.includes(k)) sc += 2; });
+        const okD = !mp.donde || mp.donde === "todas" || n.def.donde.includes(mp.donde), okQ = !mp.que.length || mp.que.some((k) => n.def.patron.includes(k)); return { n, sc, ok: okD && okQ }; })
+        .filter((x) => x.sc > 0 && x.ok).sort((x, y) => y.sc - x.sc || orden.indexOf(x.n.id) - orden.indexOf(y.n.id));
+      const wa = (txt) => `<a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", " + txt))}" target="_blank" rel="noopener">${ic.wa}Consultar a mi asesor</a>`;
+      if (!res.length) cuerpo = `<div class="aviso ambar">${ic.alerta}<div>Con lo que marcaste no logro ubicar un elemento. Puede ser otra causa (plaga, raíz, agua). Envía una foto a tu asesor.</div></div>${wa("en mi " + (c.nombre || "cultivo de ___ (escribe cuál es)") + " veo un problema en la planta que no logro identificar. Le envío foto.")}`;
+      else {
+        const n = res[0].n, otros = res.slice(1, 3), prods = n.corr.prods.map((nom) => (I.c.productos || []).find((p) => sinTilde(p.nombre) === sinTilde(nom))).filter(Boolean);
+        cuerpo = `<div class="card mp-res"><small>Lo más probable es</small><h2>Falta de ${h(n.nombre.toLowerCase())} (${h(n.sim)})</h2><div class="nu-dib">${dibujoDef(n, cid)}${N.planta(n.def.donde)}</div><p style="margin:0">${h(n.cult[cid] || n.def.sint)}</p>${otro ? `<p class="mini" style="margin:0">Orientación general para cualquier cultivo; tu asesor puede afinarla.</p>` : ""}</div>
+          <div class="card" style="gap:6px"><b>Qué se puede hacer</b><p style="margin:0">${h(n.corr.via)}</p><p class="mini" style="margin:0">La dosis y el momento te los da tu asesor, según el análisis y la etiqueta.</p></div>
+          ${prods.length ? `<div class="card" style="gap:6px"><b>Productos que pueden ayudar</b>${prods.slice(0, 4).map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.categoria].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("")}</div>` : ""}
+          ${otros.length ? `<div class="etq">También podría ser</div><div class="lista">${otros.map(({ n: o }) => `<a class="item" href="#/deficiencia/${h(cid)}/${h(o.id)}"><span class="nu-mini nu-mini-g">${dibujoDef(o, cid)}</span><div class="tx" style="flex:1"><b>Falta de ${h(o.nombre.toLowerCase())} (${h(o.sim)})</b></div>${ic.flecha}</a>`).join("")}</div>` : ""}
+          <div class="aviso ambar" style="padding:10px 12px">${ic.alerta}<div>Estos síntomas se parecen a los de plagas, enfermedades de la raíz, falta o exceso de agua y problemas del suelo. Confírmalo con tu asesor antes de aplicar.</div></div>
+          ${wa(otro ? "en mi cultivo de ___ (escribe cuál es) veo síntomas que parecen falta de " + n.nombre.toLowerCase() + ". ¿Me puede orientar?" : "en mi " + c.nombre + " veo síntomas que parecen falta de " + n.nombre.toLowerCase() + ". ¿Me puede orientar?")}`;
+      }
+      cuerpo += `<button type="button" class="btn sec" data-ir="1">Empezar de nuevo</button>`;
+    }
+    pintar(`${barra("Mi planta se ve rara", sub, mp.paso === 1 ? "#/ayuda" : "#/ayuda")}<main class="cont op2-cont">${barraPaso(mp.paso)}${cuerpo}${mp.paso > 1 && mp.paso < 4 ? `<button type="button" class="btn sec" data-ir="${mp.paso - 1}">Atrás</button>` : ""}</main>`, "ayuda");
+    const ir = (p) => { mp.paso = p; if (p === 1) { mp.donde = null; mp.que = []; } vPlanta(); window.scrollTo(0, 0); };
+    $$("[data-ir]").forEach((b) => b.addEventListener("click", () => ir(Number(b.dataset.ir))));
+    $$("[data-mc]").forEach((b) => b.addEventListener("click", () => { mp.cult = b.dataset.mc; if (mp.cult !== "otro") { ui.cultivo = mp.cult; guardarUI(); } vPlanta(); }));
+    $$("[data-md]").forEach((b) => b.addEventListener("click", () => { mp.donde = b.dataset.md; ir(3); }));
+    $$("[data-mq]").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.mq, i = mp.que.indexOf(k); if (i >= 0) mp.que.splice(i, 1); else { if (mp.que.length >= 2) mp.que.shift(); mp.que.push(k); } const y = window.scrollY; vPlanta(); window.scrollTo(0, y); }));
   }
   function vDeficiencia(cid, eid) {
     const c = cultivo(cid), n = window.Nutri && window.Nutri.lista.find((x) => x.id === eid); if (!c || !n) return vNoEncontrado();
@@ -5037,6 +5088,7 @@
       case "grupos": return esTecnico() ? vGrupos() : vNoEncontrado();
       case "nutricion": return esTecnico() ? vNutricion() : vNoEncontrado();
       case "deficiencia": return vDeficiencia(seg[1], seg[2]);
+      case "mi-planta": return vPlanta(q);
       case "buscar": return esTecnico() ? vBuscar(q) : vNoEncontrado();
       case "visita": return vVisita(q);
       case "perfil": return vPerfil();
