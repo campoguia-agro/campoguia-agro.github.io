@@ -3968,7 +3968,7 @@
     if (loteNuevo) conectarUbicacion({ alGuardar: (u) => { ui.nlGps = u; guardarUI(); } });
     const nlg = $("#nlGuardar"); if (nlg) nlg.addEventListener("click", () => { const fl = faltaLoteNuevo(); if (fl) { toast(fl); return; } crearLoteNuevo(); re(); });
 
-    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; delete ui.recAsis; delete ui.recCultTxt; ["recVisita", "recProx", "recProxF", "recVisitaId", "nlCed", "nlNom", "nlEt", "nlProv", "nlSec", "nlGps"].forEach((k) => { delete ui[k]; }); if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
+    const va = $("#vaciar"); if (va) va.addEventListener("click", () => { S.set("mezcla", []); S.set("recFert", null); delete ui.recOrigen; delete ui.recAsis; delete ui.recCultTxt; ["recVisita", "recProx", "recProxF", "recVisitaId", "recUid", "nlCed", "nlNom", "nlEt", "nlProv", "nlSec", "nlGps"].forEach((k) => { delete ui[k]; }); if (op2Tec()) { ui.recPaso = 1; ui.recLote = ""; ui.recAgr = ""; ui.recTel = ""; ui.recCult = ""; ui.recInd = ""; } guardarUI(); re(); });
     const reg = $("#reg"); if (reg) reg.addEventListener("click", () => {
       prefill = { actividad: hayTanque ? "Fumigación planta" : "Fertilización al suelo", lineas: m.map((x) => { const dz = dzDe(x);
         return esSuelo(x) ? { producto_id: x.producto_id, dosis: dz, unidad: "kg/ha" } : { producto_id: x.producto_id, dosis: dz !== null ? Math.round(dz * f * 10) / 10 : null, unidad: PR(x.producto_id).unidad + "/" + volL() + " L" }; }) };
@@ -4010,13 +4010,14 @@
         totales: (hayTanque ? [["Productos para fumigar aprox.", dinero(costoProd)]] : []).concat(haySuelo ? [[`Fertilizantes aprox. (${L.fmt(haSuelo, 2)} ha)`, dinero(costoFert)]] : []).concat([["Costo total aprox.", dinero(costoCompra)]]).concat(hayTanque ? [[txtCostoEquipo, dinero(costoEquipoMezcla)]] : []),
         indicaciones: tec ? (ui.recInd || "").trim() : "", pie: pieReporte().replace(/^Reporte generado/, "Receta generada") }; };
     // registro para el admin: quién, cultivo y productos de cada receta descargada o compartida
-    const logReceta = (d, origen) => { try {
+    const logReceta = (d, origen, loteDest) => { try { const lt = loteDest || lote;
       const prod = (x) => { const id = x.producto_id, r = String(id).startsWith("f:") ? prodFert(id) : String(id).startsWith("o:") ? prodUlt(id) : PR(id); return r ? { id: String(id), nombre: r.nombre, otra_marca: !!r.otra_marca, tipo: esSuelo(x) ? "suelo" : "fumigar" } : null; };
       const base = { rol: D.sesion.perfil.rol, nombre: D.sesion.perfil.nombres, cultivo: d.cultivo || (S.get("recFert", null) || {}).cultivo || "", origen: ui.recOrigen === "asesoria" ? "asesoria" : origen, productos: m.map(prod).filter(Boolean) };
       // técnico: la receta completa queda en «Recetas emitidas» (PDF de nuevo, compartir o usarla otra vez)
       if (tec) { const dd = Object.assign({}, d); delete dd.logo;
         dd.app = { mezcla: JSON.parse(JSON.stringify(m)), texto: texto(), ui: ["recAgr", "recTel", "recCult", "recLote", "recPha", "recCultivo", "mezclaHa", "mezclaCargas", "recInd", "vol"].reduce((o, k) => { if (ui[k] !== undefined) o[k] = ui[k]; return o; }, { recVia: Object.assign({}, ui.recVia || {}) }) };
-        Object.assign(base, { uid: nuevoId(), creado: new Date().toISOString(), datos: dd, lote_id: lote ? lote.id : null, agricultor_receta: (ui.recAgr || "").trim() }); }
+        const kUid = (lt ? lt.id : "") + "|" + (ui.recAgr || "").trim(); if (!ui.recUid || ui.recUidK !== kUid) { ui.recUid = nuevoId(); ui.recUidK = kUid; guardarUI(); } // mismo uid = misma receta (no se duplica al enviar y descargar)
+        Object.assign(base, { uid: ui.recUid, creado: new Date().toISOString(), datos: dd, lote_id: lt ? lt.id : null, agricultor_receta: (ui.recAgr || "").trim() }); }
       if (D.registrarReceta) D.registrarReceta(base);
     } catch (er) {} };
     const nomArch = (d) => `Receta_${nombreSeguro((tec ? (ui.recAgr || "").trim() : d.agricultor) || "receta")}_${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -4030,8 +4031,8 @@
       else if (!visSi && lote && proxFechaDe(ui.recProx, ui.recProxF)) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
         D.guardarRegistros([{ id, lote_id: lote.id, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: ("Receta: " + (m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ") || "seguimiento")).slice(0, 300), proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
       const d = armar(); bRec.disabled = true;
-      logReceta(d, "recetar");
-      try { const tAg = (ui.recTel || (lote && lote.agricultor_telefono) || "").trim(), r = await Receta.compartir(d, nomArch(d), texto(), tAg, msgWa("receta", { agricultor: primerNombre(ui.recAgr), asesor: nombreAsesor(), cultivo: (ui.recCult || "").trim() })); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); else if (r === "chat") toast("Se abrió el chat del agricultor. Adjunta el PDF descargado (clip → Documento)."); }
+      logReceta(d, "recetar", loteV);
+      try { const tAg = (ui.recTel || (lote && lote.agricultor_telefono) || "").trim(), r = await Receta.compartir(d, nomArch(d), texto(), tAg, msgWa("receta", { agricultor: primerNombre(ui.recAgr), asesor: nombreAsesor(), cultivo: (ui.recCult || "").trim() })); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); else if (r === "chat") toast("Se abrió el chat del agricultor. Adjunta el PDF descargado (clip → Documento)."); else if (r === "pdf") toast("Elige el chat del agricultor para enviarle la receta."); }
       catch (e) { toast("No se pudo crear el PDF en este teléfono."); }
       bRec.disabled = false;
     });

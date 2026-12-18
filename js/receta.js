@@ -153,22 +153,20 @@
   // comparte el PDF (WhatsApp, etc.); si el teléfono no puede compartir archivos, lo descarga y abre WhatsApp con el texto
   const telWa = (t) => { const n = String(t || "").replace(/\D/g, ""); return !n ? "" : n.startsWith("593") && n.length >= 12 ? n : n.startsWith("0") && n.length === 10 ? "593" + n.slice(1) : n.length === 9 && n[0] === "9" ? "593" + n : n.length >= 11 ? n : ""; };
   async function compartir(d, nombre, textoPlano, tel, mensaje) {
-    const blob = crear(d).output("blob");
-    const numero = telWa(tel);
-    if (numero) { // el agricultor tiene celular: se descarga el PDF y se abre su chat con el mensaje predeterminado
-      const url0 = URL.createObjectURL(blob), a0 = document.createElement("a");
-      a0.href = url0; a0.download = nombre; document.body.appendChild(a0); a0.click(); a0.remove(); setTimeout(() => URL.revokeObjectURL(url0), 4000);
-      window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(mensaje || textoPlano || ""), "_blank", "noopener");
-      return "chat";
-    }
+    const blob = crear(d).output("blob"), msg = mensaje || textoPlano || "", numero = telWa(tel);
     const archivo = new File([blob], nombre, { type: "application/pdf" });
+    // 1) compartir el PDF junto con el mensaje (adjunto real); se copia el mensaje por si WhatsApp ignora el texto
     try {
-      if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], title: d.titulo, text: mensaje || "Receta técnica" }); return "pdf"; }
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        if (msg && navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+        await navigator.share({ files: [archivo], title: d.titulo, text: msg || "Receta técnica" }); return "pdf";
+      }
     } catch (e) { if (e && e.name === "AbortError") return "cancelado"; }
+    // 2) sin compartir archivos: se descarga el PDF y se abre WhatsApp (chat del agricultor si hay celular) con el mensaje
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-    if (mensaje || textoPlano) window.open("https://wa.me/?text=" + encodeURIComponent(mensaje || textoPlano), "_blank", "noopener");
-    return "descargado";
+    if (msg) window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+    return numero ? "chat" : "descargado";
   }
 
   // descarga el PDF directo al teléfono (receta del agricultor)
