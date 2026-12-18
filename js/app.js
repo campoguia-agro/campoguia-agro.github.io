@@ -946,13 +946,13 @@
 
   // Cosecha y venta: lo que entra, para saber si se gana
   function vCosecha(q) {
-    const lotes = D.lotes();
-    if (!lotes.length) { toast("Primero crea un lote"); location.hash = "#/lotes?nuevo=1"; return; }
+    const tecC = esTecnico(), lotes = D.lotes().filter(lotePropio); // el técnico solo anota ventas de sus lotes propios
+    if (!lotes.length) { toast(tecC ? "Primero crea tu lote propio" : "Primero crea un lote"); location.hash = tecC ? "#/lotes?nuevo=1&propio=1" : "#/lotes?nuevo=1"; return; }
     const ed = q.editar ? D.registros().find((r) => r.id === q.editar) : null;
     const loteSel = ed ? ed.lote_id : q.lote || (lotes.length === 1 ? lotes[0].id : "");
     let uni = (ed && ed.cantidad_unidad) || S.get("ultima_unidad_cosecha", "gaveta");
     const v = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
-    pintar(`${barra(ed ? "Editar cosecha" : "Cosecha y venta", "Anota lo que sacaste y vendiste", "#/")}
+    pintar(`${barra(ed ? "Editar cosecha" : "Cosecha y venta", "Anota lo que sacaste y vendiste", tecC ? "#/cuentas" : "#/")}
       <form class="cont" id="fc" novalidate>
         <div class="ag-cab-ico">${IC.cosecha}</div>
         <div class="grid2"><label class="campo">Lote<select name="lote"><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${l.id === loteSel ? "selected" : ""}>${h(l.nombre)}</option>`).join("")}</select></label>
@@ -968,7 +968,7 @@
         <label class="campo">Observaciones<textarea name="obs" placeholder="Ej.: se vendió en Puyo">${h((ed && ed.observaciones) || "")}</textarea></label>
         <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
         <button class="btn op2-grande" type="submit">${ed ? "Guardar cambios" : "Guardar cosecha"}</button>
-      </form>`, "anotar");
+      </form>`, tecC ? "lotes" : "anotar");
     const f = $("#fc");
     const total = () => { const c = numTxt(f.cantidad.value), p = numTxt(f.precio.value); return c && p ? Math.round(c * p * 100) / 100 : null; };
     const pintarT = () => { const t = total(); $("#totalVenta").textContent = t === null ? "—" : dinero(t); };
@@ -995,21 +995,21 @@
   function vCuentas() {
     // se abre con el último filtro que usó el agricultor
     const fil = Object.assign({ per: "anio", lote: "", desde: "", hasta: "" }, S.get("cuentas_filtro", {}));
-    const lotes = D.lotes(), h0 = hoy(), l = lotes.find((x) => x.id === fil.lote) || null;
+    const tecC = esTecnico(), lotes = D.lotes().filter(lotePropio), h0 = hoy(), l = lotes.find((x) => x.id === fil.lote) || null, idsP = new Set(lotes.map((x) => x.id));
     const corte = fil.per === "mes" ? h0.slice(0, 7) : fil.per === "anio" ? h0.slice(0, 4) : "";
     const malas = fil.per === "fechas" && !!fil.desde && !!fil.hasta && fil.desde > fil.hasta;
     const enPeriodo = (f) => (fil.per === "fechas" ? !malas && (!fil.desde || f >= fil.desde) && (!fil.hasta || f <= fil.hasta) : f.startsWith(corte));
-    const regs = D.registros().filter((r) => (!l || r.lote_id === l.id) && enPeriodo(String(r.fecha)));
+    const regs = D.registros().filter((r) => !r.borrado && idsP.has(r.lote_id) && (!l || r.lote_id === l.id) && enPeriodo(String(r.fecha)));
     const q = L.cuentas(regs), rc = L.resumenCostos(regs), max = Math.max(q.gasto, q.ingreso, 1);
     const acts = Object.entries(rc.por).filter(([, v]) => v.costo > 0).sort((a, b) => b[1].costo - a[1].costo);
     const cos = Object.entries(q.unidades);
-    pintar(`${cabAg("Mis cuentas", "Cuánto gasto y cuánto gano", `<span class="ag-cab-ic">${IC.cuentas}</span>`)}
+    pintar(`${tecC ? barra("Cuentas de mis lotes", "Gastos, ventas y ganancia", "#/agricultor?a=__mios") : cabAg("Mis cuentas", "Cuánto gasto y cuánto gano", `<span class="ag-cab-ic">${IC.cuentas}</span>`)}
       <main class="cont op2-cont">
         <div class="grid2"><label class="campo">Lote<select id="cuLote"><option value="">Toda la finca</option>${lotes.map((x) => `<option value="${h(x.id)}" ${l && l.id === x.id ? "selected" : ""}>${h(x.nombre)}</option>`).join("")}</select></label>
         <label class="campo">Periodo<select id="cuPer">${PERIODOS_CU.map(([k, t]) => `<option value="${k}" ${fil.per === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
         ${fil.per === "fechas" ? `<div class="grid2"><label class="campo">Desde<input type="date" id="cuDesde" value="${h(fil.desde)}" max="${h0}"></label><label class="campo">Hasta<input type="date" id="cuHasta" value="${h(fil.hasta)}" max="${h0}"></label></div>
         ${malas ? `<div class="aviso ambar">${ic.alerta}<div>La fecha «Desde» debe ser anterior a «Hasta».</div></div>` : ""}` : ""}
-        <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? "Vas ganando" : "Te falta recuperar") : "Has gastado"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
+        <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? (tecC ? "Ganancia" : "Vas ganando") : (tecC ? "Pérdida" : "Te falta recuperar")) : "Has gastado"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
         <section class="card" style="gap:8px">
           <div class="ag-barra"><span>${IC.cosecha}Ventas</span><i><s class="v" style="width:${(q.ingreso / max) * 100}%"></s></i><b>${dinero(q.ingreso)}</b></div>
           <div class="ag-barra"><span>${IC.abono}Gastos</span><i><s class="g" style="width:${(q.gasto / max) * 100}%"></s></i><b>${dinero(q.gasto)}</b></div>
@@ -1020,7 +1020,7 @@
         <div class="op2-sec"><span>¿En qué se fue la plata?</span></div>
         <section class="card" style="gap:10px">${acts.map(([k, v]) => `<div class="ag-gasto">${IC.actividad(k)}<div><span><b>${h(k)}</b><em>${dinero(v.costo)} · ${L.fmt((v.costo / rc.total) * 100, 0)} %</em></span><i><s style="width:${(v.costo / rc.total) * 100}%"></s></i></div></div>`).join("") || `<span class="mini">Sin gastos en este periodo.</span>`}
           ${rc.total > 0 ? `<span class="mini">De ese total, mano de obra: <b>${dinero(rc.mano_obra)}</b> · insumos: <b>${dinero(rc.insumos)}</b></span>` : ""}</section>
-      </main>`, "cuentas");
+      </main>`, tecC ? "lotes" : "cuentas");
     const cambiar = (c) => { const y = window.scrollY; S.set("cuentas_filtro", Object.assign(fil, c)); vCuentas(); window.scrollTo(0, y); };
     [["#cuLote", "lote"], ["#cuPer", "per"], ["#cuDesde", "desde"], ["#cuHasta", "hasta"]].forEach(([id, k]) => { const e = $(id); if (e) e.addEventListener("change", () => cambiar({ [k]: e.value })); });
   }
@@ -1125,6 +1125,9 @@
       <main class="cont op2-cont">
         ${propio || (!wa && !conGps) ? "" : `<div class="ag-botones">${wa ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}">${ic.wa}WhatsApp</a><a class="btn sec" href="tel:${h(a.telefono)}">Llamar</a>` : ""}${conGps ? `<a class="btn sec" target="_blank" rel="noopener" href="${h(mapaURL(conGps.latitud, conGps.longitud))}">Ubicación</a>` : ""}</div>`}
         <div class="tc-stats">${statTec("#/agricultor?a=" + encodeURIComponent(a.k), IC.finca, ha ? L.fmt(ha) : "—", "hectáreas")}${statTec("#/agenda", IC.problema, visitas.length, "visitas")}${statTec("#/emitidas", IC.fumigar, recs.length, "recetas")}</div>
+        ${propio ? (() => { const cu = L.cuentas(regs.filter((r) => !r.borrado)); return `<a class="card" href="#/cuentas" style="text-decoration:none;color:inherit;gap:6px"><div class="fila"><span class="etq">Cuentas de mis lotes</span><span class="mini">Ver detalle</span></div>
+          <div class="ag-grid tres"><div class="ag-dato"><small>Ventas</small><b>${dinero(cu.ingreso)}</b></div><div class="ag-dato"><small>Gastos</small><b>${dinero(cu.gasto)}</b></div><div class="ag-dato"><small>${cu.ganancia >= 0 ? "Ganancia" : "Pérdida"}</small><b style="color:${cu.ganancia >= 0 ? "var(--verde)" : "var(--rojo)"}">${dinero(Math.abs(cu.ganancia))}</b></div></div></a>
+          <a class="btn sec op2-grande" href="#/cosecha">${ic.mas}Anotar cosecha o venta</a>`; })() : ""}
         <div class="ag-grid tres">${tileAg("#/visita?lote=" + encodeURIComponent(l0.id), IC.anotar, "Registrar visita", "")}<button type="button" class="ag-tile dest" data-recetar="${h(l0.id)}">${IC.fumigar}<b>Recetar</b></button>${tileAg("#/agendar?lote=" + encodeURIComponent(l0.id), IC.hoy, "Agendar", "")}</div>
         <div class="op2-sec"><span>Sus lotes</span><a href="#/lotes?nuevo=1${propio ? "" : "&agr=" + encodeURIComponent(a.nombre) + (a.cedula ? "&ced=" + encodeURIComponent(a.cedula) : "") + (a.telefono ? "&tel=" + encodeURIComponent(a.telefono) : "")}">+ Lote</a></div>
         ${a.lotes.map((l) => deslizable(l.id, filaTec("#/lote/" + h(l.id), l.cultivo_id ? icoCult(l.cultivo_id) : IC.finca, h(l.nombre + (cultLote(l) ? " · " + cultLote(l) : "")), h([l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", plantasLote(l), etLote(l)].filter(Boolean).join(" · "))))).join("")}
@@ -1170,24 +1173,46 @@
   }
   function vAgendar(q) {
     const lotes = D.lotes().slice().sort((a, b) => nomAgr(a).localeCompare(nomAgr(b)));
-    if (!lotes.length) { toast("Primero crea un agricultor con su lote"); location.hash = "#/lotes?nuevo=1"; return; }
     const fIni = esFecha(q.f) && q.f >= hoy() ? q.f : diaHabil(L.sumarDias(hoy(), 7));
     pintar(`${barra("Agendar visita", "La verás en tu agenda", "#/agenda")}
       <form class="cont" id="fa" novalidate><div class="ag-cab-ico">${IC.hoy}</div>
-        <label class="campo">Agricultor y lote<select name="lote"><option value="">Elige…</option>${lotes.map((l) => `<option value="${h(l.id)}" ${q.lote === l.id ? "selected" : ""}>${h([nomAgr(l), l.nombre, cultLote(l)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
+        <label class="campo">Agricultor y lote<select name="lote"><option value="">Elige…</option><option value="__nuevo" ${q.lote === "__nuevo" || !lotes.length ? "selected" : ""}>+ Crear agricultor nuevo</option>${lotes.map((l) => `<option value="${h(l.id)}" ${q.lote === l.id ? "selected" : ""}>${h([nomAgr(l), l.nombre, cultLote(l)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
+        <div class="card agr-lote" id="agNuevo" style="gap:8px" hidden><span class="etq">Datos del agricultor nuevo</span>
+          <label class="campo">Nombres del agricultor<input name="n_nombre" autocomplete="off" maxlength="80" placeholder="Nombres y apellidos"></label>
+          <div class="grid2"><label class="campo">Celular<input name="n_tel" type="tel" inputmode="tel" maxlength="15" placeholder="09…"></label>
+          <label class="campo">Cédula (opcional)<input name="n_ced" inputmode="numeric" maxlength="10"></label></div>
+          <div class="grid2"><label class="campo">Cultivo<input name="n_cult" autocomplete="off" placeholder="Ej. Pitahaya"></label>
+          <label class="campo">Hectáreas<input name="n_ha" inputmode="decimal" placeholder="Ej. 2"></label></div>
+          <div class="grid2"><label class="campo">Nombre del lote<input name="n_lote" maxlength="60" placeholder="Lote 1"></label>
+          <label class="campo">Sector<input name="n_sec" maxlength="80" value="${h(D.sesion.perfil.sector || "")}"></label></div>
+          <span class="mini">Queda registrado en «Agricultores» y en «Mis lotes» de una vez.</span></div>
         <label class="campo">Fecha de la visita<input type="date" name="fecha" value="${h(fIni)}" min="${h(hoy())}"></label>
         <label class="campo">Motivo (opcional)<input name="motivo" maxlength="200" placeholder="Ej. Revisar manchas en tallo"></label>
         <label class="campo" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="avisar" checked style="width:auto"> Avisar al agricultor por WhatsApp (si tiene celular guardado)</label>
         <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
         <button class="btn op2-grande" type="submit">Guardar en la agenda</button></form>`, "agenda");
-    const f = $("#fa");
+    const f = $("#fa"), pNuevo = $("#agNuevo");
+    const mostrarNuevo = () => { pNuevo.hidden = f.lote.value !== "__nuevo"; };
+    f.lote.addEventListener("change", () => { mostrarNuevo(); if (f.lote.value === "__nuevo") setTimeout(() => f.n_nombre.focus(), 50); }); mostrarNuevo();
+    // crea el agricultor con su lote (si ya existe uno con ese nombre, el lote se suma a él) y devuelve el lote
+    const crearAgricultorNuevo = () => {
+      const err = (m) => { $("#err").textContent = m; return null; };
+      const agr = f.n_nombre.value.trim().replace(/\s+/g, " "), tel = f.n_tel.value.replace(/\D/g, ""), ced = f.n_ced.value.replace(/\D/g, ""), ct = f.n_cult.value.trim(), haL = Number(String(f.n_ha.value).replace(",", "."));
+      if (!agr) return err("Escribe el nombre del agricultor."); if (tel.length < 9) return err("Escribe el celular del agricultor."); if (!ct) return err("Escribe el cultivo.");
+      if (!(haL > 0)) return err("Escribe las hectáreas del lote."); if (ced && D.cedulaValida && !D.cedulaValida(ced)) return err("La cédula no es válida: revisa los 10 dígitos o déjala vacía.");
+      const tc = sinTilde(ct), cm = cultivos().find((c) => tc === sinTilde(c.nombre) || tc === sinTilde(c.id) || tc.includes(sinTilde(c.nombre)) || tc.includes(sinTilde(c.nombre).split(" ")[0]));
+      const ya = agricultoresTec().find((a) => a.nombre && sinTilde(a.nombre) === sinTilde(agr)), n0 = D.lotes().filter((x) => sinTilde(agrLote(x)) === sinTilde(agr)).length;
+      return D.guardarLote({ nombre: f.n_lote.value.trim() || "Lote " + (n0 + 1), cultivo_id: cm ? cm.id : null, cultivo_texto: ct, hectareas: haL, provincia: D.sesion.perfil.provincia || null, sector: f.n_sec.value.trim() || null,
+        agricultor_nombre: ya ? ya.nombre : agr, agricultor_cedula: ced || (ya && ya.cedula) || null, agricultor_telefono: tel ? f.n_tel.value.trim() : (ya && ya.telefono) || null }); };
     f.addEventListener("submit", (e) => { e.preventDefault();
       if (!f.lote.value) { $("#err").textContent = "Elige el agricultor."; return; }
       if (!esFecha(f.fecha.value) || f.fecha.value < hoy()) { $("#err").textContent = "Elige una fecha desde hoy."; return; }
-      D.guardarRegistros([{ id: nuevoId(), lote_id: f.lote.value, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: f.motivo.value.trim() || null, proxima_fecha: f.fecha.value }]);
-      const lt = lotes.find((x) => x.id === f.lote.value), tl = lt && String(lt.agricultor_telefono || "").replace(/\D/g, ""), nw = tl ? (tl.startsWith("593") ? tl : tl.startsWith("0") ? "593" + tl.slice(1) : tl.length === 9 ? "593" + tl : tl) : "";
+      let loteId = f.lote.value, nuevoLote = null;
+      if (loteId === "__nuevo") { nuevoLote = crearAgricultorNuevo(); if (!nuevoLote) return; loteId = nuevoLote.id; }
+      D.guardarRegistros([{ id: nuevoId(), lote_id: loteId, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: f.motivo.value.trim() || null, proxima_fecha: f.fecha.value }]);
+      const lt = nuevoLote || lotes.find((x) => x.id === loteId), tl = lt && String(lt.agricultor_telefono || "").replace(/\D/g, ""), nw = tl ? (tl.startsWith("593") ? tl : tl.startsWith("0") ? "593" + tl.slice(1) : tl.length === 9 ? "593" + tl : tl) : "";
       if (f.avisar && f.avisar.checked && nw) window.open("https://wa.me/" + nw + "?text=" + encodeURIComponent(msgWa("visita", { agricultor: primerNombre(agrLote(lt)), asesor: nombreAsesor(), fecha: fechaMedia(f.fecha.value), motivo: f.motivo.value.trim() ? " (" + f.motivo.value.trim() + ")" : "" })), "_blank", "noopener");
-      agDia = f.fecha.value; toast("Visita agendada"); location.hash = "#/agenda"; });
+      agDia = f.fecha.value; toast(nuevoLote ? "Agricultor nuevo guardado y visita agendada" : "Visita agendada"); location.hash = "#/agenda"; });
   }
 
   // Explorador de grupos químicos FRAC · IRAC · HRAC (técnico)
@@ -4614,7 +4639,11 @@
           </div>
           ${rc.total > 0 ? `<div class="barra-costos" aria-hidden="true">${acts.map(([k, v], i) => `<span style="width:${(v.costo / rc.total) * 100}%;background:${colores[i % colores.length]}"></span>`).join("")}</div>` : ""}
           ${acts.map(([k, v], i) => `<div class="fila" style="font-size:13.5px"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${colores[i % colores.length]};flex-shrink:0"></span>${h(k)}</span><span><b>${dinero(v.costo)}</b> <span class="mini">· ${L.fmt((v.costo / rc.total) * 100, 1)} %</span></span></div>`).join("") || `<span class="mini">${desde || hasta ? "No hay registros con costos en este periodo." : "Aún no hay registros con costos en este lote."}</span>`}
-        </section>` : ""}
+        </section>
+        ${(() => { const cu = L.cuentas(todos.filter((r) => !r.borrado)); return `<section class="card" style="gap:8px"><div class="fila"><span class="etq">Ventas y resultado</span><a class="mini" href="#/cuentas">Ver cuentas</a></div>
+          <div class="grid2"><div class="dato"><span>Ventas</span><b>${dinero(cu.ingreso)}</b></div><div class="dato"><span>${cu.ganancia >= 0 ? "Ganancia" : "Pérdida"}</span><b style="color:${cu.ganancia >= 0 ? "var(--verde)" : "var(--rojo)"}">${dinero(Math.abs(cu.ganancia))}</b></div></div>
+          ${cu.costoUnidad !== null ? `<span class="mini">Te cuesta producir 1 ${h(cu.unidad)}: <b>${dinero(cu.costoUnidad)}</b>${cu.precioUnidad !== null ? " · lo vendes a " + dinero(cu.precioUnidad) : ""}</span>` : ""}
+          <a class="btn sec" href="#/cosecha?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar cosecha o venta</a></section>`; })()}` : ""}
         <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
         <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
         <label class="campo">Tipo de actividad<select id="fTipo">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></label>
@@ -5125,8 +5154,8 @@
       case "lote": return vLote(seg[1], q);
       case "registrar": return vRegistrar(q);
       case "ayuda": return esTecnico() ? vNoEncontrado() : vAyuda();
-      case "cuentas": return esTecnico() ? vNoEncontrado() : vCuentas();
-      case "cosecha": return esTecnico() ? vNoEncontrado() : vCosecha(q);
+      case "cuentas": return vCuentas();
+      case "cosecha": return vCosecha(q);
       case "agricultores": return esTecnico() ? vAgricultores(q) : vNoEncontrado();
       case "agricultor": return esTecnico() ? vAgricultor(q) : vNoEncontrado();
       case "solicitar-visita": return esTecnico() ? vNoEncontrado() : vSolicitarVisita(q);
