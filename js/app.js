@@ -90,7 +90,7 @@
     const sPorApp = R.s && totApps ? R.s / totApps : 0;
     const pS = (S_PCT_CULTIVO[e.cultivo_id] || []).find(([re]) => re.test(normF(e.nombre)));
     const s = pS ? (R.s && apps > 0 ? R.s * pS[1] / 100 / apps : 0) : apps > 0 ? sPorApp : 0;
-    if (apps > 0 && (pc.n || pc.p || pc.k)) return { n: R.n * pc.n / 100 / apps, p: R.p * pc.p / 100 / apps, k: R.k * pc.k / 100 / apps, s };
+    if (apps > 0 && (pc.n || pc.p || pc.k)) return L.repartoGuia(L.reglaDeEtapa(e.nombre, e.cultivo_id), { n: R.n * pc.n / 100 / apps, p: R.p * pc.p / 100 / apps, k: R.k * pc.k / 100 / apps, s }); // perennes: la suma sale del plan y el reparto de la relación N:K
     // etapa con requerimiento fijo (ej. siembra de pitahaya): lleva el azufre de una aplicación normal, sin entrar en la división
     if (Number(e.req_n) || Number(e.req_p2o5) || Number(e.req_k2o)) return { n: Number(e.req_n) || 0, p: Number(e.req_p2o5) || 0, k: Number(e.req_k2o) || 0, s: pS ? 0 : sPorApp };
     return null;
@@ -272,12 +272,14 @@
   const mezclaActiva = (eid) => (simOn() && SIM.mezcla[eid] ? SIM.mezcla[eid].filter((x) => x.ref && prodFert(x.ref)).map((x) => ({ ref: x.ref, kgHa: x.sacos * L.kgSacoDe(prodFert(x.ref)) })) : mezclaSugerida(eid));
   function resumenSuelo(et, cul) {
     const lista = mezclaActiva(et.id).map((x) => { const p = prodFert(x.ref); return p ? Object.assign({ p, npk: L.npkDe(p) }, x) : null; }).filter(Boolean);
-    const a = { n: 0, p: 0, k: 0, s: 0 }; let masa = 0, mg = 0;
-    lista.forEach((x) => { if (esMgP(x.p)) mg += x.kgHa; else masa += x.kgHa; a.s += x.kgHa * L.azufreDe(x.p) / 100; if (x.npk) { a.n += x.kgHa * x.npk.n / 100; a.p += x.kgHa * x.npk.p / 100; a.k += x.kgHa * x.npk.k / 100; } });
+    const a = { n: 0, p: 0, k: 0, s: 0, mgo: 0 }; let masa = 0, mg = 0;
+    lista.forEach((x) => { if (esMgP(x.p)) mg += x.kgHa; else masa += x.kgHa; a.s += x.kgHa * L.azufreDe(x.p) / 100; a.mgo += x.kgHa * L.mgoDe(x.p) / 100; if (x.npk) { a.n += x.kgHa * x.npk.n / 100; a.p += x.kgHa * x.npk.p / 100; a.k += x.kgHa * x.npk.k / 100; } });
     const sg = sugerenciaEtapa(et), regla = (sg.calc && sg.calc.regla) || L.reglaDeEtapa(et.nombre, et.cultivo_id);
     return { lista, aporte: a, masa, mg, regla, ratio: a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, mayor: ["n", "p", "k"].reduce((m, e) => (a[e] > a[m] ? e : m), "n"),
       requiere: requiereEtapa(et, cul), etapa: et.nombre, apps: appsDe(et), modificado: !!(simOn() && SIM.mezcla[et.id]), costoInfo: (sg.calc && sg.calc.costo) || null };
   }
+  // alerta de potasio alto frente a magnesio (antagonismo K–Mg), para el técnico
+  const avisoKMg = (a) => { const x = L.alertaKMg(a); if (!x) return ""; return `<div class="aviso ambar">${ic.alerta}<div>Mucho potasio frente al magnesio en la mezcla (K₂O : MgO = ${isFinite(x.ratio) ? L.fmt(x.ratio, 1) + " : 1" : "sin magnesio"}; lo recomendable es hasta ${x.max} : 1). El exceso de K puede inducir deficiencia de Mg: considera sulfato de magnesio o un fertilizante con Mg.</div></div>`; };
   // cuadro resumen de la etapa: sacos para las hectáreas, g por planta, elemento y N:K; el técnico además compara con el requerimiento
   function cajaEtapa(q, ha, pha, cid, soloTabla) {
     if (!q || (!q.lista.length && !simOn())) return "";
@@ -294,7 +296,7 @@
       const fila = (t, e) => `<tr><td><b>${t}</b></td><td>${R ? f1(R[e]) : "—"}</td><td><b>${f1(a[e])}</b></td><td>${dif(a[e], R ? R[e] : 0)}</td></tr>`;
       const sR = R ? R.n + R.p + R.k : 0, sA = a.n + a.p + a.k;
       tabla = `<table class="tabla-req"><tr><th>Por ha (kg)</th><th>Requiere${R ? "*" : ""}</th><th>Aporta</th><th>Diferencia</th></tr>${fila("N", "n")}${fila("P₂O₅", "p")}${fila("K₂O", "k")}${(R && R.s) || a.s > 0.05 ? fila("S", "s") : ""}
-        <tr class="suma"><td><b>Suma NPK</b></td><td>${R ? f1(sR) : "—"}</td><td><b>${f1(sA)}</b></td><td>${R && sR ? `<span style="color:${Math.abs(sA / sR - 1) <= 0.1 ? "var(--verde)" : "#b26a00"}">${L.fmt(sA / sR * 100, 0)} %</span>` : "—"}</td></tr></table>${R ? `<span class="mini">* Requerimiento de esta aplicación${q.apps ? `, planificado según el reparto: ${q.apps} ${q.apps === 1 ? "aplicación" : "aplicaciones"} en esta etapa al ${(cultivo(cid) || {}).req_periodo === "ciclo" ? "ciclo" : "año"}` : " (requerimiento fijo de la etapa)"}.</span>` : ""}`; }
+        <tr class="suma"><td><b>Suma NPK</b></td><td>${R ? f1(sR) : "—"}</td><td><b>${f1(sA)}</b></td><td>${R && sR ? `<span style="color:${Math.abs(sA / sR - 1) <= 0.1 ? "var(--verde)" : "#b26a00"}">${L.fmt(sA / sR * 100, 0)} %</span>` : "—"}</td></tr></table>${R ? `<span class="mini">* Requerimiento de esta aplicación${q.apps ? `, planificado según el reparto: ${q.apps} ${q.apps === 1 ? "aplicación" : "aplicaciones"} en esta etapa al ${(cultivo(cid) || {}).req_periodo === "ciclo" ? "ciclo" : "año"}` : " (requerimiento fijo de la etapa)"}.${R.guia ? " El total de N + P₂O₅ + K₂O sale del plan; el reparto sigue la relación N:K de la etapa (guía)." : ""}</span>` : ""}`; }
     const partes = [q.masa ? sacosTxt(q.masa * haN) + " de mezcla" : "", q.mg ? sacosTxt(q.mg * haN) + " de sulfato de magnesio" : ""].filter(Boolean).join(" + ");
     const avisoFuera = (() => { const R = q.requiere, tol = L.tolKg(); if (vacia || !R || !(tol > 0)) return "";
         const NOM = { n: "N", p: "P₂O₅", k: "K₂O", s: "S" }, fuera = ["n", "p", "k", "s"].map((e) => ({ e, d: a[e] - (Number(R[e]) || 0) })).filter((x) => Math.abs(x.d) > tol + 1e-6);
@@ -309,6 +311,7 @@
       ${q.masa && q.mg ? `<span>Total: <b>${sacosTxt((q.masa + q.mg) * haN)}</b> de mezcla de fertilizantes</span>` : ""}
       <span>${gPl}</span>
       ${tabla}
+      ${tec && !vacia ? avisoKMg(a) : ""}
       <div class="grid2">${tile("Elemento más presente", vacia ? "—" : NOMBRE_EL[q.mayor], chk(okMayor, rg && rg.pnMin && !rg.mayor ? "Fósforo igual o mayor que nitrógeno" : "Es el que pide la etapa", (rg && rg.pnMin && !rg.mayor ? "La etapa pide fósforo igual o mayor que nitrógeno" : rg && rg.mayor ? "La etapa pide " + NOMBRE_EL[rg.mayor].charAt(0).toLowerCase() + NOMBRE_EL[rg.mayor].slice(1) : "Revisa la regla de la etapa")))}${rg && rg.pkMin ? tile("Relación N:P:K", vacia ? "—" : txtNPK(a), chk(okRatio && okPK, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", vacia ? "—" : txtRatio(q.ratio), chk(okRatio, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>
       ${tec && rg ? `<span class="mini">Regla de la etapa: ${h(rg.texto)}.</span>` : ""}
       ${avisoFuera}
@@ -3498,7 +3501,7 @@
     // el agricultor solo ve el ✓ (la sugerencia de la app cumple la regla); el técnico ve también si no cumple
     const chk = (ok, si, no) => rg && rg.porReq ? "" : ok ? `<span class="a2-ok">✓ ${si}</span>` : tec ? `<span class="a2-al">⚠ ${no}</span>` : "";
     const tile = (t, v, extra) => `<div class="a2-dato"><span>${t}</span><b>${v}</b>${extra || ""}</div>`;
-    const tiles = `<div class="grid2">${tile("Elemento más presente", NOMBRE_EL[q.mayor], tec ? chk(okMayor, "Es el que pide la etapa", "Revisa la regla de la etapa") : "")}${rg && rg.pkMin ? tile("Relación N:P:K", txtNPK(a), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", txtRatio(q.ratio), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>`;
+    const tiles = `<div class="grid2">${tile("Elemento más presente", NOMBRE_EL[q.mayor], tec ? chk(okMayor, "Es el que pide la etapa", "Revisa la regla de la etapa") : "")}${rg && rg.pkMin ? tile("Relación N:P:K", txtNPK(a), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", txtRatio(q.ratio), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>${tec ? avisoKMg(a) : ""}`;
     const prop = propositoDe(cul.id, e.nombre);
     const propHtml = prop ? `<div class="a2-prop">${ic.hoja}<div><b>${tec ? "Propósito de la mezcla" : "¿Para qué sirve esta mezcla?"}</b><span>${h(prop)}</span></div></div>` : "";
     const arriba = `<div class="a2-fert-res"><small>${h(e.nombre)} · ${ha > 0 ? "para " + L.fmt(ha, 2) + " ha" : "por hectárea"} en cada aplicación</small>
@@ -3826,7 +3829,7 @@
       return `${cab}<main class="cont op2-cont">${pasos}${cuerpo}</main>`;
     }
     // relación N:K de la mezcla al suelo contra el propósito elegido (técnico), con sugerencias para cumplirla
-    const aporteSuelo = () => { const a = { n: 0, p: 0, k: 0 }; sueloM.forEach((x) => { const p = PR(x.producto_id), np = p && L.npkDe(p), kg = Number(dzDe(x)) || 0; if (np) { a.n += kg * np.n / 100; a.p += kg * np.p / 100; a.k += kg * np.k / 100; } }); return a; };
+    const aporteSuelo = () => { const a = { n: 0, p: 0, k: 0, mgo: 0 }; sueloM.forEach((x) => { const p = PR(x.producto_id), np = p && L.npkDe(p), kg = Number(dzDe(x)) || 0; if (p) a.mgo += kg * L.mgoDe(p) / 100; if (np) { a.n += kg * np.n / 100; a.p += kg * np.p / 100; a.k += kg * np.k / 100; } }); return a; };
     const cumpleReg = (rg, a) => { const r = a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, mayor = ["n", "p", "k"].reduce((mm, e) => (a[e] > a[mm] ? e : mm), "n");
       if (rg.porReq) return { ok: true, r, mayor }; // maíz: sin N:K fijo
       const okMayor = rg.mayor ? (a[mayor] > 0 && mayor === rg.mayor) || a[rg.mayor] >= a[mayor] - 1e-6 : !rg.pnMin || (a.n > 0 ? a.p / a.n : 99) >= rg.pnMin - 1e-6;
@@ -3846,6 +3849,7 @@
       nkRes = { prop: (ops.find(([w]) => w === sel) || [])[1] || "", a, r, rg, c, sug };
       return `<div class="card nk-blq" id="nkBlq"><b>Relación N:K de la mezcla</b>
         <span class="mini">N ${f1(a.n)} · P₂O₅ ${f1(a.p)} · K₂O ${f1(a.k)} kg/ha · N:K ${h(txtRatio(r))}</span>
+        ${a.k > 0 ? avisoKMg(a) : ""}
         <label class="campo">Propósito de la fertilización<select id="recProp"><option value="">— Elige el propósito —</option>${ops.map(([w, t]) => `<option value="${w}" ${sel === w ? "selected" : ""}>${h(t)}</option>`).join("")}</select></label>
         ${rg ? reglasOp2({ regla: rg, aporte: a, ratio: r, mayor: c.mayor, lista: sueloM }) + `<span class="mini">Pide: ${h(rg.texto)}.</span>` : ""}
         ${c && !c.ok ? `<div class="aviso ambar">${ic.alerta}<div><b>Para cumplir el propósito</b>${sug.length ? sug.map((x) => `<button type="button" class="btn sec chico" style="margin-top:6px;width:100%" data-nk="${h(String(x.p.id))}|${x.kg}">+ ${fracTxt(x.sc)} ${x.sc > 1 ? "sacos" : "saco"} de ${h(x.p.nombre)} por ha</button>`).join("") : `<div class="mini">Con un solo fertilizante más no se logra: ajusta los sacos de los que ya tienes.</div>`}</div></div>` : ""}</div>`; })();

@@ -657,13 +657,42 @@
       { clave: "maiz_vegetativo", re: /vegetativ|crecimiento|desarrollo/, porReq: true, mayor: null, min: 0.02, max: 50, ideal: 1, texto: "sigue el requerimiento de N, P₂O₅ y K₂O de la etapa (en maíz no se usa relación N:K fija)" },
       { clave: "maiz_requerimiento", re: /fertilizaci|siembra|emergencia|prefloraci|flor|llenado|panoj/, porReq: true, mayor: null, min: 0.02, max: 50, ideal: 1, texto: "sigue el requerimiento de N, P₂O₅ y K₂O de la etapa (en maíz no se usa relación N:K fija)" },
     ],
+    // papa china / malanga: programa según curva de absorción (TEC, Costa Rica); igual que el maíz, manda el requerimiento de la etapa
+    malanga: [
+      { clave: "malanga_desarrollo", re: /desarrollo|foliar/, porReq: true, mayor: null, min: 0.02, max: 50, ideal: 1, texto: "sigue el requerimiento de N, P₂O₅ y K₂O de la etapa (según la curva de absorción; sin N:K fija)" },
+      { clave: "malanga_engrose", re: /engros|cosecha/, porReq: true, mayor: null, min: 0.02, max: 50, ideal: 1, texto: "sigue el requerimiento de N, P₂O₅ y K₂O de la etapa (según la curva de absorción; sin N:K fija)" },
+      { clave: "malanga_requerimiento", re: /siembra|brotaci|cormo|formaci|flor|producci|tuberizaci/, porReq: true, mayor: null, min: 0.02, max: 50, ideal: 1, texto: "sigue el requerimiento de N, P₂O₅ y K₂O de la etapa (según la curva de absorción; sin N:K fija)" },
+    ],
   };
   const reglaDeEtapa = (nombre, cultivoId) => { const t = quitarTildes(nombre);
     const propia = (REGLAS_CULTIVO[cultivoId] || []).find((x) => x.re.test(t)); if (propia) return Object.assign({}, propia);
     const k = ORDEN_REGLAS.find((x) => REGLAS_FERT[x].re.test(t)); return k ? Object.assign({ clave: k }, REGLAS_FERT[k]) : null; };
-  let CRITICAS = ["desarrollo", "engrose", "maiz_vegetativo", "recuperacion_pitahaya"], MG_KG = 25;
+  let CRITICAS = ["desarrollo", "engrose", "maiz_vegetativo", "malanga_desarrollo", "malanga_engrose", "recuperacion_pitahaya"], MG_KG = 25;
   // regla del costo: promedio máximo por saco de 50 kg de la mezcla al suelo y holgura permitida en N:K / P:K para cumplirlo
   let COSTO_TOPE = 50, COSTO_MARGEN = 0.1, TOL_KG = 15;
+  // Cultivos perennes (pitahaya, cacao): sus % por etapa vienen del criterio del asesor, no de una curva de absorción. El requerimiento
+  // de la etapa da solo la cantidad total (N + P₂O₅ + K₂O); el reparto sigue la relación N:K ideal de la regla (guía), cuidando que el
+  // elemento mayor, P ≥ N (floración) o P ≥ K (recuperación) se cumplan. El P pedido se respeta salvo que la regla exija más.
+  function repartoGuia(regla, R) {
+    if (!regla || regla.porReq || !R) return R;
+    const n0 = num(R.n) || 0, p0 = num(R.p) || 0, k0 = num(R.k) || 0, S = n0 + p0 + k0; if (!(S > 0) || !(regla.ideal > 0)) return R;
+    const r = regla.ideal; let pMin = 0;
+    if (regla.mayor === "p") pMin = Math.max(pMin, S * Math.max(r, 1) / (1 + r + Math.max(r, 1)));
+    if (regla.pnMin) { const q = regla.pnMin * r / (1 + r); pMin = Math.max(pMin, S * q / (1 + q)); }
+    if (regla.pkMin) { const w = regla.pkMin / (1 + r); pMin = Math.max(pMin, S * w / (1 + w)); }
+    const P = Math.min(S, Math.max(p0, pMin)), rest = S - P, N = rest * r / (1 + r), K = rest / (1 + r), f = (x) => Math.round(x * 100) / 100;
+    return Object.assign({}, R, { n: f(N), p: f(P), k: f(K), guia: true });
+  }
+  // magnesio de la garantía del producto, en % de MgO: «2Mg», «3,5Mg», «26(MgO)»
+  function mgoDe(p) {
+    const t = String((p && (p.concentracion || p.ingrediente_activo)) || "");
+    const o = t.match(/(\d+(?:[.,]\d+)?)\s*\(?\s*MgO\s*\)?/i); if (o) return Number(o[1].replace(",", "."));
+    const m = t.match(/(\d+(?:[.,]\d+)?)\s*\(?\s*Mg\s*\)?(?![A-Za-z])/); return m ? Number(m[1].replace(",", ".")) * 1.658 : 0;
+  }
+  // alerta de potasio frente a magnesio (antagonismo): K₂O:MgO máximo recomendado en la mezcla al suelo
+  // (solo si la mezcla lleva al menos KMG_K_MIN kg/ha de K₂O: con poco potasio el antagonismo no es relevante)
+  const KMG_MAX = 8, KMG_K_MIN = 40;
+  function alertaKMg(a) { if (!a || !(a.k >= KMG_K_MIN)) return null; const mg = a.mgo || 0, r = mg > 0 ? a.k / mg : Infinity; return r > KMG_MAX ? { ratio: r, mgo: mg, max: KMG_MAX } : null; }
   const etapaCritica = (regla) => !!regla && CRITICAS.includes(regla.clave);
   // regla del elemento de la etapa (obligatoria, como N:K): el elemento «mayor» debe ser el más presente (empate vale) y, en
   // floración, fósforo ≥ pnMin × nitrógeno. Devuelve 0 si cumple; si no, cuánto falla (escala logarítmica)
@@ -770,7 +799,9 @@
     // penalización técnica (desempate): elemento mayor, cercanía al ideal N:K, uso de Soli y número de productos
     let pen = 0; if (regla.mayor) { const m = a[regla.mayor]; pen += ["n", "p", "k"].filter((e) => e !== regla.mayor).reduce((t, e) => t + Math.max(0, a[e] - m) / (m + 1) * 6, 0); }
     if (r > 0 && regla.ideal && !regla.porReq) pen += Math.abs(ln(r / regla.ideal)) * 0.4;
-    pen += (c.kgNo / c.masa) * 1.2 + (c.items.length - 1) * 0.05 + ["n", "p", "k", "s"].reduce((t, e) => t + Math.abs(d[e]), 0) / 100;
+    const sReq = (num(req.n) || 0) + (num(req.p) || 0) + (num(req.k) || 0), difAbs = ["n", "p", "k", "s"].reduce((t, e) => t + Math.abs(d[e]), 0);
+    // cultivos con curva de absorción (sin N:K fija): la cercanía a lo que pide la etapa pesa en proporción al requerimiento
+    pen += (c.kgNo / c.masa) * 1.2 + (c.items.length - 1) * 0.05 + (regla.porReq && sReq > 0 ? difAbs / sReq * 2 : difAbs / 100);
     return { exc, nk, okCosto, pen, prom: c.prom === null ? 1e9 : c.prom, d, ratio: r };
   }
   // compara dos claves: devuelve < 0 si a es mejor
@@ -1188,6 +1219,6 @@
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
     redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
-    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, esTriazol, esFusarium, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
+    distancia, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, repartoGuia, mgoDe, alertaKMg, KMG_MAX, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, esTriazol, esFusarium, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
