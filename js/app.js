@@ -286,7 +286,7 @@
     const gPl = vacia ? `<span class="mini">Toca «+ Agregar fertilizante» o «Sugerir mezcla».</span>` : pha > 0 ? `${q.lista.length + (q.mg ? 1 : 0) > 1 ? "Mezclar todo y aplicar" : "Aplicar"} <b>${g10((q.masa + q.mg) * 1000 / pha)} g por planta</b>.` : `<span class="mini">Escribe las plantas por ha para saber los gramos por planta.</span>`;
     const okMayor = !vacia && (!rg || (!rg.mayor ? !rg.pnMin || (a.n > 0 ? a.p / a.n : 99) >= rg.pnMin - 1e-6 : a[q.mayor] > 0 && q.mayor === rg.mayor || a[rg.mayor] >= a[q.mayor] - 1e-6)), okRatio = !rg || (isFinite(q.ratio) && q.ratio >= rg.min - 1e-6 && q.ratio <= rg.max + 1e-6);
     const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? Infinity : 0, okPK = !rg || !rg.pkMin || (pk >= rg.pkMin - 1e-6 && pk <= rg.pkMax + 1e-6);
-    const chk = (ok, si, no) => vacia && tec && rg ? `<span class="mini" style="color:#b26a00">⚠ ${no}</span>` : (tec && rg ? `<span class="mini" style="color:${ok ? "var(--verde)" : "#b26a00"}">${ok ? "✓ " + si : "⚠ " + no}</span>` : "");
+    const chk = (ok, si, no) => rg && rg.porReq ? "" : vacia && tec && rg ? `<span class="mini" style="color:#b26a00">⚠ ${no}</span>` : (tec && rg ? `<span class="mini" style="color:${ok ? "var(--verde)" : "#b26a00"}">${ok ? "✓ " + si : "⚠ " + no}</span>` : "");
     const tile = (t, v, extra) => `<div class="dato" style="text-align:left;padding:8px 10px"><span>${t}</span><b>${v}</b>${extra || ""}</div>`;
     let tabla = "";
     if (tec) { const R = q.requiere, f1 = (v) => L.fmt(v, 1);
@@ -334,7 +334,7 @@
   }
   // reglas de la etapa en dos recuadros: elemento más presente (o P ≥ N en floración) y balance N:K (o N:P:K)
   function reglasOp2(q) {
-    const rg = q.regla, a = q.aporte; if (!rg || !q.lista.length) return "";
+    const rg = q.regla, a = q.aporte; if (!rg || rg.porReq || !q.lista.length) return "";
     const caja = (ok, t, sub) => `<div class="f2-regla ${ok ? "ok" : "no"}"><span class="m" aria-hidden="true">${ok ? "✓" : "✕"}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
     const pn = a.n > 0 ? a.p / a.n : 99;
     let uno = "";
@@ -3496,7 +3496,7 @@
     const okRatio = !rg || (isFinite(q.ratio) && q.ratio >= rg.min - 1e-6 && q.ratio <= rg.max + 1e-6);
     const pk = a.k > 0 ? a.p / a.k : a.p > 0 ? Infinity : 0, okPK = !rg || !rg.pkMin || (pk >= rg.pkMin - 1e-6 && pk <= rg.pkMax + 1e-6), okBal = okRatio && okPK;
     // el agricultor solo ve el ✓ (la sugerencia de la app cumple la regla); el técnico ve también si no cumple
-    const chk = (ok, si, no) => ok ? `<span class="a2-ok">✓ ${si}</span>` : tec ? `<span class="a2-al">⚠ ${no}</span>` : "";
+    const chk = (ok, si, no) => rg && rg.porReq ? "" : ok ? `<span class="a2-ok">✓ ${si}</span>` : tec ? `<span class="a2-al">⚠ ${no}</span>` : "";
     const tile = (t, v, extra) => `<div class="a2-dato"><span>${t}</span><b>${v}</b>${extra || ""}</div>`;
     const tiles = `<div class="grid2">${tile("Elemento más presente", NOMBRE_EL[q.mayor], tec ? chk(okMayor, "Es el que pide la etapa", "Revisa la regla de la etapa") : "")}${rg && rg.pkMin ? tile("Relación N:P:K", txtNPK(a), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada")) : tile("Relación N:K", txtRatio(q.ratio), chk(okBal, "Mezcla balanceada", "Mezcla NO balanceada"))}</div>`;
     const prop = propositoDe(cul.id, e.nombre);
@@ -3828,6 +3828,7 @@
     // relación N:K de la mezcla al suelo contra el propósito elegido (técnico), con sugerencias para cumplirla
     const aporteSuelo = () => { const a = { n: 0, p: 0, k: 0 }; sueloM.forEach((x) => { const p = PR(x.producto_id), np = p && L.npkDe(p), kg = Number(dzDe(x)) || 0; if (np) { a.n += kg * np.n / 100; a.p += kg * np.p / 100; a.k += kg * np.k / 100; } }); return a; };
     const cumpleReg = (rg, a) => { const r = a.k > 0 ? a.n / a.k : a.n > 0 ? Infinity : 0, mayor = ["n", "p", "k"].reduce((mm, e) => (a[e] > a[mm] ? e : mm), "n");
+      if (rg.porReq) return { ok: true, r, mayor }; // maíz: sin N:K fijo
       const okMayor = rg.mayor ? (a[mayor] > 0 && mayor === rg.mayor) || a[rg.mayor] >= a[mayor] - 1e-6 : !rg.pnMin || (a.n > 0 ? a.p / a.n : 99) >= rg.pnMin - 1e-6;
       const okR = isFinite(r) && r >= rg.min - 1e-6 && r <= rg.max + 1e-6, pk = a.k > 0 ? a.p / a.k : a.p > 0 ? Infinity : 0, okPK = !rg.pkMin || (pk >= rg.pkMin - 1e-6 && pk <= rg.pkMax + 1e-6);
       return { ok: okMayor && okR && okPK, r, mayor }; };
