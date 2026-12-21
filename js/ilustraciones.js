@@ -75,7 +75,7 @@
     const id = "t" + (++uid), d = "M150 12C175 4 225 4 250 12C262 60 240 90 256 140C240 190 262 230 250 290L150 290C138 230 160 190 144 140C160 90 138 60 150 12Z";
     let l = ""; const n = o.n || 8;
     for (let i = 0; i < n; i++) { const x = 160 + R() * 80, y = 30 + R() * 240; l += tl(o.t, x, y, R, o); }
-    const are = [[152, 40], [248, 40], [152, 100], [248, 100], [152, 160], [248, 160], [152, 220], [248, 220], [152, 270], [248, 270]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#f1e9c2"/><path d="M${x} ${y}l${x < 200 ? -8 : 8} -3M${x} ${y}l${x < 200 ? -7 : 7} 4" stroke="#7c6a3a" stroke-width="1.4"/>`).join("");
+    const are = [[152, 40], [248, 40], [152, 100], [248, 100], [152, 160], [248, 160], [152, 220], [248, 220], [152, 270], [248, 270]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#f1e9c2"/><path d="M${x} ${y}l${x < 200 ? -11 : 11} -5M${x} ${y}l${x < 200 ? -12 : 12} 1M${x} ${y}l${x < 200 ? -10 : 10} 7" stroke="#7c6a3a" stroke-width="1.7" stroke-linecap="round"/>`).join("");
     return `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="${o.base || "#4a9a46"}"/><g clip-path="url(#${id})"><path d="M200 0V300" stroke="#2f6e36" stroke-width="3" opacity=".55"/><path d="M175 0V300M225 0V300" stroke="#2f6e36" stroke-width="1.6" opacity=".25"/>${l}${o.extra || ""}</g>${are}<path d="${d}" fill="none" stroke="#1f4d26" stroke-opacity=".5" stroke-width="2"/>`;
   };
   function tl(t, x, y, R, o) {
@@ -99,7 +99,11 @@
     return x + "</g>";
   };
   const fruta = (kind, R, o = {}) => { // pitahaya (fruto o botón) o mazorca de cacao o mazorca de maíz
-    if (kind === "pit") { const sc = [[-60, -30, -30], [60, -30, 30], [-70, 10, -50], [70, 10, 50], [-50, 50, -20], [50, 50, 20], [0, -60, 0], [0, 62, 0]]; return `<ellipse cx="200" cy="150" rx="88" ry="108" fill="${o.base || "#c8286a"}" stroke="#7a0f3a" stroke-width="3"/>` + sc.map(([x, y, r]) => G(`translate(${200 + x} ${150 + y}) rotate(${r})`, `<path d="M0 0C-12 -16 -6 -40 0 -46C6 -40 12 -16 0 0Z" fill="#6ab04c" stroke="#2f6b2a"/>`)).join("") + (o.lesion || ""); }
+    if (kind === "pit") { // pitahaya amarilla: cáscara amarilla con tubérculos y manojos de espinas cortas (sin escamas verdes)
+      const id = "p" + (++uid), d = "M200 42C252 42 290 92 288 152C286 214 250 260 200 260C150 260 114 214 112 152C110 92 148 42 200 42Z";
+      let t = ""; for (let r = 0; r < 8; r++) for (let c = 0; c < (r % 2 ? 6 : 7); c++) { const x = (r % 2 ? 140 : 128) + c * 24, y = 66 + r * 24; if (Math.pow((x - 200) / 92, 2) + Math.pow((y - 152) / 112, 2) > 1.02) continue;
+        t += `<circle cx="${x}" cy="${y}" r="9" fill="#f6d65a" stroke="#c99a14" stroke-width="1.3"/><path d="M${x} ${y}m0 0l0 -6M${x} ${y}l-5 -3M${x} ${y}l5 -3M${x} ${y}l-5 3M${x} ${y}l5 3" stroke="#7a4a10" stroke-width="1.5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="1.8" fill="#5a3408"/>`; }
+      return `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="${o.base || "#f2c230"}"/><g clip-path="url(#${id})">${t}<ellipse cx="160" cy="110" rx="26" ry="52" fill="#fff" opacity=".18" transform="rotate(-18 160 110)"/>${o.lesion || ""}</g><path d="${d}" fill="none" stroke="#a97c0a" stroke-width="3"/><path d="M200 42C192 30 186 24 176 20M200 42C208 30 216 24 226 22" stroke="#7a5a14" stroke-width="4" stroke-linecap="round" fill="none"/>`; }
     return "";
   };
   const mazorcaCacao = (tipo, R) => {
@@ -194,7 +198,7 @@
     [/bacteriosis|pudricion blanda/, sc("tallo", (R) => cladodio(R, { t: "bacteria", n: 2 }))],
     [/pythium|pudricion del cormo/, sc("fruto", (R) => cormo("humeda", R))],
     [/sclerotium|pudricion seca/, sc("fruto", (R) => cormo("seca", R))],
-    [/fusarium.*flor|punto rojo/, sc("fruto", (R) => fruta("pit", R, { base: "#d4486c", lesion: [...Array(14)].map(() => `<circle cx="${n1(140 + R() * 120)}" cy="${n1(80 + R() * 140)}" r="4" fill="#9a1a1a" stroke="#4a0a0a"/>`).join("") }))],
+    [/fusarium.*flor|punto rojo/, sc("fruto", (R) => fruta("pit", R, { base: "#e6b624", lesion: [...Array(14)].map(() => `<circle cx="${n1(140 + R() * 120)}" cy="${n1(80 + R() * 140)}" r="4" fill="#8a2a10" stroke="#3a1006"/>`).join("") }))],
     [/fusarium.*raiz|hongos del suelo|desinfeccion/, sc("suelo", (R) => raiz("fusarium", R))],
     [/alternaria/, sc("tallo", (R) => cladodio(R, { t: "anillos", n: 6 }))],
     [/cancer|neoscytalidium/, sc("tallo", (R) => cladodio(R, { t: "cancer", n: 5 }))],
