@@ -917,3 +917,10 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .perf-body textarea{width:100%;font:inherit;padding:10px;border:1px solid #cfd8c7;border-radius:12px;resize:vertical}
 .perf-body form{display:flex;flex-direction:column;gap:10px}.perf-body .btn:not(.chico){width:100%}
 .bp-sug{display:flex;flex-direction:column;gap:6px}.bp-sug:empty{display:none}.bp-sg{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid #dfe6d8;border-radius:12px;background:#fff;font:inherit;color:inherit}.bp-sg svg{width:26px;height:26px;flex:none}.bp-sg span{display:flex;flex-direction:column}.bp-sg small{color:var(--suave);font-size:12.5px}
+
+/* filtro por ingrediente en los grupos químicos */
+.ias-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ia-chip{font-size:12.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--verde);color:var(--verde);font-weight:600}
+.ia-chip.parcial{border-color:#b45309;color:#b45309}
+.ia-chip.no{border-color:var(--borde);color:var(--suave,#6b7280);font-weight:400;opacity:.6}
+.gr-ia.no{opacity:.45}

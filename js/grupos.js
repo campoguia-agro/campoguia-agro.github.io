@@ -360,8 +360,23 @@
     const d = x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => controlIA(fam, n));
     if (d.every(Boolean)) x.usos = [...new Set(d.flatMap((y) => y.usos))];
   }));
+  // ---------------- filtro por ingrediente: control parcial y excepciones dentro de un grupo (dic 2026)
+  // PARCIAL → tipos que el ingrediente controla solo en parte (algunas especies o estados)
+  const PARCIAL = { irac: { "tiametoxam": "ras", "acetamiprid": "ras", "dinotefuran": "ras" }, hrac: {} };
+  const parcialHrac = (uso, lista) => lista.split(",").forEach((n) => { PARCIAL.hrac[n] = ((PARCIAL.hrac[n] || "") + " " + uso).trim(); });
+  parcialHrac("gra", "atrazina,linuron,metribuzina,simazina,terbutilazina,mesotriona,bicyclopyrone,oxifluorfen,flumioxazin,iodosulfuron metil");
+  parcialHrac("anc", "nicosulfuron,foramsulfuron,pendimetalina,trifluralina,orizalina,butralina,s-metolacloro,metolacloro,acetocloro,alacloro,butaclor,pretilacloro,dimetenamida-p,piroxasulfona,flufenacet,clomazone,quinclorac,propanil,tiobencarb,eptc,clorprofam");
+  parcialHrac("cyp", "s-metolacloro,metolacloro,butaclor,pretilacloro,dimetenamida-p");
+  const esParcial = (fam, n, uso) => String((PARCIAL[fam] || {})[claveN(n)] || "").split(" ").includes(uso);
+  // FRAC: ingredientes que no cubren lo mismo que el resto de su grupo (los demás heredan los usos del grupo)
+  const USOS_FRAC = { "carboxin": "ba de", "oxicarboxin": "ba", "flutolanil": "ba de", "sedaxane": "ba de", "penflufen": "ba de", "boscalid": "de as", "fluopyram": "de as", "pidiflumetofen": "de as",
+    "famoxadona": "oo de as", "fenamidona": "oo", "quintozeno": "de", "tolclofos metil": "de", "etridiazol": "oo", "trichoderma": "de as oo" };
+  // deuteromicetos especiales: dentro de un grupo sugerido, estos no sirven para ese género
+  const NO_PARA = [[/botrytis|moho gris/, /carboxin|flutolanil/], [/fusari|punto rojo|mal de panam/, /carboxin|flutolanil|sedaxane|penflufen|conazol|triadim|flutriafol/]];
+  const usosFrac = (n) => { const d = USOS_FRAC[claveN(n)]; return d ? d.split(" ") : null; };
+  const noPara = (problema, n) => { const p = claveN(problema || ""), k = claveN(n); return !!p && NO_PARA.some(([a, b]) => a.test(p) && b.test(k)); };
   window.Grupos = {
-    controlIA,
+    controlIA, esParcial, usosFrac, noPara,
     movIA,
     familias: [
       { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Oomicetos (lanchas)"], ["de", "Deuteromicetos (manchas foliares)"], ["as", "Ascomicetos (oídios o polvos)"], ["ba", "Basidiomicetos (royas)"], ["bac", "Bacterias"]], grupos: FRAC },

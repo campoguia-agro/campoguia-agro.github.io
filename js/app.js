@@ -1249,10 +1249,44 @@
   // qué controla y cuándo se aplica un herbicida, según sus ingredientes
   const controlProd = (p) => String(p.ingrediente_activo || "").split("+").map((n) => { const t = sinTilde(n).trim().replace(/^2,4.*/, "2,4-d").replace(/bispyribac/, "bispiribac").replace(/^metsulfuron.*/, "metsulfuron").replace(/^isoxaflutol$/, "isoxaflutole");
     const d = window.Grupos.controlIA("hrac", t); return d; }).filter(Boolean);
+  // ¿cumple el ingrediente lo filtrado? "si" · "parcial" · "no"
+  const filtroActivo = (fl) => !!(fl && ((fl.usos || []).length || fl.mov || fl.mov2 || fl.cuando));
+  const usosIA = (fam, x, y) => (fam === "frac" ? window.Grupos.usosFrac(y.n) || x.usos : y.ctl ? y.ctl.usos : null); // null: sin datos
+  function estadoIA(fam, x, y, fl, heredaUso) {
+    if (!filtroActivo(fl)) return "si";
+    if (fl.mov && movGrupo(y.m) !== fl.mov) return "no";
+    if (fl.mov2 && !y.otros.includes(fl.mov2)) return "no";
+    if (fl.cuando && !y.otros.includes(fl.cuando)) return "no";
+    if (fam === "frac" && window.Grupos.noPara(fl.problema, y.n)) return "no";
+    const usos = fl.usos || [], tiene = usosIA(fam, x, y);
+    if (!usos.length || !tiene || heredaUso) return "si";
+    const hit = usos.filter((u) => tiene.includes(u));
+    return !hit.length ? "no" : hit.every((u) => window.Grupos.esParcial(fam, y.n, u) || /parcial/.test((y.ctl && y.ctl.ejemplos && y.ctl.ejemplos[u]) || "")) ? "parcial" : "si";
+  }
+  const PESO_ESTADO = { si: 0, parcial: 1, no: 2 };
+  // ingredientes del grupo con su estado: primero los que cumplen, luego parciales y al final los que no
+  function iasFiltradas(fam, x, fl) {
+    const ias = porIngrediente_(fam, x), usos = (fl && fl.usos) || [];
+    // grupo sugerido por eficacia aunque ningún ingrediente figure con ese uso: no se atenúa por uso
+    const hereda = !!(fl && fl.sugerido) && !ias.some((y) => { const t = usosIA(fam, x, y); return t && usos.some((u) => t.includes(u)); });
+    return ias.map((y, i) => Object.assign(y, { est: estadoIA(fam, x, y, fl, hereda), i, hereda })).sort((a, b) => PESO_ESTADO[a.est] - PESO_ESTADO[b.est] || a.i - b.i);
+  }
+  // productos del grupo cuyo ingrediente de ESE grupo cumple lo filtrado
+  function prodCumple(fam, x, p, fl, hereda) {
+    if (!filtroActivo(fl)) return true;
+    const ias = String(p.ingrediente_activo || "").split("+").map((n) => n.trim()).filter(Boolean), cods = codigosProd(p).filter((c) => c.startsWith(fam + " "));
+    const b = { fam, cod: normCod(fam, x.cod) };
+    let mias = ias.length === codigosProd(p).length ? ias.filter((_, k) => coincideCod(codigosProd(p)[k], b)) : ias;
+    if (!mias.length || !cods.length) mias = ias;
+    if (!mias.length) return true;
+    return mias.some((n) => { const k = sinTilde(n).replace(/^2,4.*/, "2,4-d").replace(/bispyribac/, "bispiribac").replace(/^metsulfuron.*/, "metsulfuron").replace(/^isoxaflutol$/, "isoxaflutole");
+      const y = porIngrediente_(fam, { cod: x.cod, porIA: [[k, x.mov]], ia: k, mov: x.mov })[0];
+      return estadoIA(fam, x, y, fl, hereda) !== "no"; });
+  }
   // tarjeta desplegable de un grupo químico: la usan «Grupos químicos» y «Buscar problema»
   function filaIA(fam, y, o) {
     const usos = o.usos || [], nomUso = (f, u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
-    return `<div class="gr-ia"><span><b>${h(y.n)}</b>${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? ctlDet(y.ctl.usos.length === 1 ? (NOM_CTL[y.ctl.usos[0]] || nomUso(fam, y.ctl.usos[0])) : y.ctl.usos.length + (fam.id === "irac" ? " tipos de plaga" : fam.id === "hrac" ? " tipos de maleza" : " grupos"), y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")) : ""}</div>`;
+    return `<div class="gr-ia${y.est === "no" ? " no" : ""}"><span><b>${h(y.n)}</b>${y.est === "parcial" ? ' <span class="pill ambar">Parcial</span>' : ""}${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? ctlDet(y.ctl.usos.length === 1 ? (NOM_CTL[y.ctl.usos[0]] || nomUso(fam, y.ctl.usos[0])) : y.ctl.usos.length + (fam.id === "irac" ? " tipos de plaga" : fam.id === "hrac" ? " tipos de maleza" : " grupos"), y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")) : ""}</div>`;
   }
   // ---------------- buscador de Consultas: moléculas, grupos, códigos y etiquetas de toda la base FRAC · IRAC · HRAC
   // forma de comparar nombres: fitóftora = phytophthora, azoxistrobin = azoxistrobina
@@ -1350,16 +1384,22 @@
     return n === 1 ? nom(x.usos[0]) : n + (f.id === "frac" ? " grupos" : f.id === "irac" ? " tipos de plaga" : " tipos de maleza"); };
   function tarjetaGrupo(fam, x, o) {
     o = o || {};
-    const usos = o.usos || [], prods = o.prods || prodGrupo(fam.id, x.cod), k = (o.pref || "") + fam.id + x.cod;
+    const usos = o.usos || [], k = (o.pref || "") + fam.id + x.cod, fl = o.filtro, activo = filtroActivo(fl);
+    const ias = iasFiltradas(fam.id, x, fl), hereda = !!(ias[0] && ias[0].hereda);
+    const todos = o.prods || prodGrupo(fam.id, x.cod), prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)), fuera = todos.length - prods.length;
+    const atenua = activo && ias.some((y) => y.est !== "si"), nSi = ias.filter((y) => y.est !== "no").length;
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const listaIA = !atenua ? h(x.ia) : `<span class="ias-chips">${ias.map((y) => `<span class="ia-chip ${y.est}">${h(cap(y.n))}${y.est === "parcial" ? " · parcial" : ""}</span>`).join("")}</span>`;
+    const resumenIA = atenua ? ias.filter((y) => y.est !== "no").slice(0, 3).map((y) => cap(y.n) + (y.est === "parcial" ? " (parcial)" : "")).join(", ") : x.ia.split(", ").slice(0, 3).join(", ");
     const nomUso = (f, u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
-    return `<details class="card gr-item" data-k="${h(k)}" ${grAbiertos.has(k) ? "open" : ""}><summary>${o.num ? `<i class="gf-n">${o.num}</i>` : ""}<span class="gr-cod ${fam.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(x.nombre)}</b><small>${o.global ? h(fam.titulo) + " · " : ""}${h(x.ia.split(", ").slice(0, 3).join(", "))}</small></span>${prods.length ? `<span class="pill verde">${prods.length}</span>` : ""}</summary>
+    return `<details class="card gr-item" data-k="${h(k)}" ${grAbiertos.has(k) ? "open" : ""}><summary>${o.num ? `<i class="gf-n">${o.num}</i>` : ""}<span class="gr-cod ${fam.id}">${h(x.cod)}</span><span class="gr-tx"><b>${h(x.nombre)}</b><small>${o.global ? h(fam.titulo) + " · " : ""}${h(resumenIA)}</small></span>${prods.length ? `<span class="pill verde">${prods.length}</span>` : ""}</summary>
           <div class="gr-det">
             <div><small>Mecanismo de acción</small>${h(x.sitio)}</div>
-            <div><small>Ingredientes activos</small>${h(x.ia)}</div>
+            <div><small>Ingredientes activos${atenua ? ` · ${nSi} de ${ias.length} cumplen el filtro` : ""}</small>${listaIA}</div>
             ${x.usos.length && fam.id === "frac" ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
-            ${(() => { const ias = porIngrediente_(fam.id, x); return `<details class="ctl-det ias-det"><summary><b>Cómo actúa cada ingrediente</b><span class="ctl-res">${ias.length} ${ias.length === 1 ? "ingrediente" : "ingredientes"}</span></summary><div class="ias-lista">${ias.map((y) => filaIA(fam, y, o)).join("")}</div></details>`; })()}
+            ${(() => { const vis = activo ? ias.filter((y) => y.est !== "no") : ias; return `<details class="ctl-det ias-det"><summary><b>Cómo actúa cada ingrediente</b><span class="ctl-res">${vis.length} ${vis.length === 1 ? "ingrediente" : "ingredientes"}</span></summary><div class="ias-lista">${vis.map((y) => filaIA(fam, y, o)).join("")}</div></details>`; })()}
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
-            <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : "Sin producto en este grupo."}</div>
+            <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : fuera ? "" : "Sin producto en este grupo."}${fuera ? `<span class="mini">${fuera === 1 ? "1 producto del grupo no cumple" : fuera + " productos del grupo no cumplen"} el filtro.</span>` : ""}</div>
           </div></details>`;
   }
   function vGrupos() {
@@ -1410,6 +1450,7 @@
       const porIngrediente = (f, x) => prodGrupo(f.id, x.cod).some((p) => { const ias = String(p.ingrediente_activo || "").split("+"), cods = codigosProd(p), c = normCod(f.id, x.cod);
         return ias.some((ia, k) => ia.trim() && coincideBusqueda(t, sinTilde(ia)) && (ias.length !== cods.length || coincideCod(cods[k], { fam: f.id, cod: c }))); });
       const fams = global ? G.familias : [fam];
+      const filtroDe = (f, x) => ({ usos, mov: est.mov, mov2: est.mov2, problema: prob ? prob.nombre : "", sugerido: (f.id === "frac" && orden.includes(x.cod)) || (f.id === "irac" && ordenI.includes(x.cod)) });
       const hayPropio = !t || cb || G.familias.some((f) => f.grupos.some((x) => propio(f, x)));
       const coincide = (f, x) => (hayPropio ? propio(f, x) : porIngrediente(f, x));
       // enfermedades: los mismos grupos y el mismo orden que la clasificación de «Buscar problema»
@@ -1422,13 +1463,13 @@
       const gI = claseI && L.CLASES[claseI] ? (prob ? L.gruposDelProblema(conClase(prob)) : L.CLASES[claseI].grupos) : [];
       const ordenI = gI.map((g) => { const d = fichaDeGrupo(g); return d && d.f.id === "irac" ? d.x.cod : null; }).filter(Boolean);
       const conMulti = clase !== "Bacteria";
-      let lista = fams.flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && (!usos.length || x.usos.some((u) => usos.includes(u)) || (f.id === "frac" && orden.includes(x.cod)) || (f.id === "irac" && ordenI.includes(x.cod)))) && (!est.mov || porIngrediente_(f.id, x).some((y) => movGrupo(y.m) === est.mov)) && (!est.mov2 || porIngrediente_(f.id, x).some((y) => y.otros.includes(est.mov2))) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
+      let lista = fams.flatMap((f) => f.grupos.filter((x) => (porClase && f.id === "frac" ? porClase.includes(x.cod) || (conMulti && /^M/.test(x.cod)) : coincide(f, x) && iasFiltradas(f.id, x, filtroDe(f, x)).some((y) => y.est !== "no")) && (!est.solo || prodGrupo(f.id, x.cod).length)).map((x) => ({ f, x })));
       const pos = (x) => { const i = x.f.id === "frac" ? orden.indexOf(x.x.cod) : x.f.id === "irac" ? ordenI.indexOf(x.x.cod) : -1; return i < 0 ? 999 : i; };
       if (orden.length || ordenI.length) lista = lista.slice().sort((a, b) => pos(a) - pos(b));
       const nomUso = (f, u) => (f.usos.find((x) => x[0] === u) || [u, u])[1];
       $$("[data-fam]").forEach((b) => { const s = !global && b.dataset.fam === fam.id; b.classList.toggle("sel", s); b.setAttribute("aria-pressed", s); });
       $("#grInfo").textContent = lista.length + (lista.length === 1 ? " grupo" : " grupos") + (global ? " en FRAC, IRAC y HRAC" : "") + (!global && (orden.length || ordenI.length) ? " · del más al menos eficiente" : "");
-      $("#grLista").innerHTML = lista.map(({ f, x }, i) => tarjetaGrupo(f, x, { usos, mov: est.mov, global, num: !global && (orden.length || ordenI.length) && pos({ f, x }) < 999 ? i + 1 : 0 })).join("")
+      $("#grLista").innerHTML = lista.map(({ f, x }, i) => tarjetaGrupo(f, x, { usos, mov: est.mov, filtro: filtroDe(f, x), global, num: !global && (orden.length || ordenI.length) && pos({ f, x }) < 999 ? i + 1 : 0 })).join("")
         || `<div class="vacio">${t ? "Ningún grupo coincide con lo que escribiste." : "Ningún grupo coincide. Cambia los filtros."}</div>`;
       $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
     };
@@ -1776,14 +1817,18 @@
       gf = gf.filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
       // malezas: según el momento de aplicación que marca el grupo en HRAC
       if (maleza && est.cuando) gf = gf.filter((g) => { const d = fichaDeGrupo(g); return d && porIngrediente_("hrac", d.x).some((y) => y.otros.includes(est.cuando) && (!y.ctl || y.ctl.usos.some((u) => USO_CLASE[est.clase].includes(u)))); });
+      const filtroBP = (sugerido) => ({ usos: USO_CLASE[est.clase], cuando: maleza ? est.cuando : "", problema: pr ? pr.nombre : est.prob, sugerido });
+      // el producto queda si el ingrediente de alguno de sus grupos sugeridos sirve para lo buscado
+      const sirveProd = (p) => { const ds = gf.map(fichaDeGrupo).filter((d) => d && codigosProd(p).some((c) => coincideCod(c, { fam: d.f.id, cod: normCod(d.f.id, d.x.cod) })));
+        return !ds.length || ds.some((d) => prodCumple(d.f.id, d.x, p, filtroBP(true), !iasFiltradas(d.f.id, d.x, { usos: USO_CLASE[est.clase] }).some((y) => y.est !== "no"))); };
       const tarjetas = gf.map((g, i) => { const d = fichaDeGrupo(g);
         if (!d) return `<div class="card" style="gap:4px;padding:10px 12px"><div><i class="gf-n">${i + 1}</i><b>${h(g.n)}</b></div></div>`;
         const prods = !g.c && g.re ? prodGrupo(d.f.id, d.x.cod).filter((p) => g.re.test(sinTilde(p.ingrediente_activo || ""))) : undefined;
-        return tarjetaGrupo(d.f, d.x, { usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods }); });
-      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).length).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { usos: USO_CLASE[est.clase], pref: "bpm" })) : [];
+        return tarjetaGrupo(d.f, d.x, { usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods, filtro: filtroBP(true) }); });
+      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).length).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { usos: USO_CLASE[est.clase], pref: "bpm", filtro: filtroBP(true) })) : [];
       let { lista, pf, mf } = productosTec(est.clase, gf, pc);
-      if (maleza) { // cada herbicida según lo que controla su ingrediente y su momento
-        const ok = lista.map((z) => { const d = controlProd(z.p); return !d.length || d.some((y) => y.usos.some((u) => USO_CLASE[est.clase].includes(u)) && (!est.cuando || y.momento.includes(est.cuando))); });
+      { // cada producto según lo que controla su ingrediente (y su momento, en malezas)
+        const ok = lista.map((z) => { if (!maleza) return sirveProd(z.p); const d = controlProd(z.p); return !d.length || d.some((y) => y.usos.some((u) => USO_CLASE[est.clase].includes(u)) && (!est.cuando || y.momento.includes(est.cuando))); });
         pf = pf.filter((_, i) => ok[i]).map((t, i) => t.replace(/<b>\d+\. /, "<b>" + (i + 1) + ". "));
       }
       const tit = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
