@@ -1,5 +1,7 @@
 /* CampoGuía · ventanas de confirmación propias (funcionan en cualquier navegador) */
 (function () {
+  // la app no se muestra metida dentro de otra página (evita que engañen para tocar botones)
+  if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location = window.self.location.href; } catch (e) { /* queda oculta */ } }
   // letras de Google: se activan sin bloquear la pantalla (si no hay señal se usan las del teléfono)
   const fuentes = document.getElementById("fuentes"); if (fuentes) fuentes.media = "all";
   function dialogo(mensaje, opts) {

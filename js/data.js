@@ -38,7 +38,7 @@
     credenciales: "Los datos no coinciden con ninguna cuenta. Revisa tu cédula y tu clave (o el celular con el que te registraste), o crea tu cuenta.",
     usa_clave: "Tu cuenta ya tiene una clave. Ingresa con tu cédula y tu clave.",
     clave_invalida: "La clave debe tener al menos 6 caracteres.",
-    clave_debil: "Tu clave no puede ser tu cédula ni tu celular. Elige otra.",
+    clave_debil: "Esa clave es fácil de adivinar. No uses tu cédula, tu celular ni series como 123456. Elige otra.",
     clave_actual_incorrecta: "La clave actual no es correcta.",
     demasiados_intentos: "Demasiados intentos seguidos. Por seguridad espera 15 minutos y vuelve a probar.",
     demasiados_datos: "Hay demasiados datos para enviar de una vez. Contacta a tu asesor.",
@@ -283,7 +283,9 @@
     },
     _entrar(r) {
       this.sesion = { token: r.token, perfil: r.perfil }; Store.set("sesion", this.sesion); Store.del("logo"); Store.del("recetas_hist");
-      this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal();
+      // si vuelve a entrar la misma persona (su sesión se cerró sola), lo anotado sin señal se conserva y se envía
+      if (Store.get("duenio", null) !== r.perfil.id) { this.mis = { lotes: [], registros: [] }; this.pendientes = { lotes: [], registros: [] }; this.guardarLocal(); }
+      Store.del("duenio");
     },
     async salir() {
       if (this.pendientes.lotes.length || this.pendientes.registros.length) await this.sincronizar();
@@ -460,7 +462,7 @@
         this.ultimaSync = new Date().toISOString(); Store.set("ultima_sync", this.ultimaSync);
         this.guardarLocal(); this.avisar("datos"); this.actualizarLogo();
       } catch (e) {
-        if (e.codigo === "sesion_invalida") { this.sesion = null; Store.del("sesion"); this.avisar("sesion"); }
+        if (e.codigo === "sesion_invalida") { Store.set("duenio", this.sesion && this.sesion.perfil && this.sesion.perfil.id); this.sesion = null; Store.del("sesion"); this.avisar("sesion"); }
       } finally { this.sincronizando = false; }
     },
   };
