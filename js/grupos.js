@@ -338,21 +338,79 @@
     "aclonifen": ["anc gra", "pre"],
     "quizalofop-p-etilo": ["gra", "post"], "setoxidim": ["gra", "post"], "propaquizafop": ["gra", "post"], "cihalofop-butilo": ["gra", "post"], "fenoxaprop-p-etilo": ["gra", "post"], "clodinafop-propargil": ["gra", "post"],
     "bensulfuron metil": ["anc cyp", "pre post"], "pirazosulfuron etil": ["anc cyp", "pre post"], "halosulfuron metil": ["cyp anc", "post"], "imazetapir": ["anc gra cyp", "pre post"],
-    "imazapir": ["nsel anc gra cyp", "pre post"], "imazapic": ["gra anc cyp", "pre post"], "imazamox": ["anc gra", "post"], "penoxsulam": ["gra anc cyp", "post"], "florasulam": ["anc", "post"],
+    "imazapir": ["nsel tr anc gra cyp", "pre post"], "imazapic": ["gra anc cyp", "pre post"], "imazamox": ["anc gra", "post"], "penoxsulam": ["gra anc cyp", "post"], "florasulam": ["anc", "post"],
     "clorimuron etil": ["anc cyp", "pre post"], "iodosulfuron metil": ["anc gra", "post"], "foramsulfuron": ["gra anc", "post"], "rimsulfuron": ["gra anc", "pre post"], "tifensulfuron metil": ["anc", "post"],
     "orizalina": ["gra anc", "pre"], "butralina": ["gra anc", "pre"],
     "mcpa": ["anc cyp", "post"], "triclopir": ["anc", "post"], "fluroxipir": ["anc", "post"], "aminopiralid": ["anc", "post"], "clopiralid": ["anc", "post"], "halauxifen metil": ["anc", "post"],
     "simazina": ["anc gra", "pre"], "terbutilazina": ["anc gra", "pre post"], "prometrina": ["anc gra", "pre post"], "metribuzina": ["anc gra", "pre post"], "linuron": ["anc gra", "pre post"],
-    "tebutiuron": ["anc gra", "pre post"], "bromacil": ["nsel anc gra", "pre post"], "hexazinona": ["nsel anc gra", "pre post"], "isoproturon": ["gra anc", "pre post"], "fluometuron": ["anc gra", "pre post"], "clorotoluron": ["gra anc", "pre post"],
+    "tebutiuron": ["anc gra", "pre post"], "bromacil": ["tr anc gra", "pre post"], "hexazinona": ["tr anc gra", "pre post"], "isoproturon": ["gra anc", "pre post"], "fluometuron": ["anc gra", "pre post"], "clorotoluron": ["gra anc", "pre post"],
     "bromoxinil": ["anc", "post"], "ioxinil": ["anc", "post"], "fluridona": ["anc gra", "pre post"],
     "carfentrazona etil": ["anc", "post"], "saflufenacil": ["anc", "pre post"], "sulfentrazona": ["anc cyp", "pre"], "fomesafen": ["anc", "pre post"], "lactofen": ["anc", "post"], "acifluorfen": ["anc", "post"], "oxadiazon": ["gra anc", "pre"], "piraflufen etil": ["anc", "post"],
     "metolacloro": ["gra anc cyp", "pre"], "butaclor": ["gra anc cyp", "pre"], "alacloro": ["gra anc", "pre"], "dimetenamida-p": ["gra anc cyp", "pre"], "piroxasulfona": ["gra anc", "pre"], "flufenacet": ["gra anc", "pre"],
     "tiobencarb": ["gra cyp anc", "pre post"], "molinato": ["gra cyp", "pre post"], "eptc": ["gra cyp anc", "pre"], "prosulfocarb": ["gra anc", "pre post"],
     "tembotriona": ["anc gra", "post"], "bicyclopyrone": ["anc gra", "pre post"]
   };
+  // Cultivo o uso de cada herbicida (orientativo, de la literatura agronómica; los cultivos de Ecuador primero). Manda la etiqueta y el registro en el país.
+  const GRAM_HA = "Selectivo en cultivos de hoja ancha (soya, fréjol, hortalizas, papa, café, cacao, frutales). Mata gramíneas cultivadas: no usar en arroz, maíz, caña ni pastos";
+  const CULTIVO_IA = {
+    "cletodim": GRAM_HA, "fluazifop": GRAM_HA, "haloxifop": GRAM_HA, "quizalofop-p-etilo": GRAM_HA, "setoxidim": GRAM_HA, "propaquizafop": GRAM_HA,
+    "cihalofop-butilo": "Selectivo en arroz (controla Echinochloa y otras gramíneas del arroz)",
+    "fenoxaprop-p-etilo": "Selectivo en arroz y cereales (trigo, cebada), con protector",
+    "clodinafop-propargil": "Selectivo en trigo y cebada",
+    "nicosulfuron": "Selectivo en maíz (posemergente)", "foramsulfuron": "Selectivo en maíz (posemergente)", "tembotriona": "Selectivo en maíz (posemergente)", "topramezone": "Selectivo en maíz (posemergente)",
+    "rimsulfuron": "Selectivo en maíz y papa", "bicyclopyrone": "Selectivo en maíz (viene en mezclas)",
+    "mesotriona": "Selectivo en maíz y caña de azúcar", "isoxaflutole": "Selectivo en maíz y caña de azúcar (preemergente)",
+    "atrazina": "Selectivo en maíz, sorgo y caña de azúcar", "terbutilazina": "Selectivo en maíz y sorgo",
+    "ametrina": "Selectivo en caña de azúcar, banano, plátano y piña (dirigido a la calle)",
+    "simazina": "Selectivo en maíz y en frutales o cítricos establecidos (preemergente)",
+    "prometrina": "Selectivo en algodón, zanahoria y apio; no usar en cultivos sensibles", "metribuzina": "Selectivo en papa, tomate, soya y caña de azúcar",
+    "linuron": "Selectivo en zanahoria, apio, papa y maíz", "diuron": "Selectivo en caña de azúcar, banano (dirigido), café, piña y cítricos establecidos",
+    "fluometuron": "Selectivo en algodón y caña de azúcar",
+    "isoproturon": "Selectivo en cereales (trigo, cebada)", "clorotoluron": "Selectivo en cereales (trigo, cebada)",
+    "propanil": "Selectivo en arroz (posemergente)", "quinclorac": "Selectivo en arroz",
+    "bentazona": "Selectivo en arroz, soya, fréjol y maíz",
+    "bispiribac sodio": "Selectivo en arroz (posemergente). No usar en otros cultivos", "penoxsulam": "Selectivo en arroz (posemergente)",
+    "bensulfuron metil": "Selectivo en arroz", "pirazosulfuron etil": "Selectivo en arroz",
+    "halosulfuron metil": "Selectivo en caña de azúcar, maíz y arroz; control de ciperáceas",
+    "imazetapir": "Selectivo en soya, fréjol y maní; en arroz y maíz solo variedades tolerantes (Clearfield)",
+    "imazapic": "Selectivo en caña de azúcar, maní y pastos", "imazamox": "Selectivo en soya, fréjol y arroz tolerante (Clearfield)",
+    "imazapir": "No selectivo: áreas no cultivadas, forestal e industrial. No usar cerca del cultivo (residual en el suelo)",
+    "clorimuron etil": "Selectivo en soya", "iodosulfuron metil": "Selectivo en trigo y maíz", "tifensulfuron metil": "Selectivo en cereales y soya",
+    "florasulam": "Selectivo en cereales y maíz", "metsulfuron": "Selectivo en trigo, cebada y pastos; también áreas no cultivadas",
+    "2,4-d": "Selectivo en gramíneas (arroz, maíz, caña, cereales, pastos). Daña cultivos de hoja ancha (cacao, café, banano, pitahaya, soya, frutales)",
+    "mcpa": "Selectivo en cereales, arroz y pastos", "dicamba": "Selectivo en maíz, caña de azúcar y pastos; daña cultivos de hoja ancha",
+    "picloram": "Pastos, forestal y control de arbustos; daña cultivos de hoja ancha", "triclopir": "Pastos y potreros (control de arbustos y hoja ancha); forestal",
+    "fluroxipir": "Selectivo en cereales, maíz y pastos", "aminopiralid": "Pastos y potreros (hoja ancha difícil)", "clopiralid": "Selectivo en cereales, pastos y cebolla",
+    "halauxifen metil": "Selectivo en cereales", "diflufenzopir": "Selectivo en maíz (en mezcla con dicamba)",
+    "glifosato": "No selectivo: calles de cultivos perennes (dirigido), barbecho y pastos; en cultivos transgénicos tolerantes",
+    "glufosinato de amonio": "No selectivo: calles de cultivos perennes (banano, café, cacao, palma, frutales), dirigido; en cultivos tolerantes",
+    "paraquat": "No selectivo de contacto: calles y barbecho, dirigido con campana; no mojar el cultivo",
+    "diquat": "No selectivo de contacto: calles y barbecho, dirigido; también desecante (papa)",
+    "bromacil": "Total residual: piña y cítricos establecidos, y áreas no cultivadas. Persiste en el suelo", "hexazinona": "Total residual: caña de azúcar, forestal y áreas no cultivadas. Persiste en el suelo",
+    "tebutiuron": "Caña de azúcar, pastos (control de arbustos) y áreas no cultivadas. Persiste en el suelo",
+    "norflurazon": "Selectivo en algodón y cítricos o frutales establecidos (preemergente)",
+    "clomazone": "Selectivo en arroz, soya, caña de azúcar, papa y hortalizas (preemergente)",
+    "oxifluorfen": "Selectivo en cebolla, arroz de trasplante y frutales o cultivos perennes (dirigido, sin tocar el follaje)",
+    "flumioxazin": "Selectivo en soya, caña de azúcar y maní; en frutales y perennes dirigido a la calle",
+    "sulfentrazona": "Selectivo en caña de azúcar, soya y piña", "fomesafen": "Selectivo en soya y fréjol", "lactofen": "Selectivo en soya", "acifluorfen": "Selectivo en soya y maní",
+    "carfentrazona etil": "Selectivo en cereales, arroz y caña; en perennes, dirigido a la calle", "saflufenacil": "Selectivo en maíz, soya y caña; en cítricos como quemante dirigido",
+    "piraflufen etil": "Selectivo en cereales; en frutales, quemante dirigido", "oxadiazon": "Selectivo en arroz y cebolla",
+    "s-metolacloro": "Selectivo en maíz, soya, caña de azúcar, papa y algodón (preemergente)", "metolacloro": "Selectivo en maíz, soya, caña de azúcar y papa (preemergente)",
+    "acetocloro": "Selectivo en maíz, soya y caña de azúcar (preemergente)", "alacloro": "Selectivo en maíz y soya (preemergente)", "dimetenamida-p": "Selectivo en maíz, soya y papa (preemergente)",
+    "butaclor": "Selectivo en arroz (preemergente, trasplante)", "pretilacloro": "Selectivo en arroz de trasplante, con protector", "piroxasulfona": "Selectivo en soya, maíz y trigo (preemergente)",
+    "flufenacet": "Selectivo en maíz, cereales y papa (preemergente)",
+    "tiobencarb": "Selectivo en arroz", "molinato": "Selectivo en arroz", "eptc": "Selectivo en maíz, fréjol y papa (incorporado al suelo)", "prosulfocarb": "Selectivo en cereales y papa",
+    "pendimetalina": "Selectivo en maíz, arroz, soya, papa, cebolla y hortalizas (preemergente)", "trifluralina": "Selectivo en soya, algodón y hortalizas (incorporada al suelo)",
+    "orizalina": "Frutales, cultivos perennes y forestal (preemergente, a la calle)", "butralina": "Selectivo en tomate, papa y hortalizas (preemergente)",
+    "clorprofam": "Papa (antigerminante) y cebolla; gramíneas de hortalizas", "propizamida": "Selectivo en hortalizas (lechuga), forrajes y frutales",
+    "diflufenican": "Selectivo en cereales", "asulam": "Selectivo en caña de azúcar (control de gramíneas); también helechos en pastos",
+    "indaziflam": "Cultivos perennes establecidos (caña, café, cítricos, frutales), preemergente de larga residualidad",
+    "isoxaben": "Selectivo en cereales y frutales (preemergente)", "cinmetilina": "Selectivo en arroz de trasplante", "aclonifen": "Selectivo en papa, girasol y soya (preemergente)",
+    "bromoxinil": "Selectivo en cereales y maíz", "ioxinil": "Selectivo en cereales y cebolla", "fluridona": "Acuático: control de malezas de agua (no en cultivo)"
+  };
   const claveN = (t) => String(t).replace(/\(.*?\)/g, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   const controlIA = (fam, n) => { const k = claveN(n);
-    if (fam === "hrac") { const d = MALEZAS_IA[k]; return d ? { usos: d[0].split(" "), momento: d[1].split(" ") } : null; }
+    if (fam === "hrac") { const d = MALEZAS_IA[k]; return d ? { usos: d[0].split(" "), momento: d[1].split(" "), nota: CULTIVO_IA[k] || "" } : null; }
     const d = PLAGAS_IA[k]; if (!d) return null;
     const ej = d.split(";").map((p) => p.split(":")); return { usos: ej.map((p) => p[0]), ejemplos: Object.fromEntries(ej) }; };
   // el grupo controla lo que controlen sus ingredientes (para filtrar y buscar)
@@ -367,6 +425,12 @@
   parcialHrac("gra", "atrazina,linuron,metribuzina,simazina,terbutilazina,mesotriona,bicyclopyrone,oxifluorfen,flumioxazin,iodosulfuron metil");
   parcialHrac("anc", "nicosulfuron,foramsulfuron,pendimetalina,trifluralina,orizalina,butralina,s-metolacloro,metolacloro,acetocloro,alacloro,butaclor,pretilacloro,dimetenamida-p,piroxasulfona,flufenacet,clomazone,quinclorac,propanil,tiobencarb,eptc,clorprofam");
   parcialHrac("cyp", "s-metolacloro,metolacloro,butaclor,pretilacloro,dimetenamida-p");
+  // «Amplio espectro» (dic 2026): controla bien gramíneas, hoja ancha y ciperáceas a la vez (en pre o en pos), sin ser por eso no selectivo:
+  // puede ser selectivo para su cultivo (arroz, soya…). «No selectivo» queda solo para los de acción total; «Total residual», para los esterilizantes de suelo.
+  Object.keys(MALEZAS_IA).forEach((k) => { const u = MALEZAS_IA[k][0].split(" "), par = (PARCIAL.hrac[k] || "").split(" ");
+    if (["gra", "anc", "cyp"].every((t) => u.includes(t) && !par.includes(t)) && !u.includes("nsel") && !u.includes("tr")) MALEZAS_IA[k][0] += " amp"; });
+  HRAC.forEach((x) => { const d = x.ia.replace(/\(.*?\)/g, "").split(", ").map((n) => controlIA("hrac", n));
+    if (d.every(Boolean)) x.usos = [...new Set(d.flatMap((y) => y.usos))]; });
   const esParcial = (fam, n, uso) => String((PARCIAL[fam] || {})[claveN(n)] || "").split(" ").includes(uso);
   // FRAC: ingredientes que no cubren lo mismo que el resto de su grupo (los demás heredan los usos del grupo)
   const USOS_FRAC = { "carboxin": "ba de", "oxicarboxin": "ba", "flutolanil": "ba de", "sedaxane": "ba de", "penflufen": "ba de", "boscalid": "de as", "fluopyram": "de as", "pidiflumetofen": "de as",
@@ -381,7 +445,7 @@
     familias: [
       { id: "frac", titulo: "FRAC", sub: "Hongos", usos: [["oo", "Oomicetos (lanchas)"], ["de", "Deuteromicetos (manchas foliares)"], ["as", "Ascomicetos (oídios o polvos)"], ["ba", "Basidiomicetos (royas)"], ["bac", "Bacterias"]], grupos: FRAC },
       { id: "irac", titulo: "IRAC", sub: "Insectos y ácaros", usos: [["chu", "Chupadores"], ["mas", "Masticadores"], ["ras", "Raspadores"], ["min", "Minadores"], ["aca", "Ácaros"], ["hor", "Hormigas"], ["nem", "Nematodos"]], grupos: IRAC },
-      { id: "hrac", titulo: "HRAC", sub: "Malezas", usos: [["anc", "Hoja ancha"], ["gra", "Gramíneas"], ["cyp", "Ciperáceas"], ["nsel", "No selectivos"]], grupos: HRAC }],
+      { id: "hrac", titulo: "HRAC", sub: "Malezas", usos: [["anc", "Hoja ancha"], ["gra", "Gramíneas"], ["cyp", "Ciperáceas"], ["amp", "Amplio espectro (gramíneas, hoja ancha y ciperáceas)"], ["nsel", "No selectivos"], ["tr", "Total residual (esterilizantes de suelo)"]], grupos: HRAC }],
     mov: { si: "Sistémico", tl: "Translaminar", co: "Contacto", in: "Ingestión", ih: "Inhalación", pr: "Preventivo", ae: "Antiesporulante", ci: "Curativo inicial", cu: "Curativo", vf: "Curativo por verificar", pre: "Preemergente", post: "Posemergente" },
   };
 })();

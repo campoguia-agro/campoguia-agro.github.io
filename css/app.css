@@ -924,3 +924,4 @@ button.ag-lote{width:100%;text-align:left;font:inherit;cursor:pointer}
 .ia-chip.parcial{border-color:#b45309;color:#b45309}
 .ia-chip.no{border-color:var(--borde);color:var(--suave,#6b7280);font-weight:400;opacity:.6}
 .gr-ia.no{opacity:.45}
+.gr-cult{display:block;font-size:12.5px;line-height:1.4;color:var(--suave,#6b7280);margin-top:2px}.gr-cult b{color:var(--verde)}

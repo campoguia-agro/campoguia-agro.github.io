@@ -1245,10 +1245,10 @@
         otros: (fam === "frac" ? etqIA(n, tags, m) : fam === "hrac" && window.Grupos.controlIA(fam, n) ? window.Grupos.controlIA(fam, n).momento : tags).filter((t) => CUANDO[fam].includes(t)) }; }); };
   const movGrupo = (m) => (m === "sl" || m === "ms" ? "si" : m);
   // en cada ingrediente, el tipo de plaga por su aparato bucal o el tipo de maleza
-  const NOM_CTL = { chu: "Picador-chupador", mas: "Masticador", ras: "Raspador-lamedor", min: "Minador", aca: "Ácaros", hor: "Hormigas", nem: "Nematodos", nsel: "No selectivo" };
+  const NOM_CTL = { chu: "Picador-chupador", mas: "Masticador", ras: "Raspador-lamedor", min: "Minador", aca: "Ácaros", hor: "Hormigas", nem: "Nematodos", nsel: "No selectivo", amp: "Amplio espectro", tr: "Total residual" };
   // qué controla y cuándo se aplica un herbicida, según sus ingredientes
   const controlProd = (p) => String(p.ingrediente_activo || "").split("+").map((n) => { const t = sinTilde(n).trim().replace(/^2,4.*/, "2,4-d").replace(/bispyribac/, "bispiribac").replace(/^metsulfuron.*/, "metsulfuron").replace(/^isoxaflutol$/, "isoxaflutole");
-    const d = window.Grupos.controlIA("hrac", t); return d; }).filter(Boolean);
+    const d = window.Grupos.controlIA("hrac", t); return d ? Object.assign({}, d, { n: n.trim() }) : d; }).filter(Boolean);
   // ¿cumple el ingrediente lo filtrado? "si" · "parcial" · "no"
   const filtroActivo = (fl) => !!(fl && ((fl.usos || []).length || fl.mov || fl.mov2 || fl.cuando));
   const usosIA = (fam, x, y) => (fam === "frac" ? window.Grupos.usosFrac(y.n) || x.usos : y.ctl ? y.ctl.usos : null); // null: sin datos
@@ -1284,9 +1284,10 @@
       return estadoIA(fam, x, y, fl, hereda) !== "no"; });
   }
   // tarjeta desplegable de un grupo químico: la usan «Grupos químicos» y «Buscar problema»
+  const contarCtl = (us) => us.filter((u) => u !== "amp" && u !== "tr"); // «amplio espectro» y «total residual» son etiquetas, no tipos de maleza
   function filaIA(fam, y, o) {
     const usos = o.usos || [], nomUso = (f, u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
-    return `<div class="gr-ia${y.est === "no" ? " no" : ""}"><span><b>${h(y.n)}</b>${y.est === "parcial" ? ' <span class="pill ambar">Parcial</span>' : ""}${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? ctlDet(y.ctl.usos.length === 1 ? (NOM_CTL[y.ctl.usos[0]] || nomUso(fam, y.ctl.usos[0])) : y.ctl.usos.length + (fam.id === "irac" ? " tipos de plaga" : fam.id === "hrac" ? " tipos de maleza" : " grupos"), y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")) : ""}</div>`;
+    return `<div class="gr-ia${y.est === "no" ? " no" : ""}"><span><b>${h(y.n)}</b>${y.est === "parcial" ? ' <span class="pill ambar">Parcial</span>' : ""}${y.r ? ` <span class="gr-prop">log Kow ${fmtProp(y.r.log_kow)} · Solubilidad ${fmtSol(y.r.solubilidad)} · pKa ${h(y.r.pka || "—")} · Koc ${fmtProp(y.r.koc)}${y.r.kfoc ? " · Kfoc " + fmtProp(y.r.kfoc) : ""}</span>` : ""}</span><span class="chips" style="gap:4px"><span class="pill ${o.mov === movGrupo(y.m) ? "verde" : CAT_IA[y.m][0]}">${CAT_IA[y.m][1]}</span>${y.m !== "co" && y.r && viaIA(y.r) ? `<span class="pill ${viaIA(y.r)[0]}">${viaIA(y.r)[1]}</span>` : ""}${y.otros.map((t) => `<span class="pill gris">${h(fam.id === "irac" ? "Por " + window.Grupos.mov[t].toLowerCase() : window.Grupos.mov[t])}</span>`).join("")}${y.dato ? "" : `<span class="mini">sin datos en la base</span>`}</span>${y.ctl ? ctlDet(contarCtl(y.ctl.usos).length === 1 ? (NOM_CTL[contarCtl(y.ctl.usos)[0]] || nomUso(fam, contarCtl(y.ctl.usos)[0])) : contarCtl(y.ctl.usos).length + (fam.id === "irac" ? " tipos de plaga" : fam.id === "hrac" ? " tipos de maleza" : " grupos"), y.ctl.usos.map((u) => `<span class="pill ${usos.includes(u) ? "verde" : "gris"}">${h((NOM_CTL[u] || nomUso(fam, u)) + (y.ctl.ejemplos ? " (" + y.ctl.ejemplos[u] + ")" : ""))}</span>`).join("")) : ""}${y.ctl && y.ctl.nota ? `<span class="gr-cult"><b>Cultivo o uso:</b> ${h(y.ctl.nota)}</span>` : ""}</div>`;
   }
   // ---------------- buscador de Consultas: moléculas, grupos, códigos y etiquetas de toda la base FRAC · IRAC · HRAC
   // forma de comparar nombres: fitóftora = phytophthora, azoxistrobin = azoxistrobina
@@ -1379,9 +1380,9 @@
     return `<span class="pill ${usos ? (base.some(sel) ? "verde" : "gris") : "gris"}" title="Oomicetos, deuteromicetos, ascomicetos y basidiomicetos">Todos los grupos de hongos</span>` + x.usos.filter((u) => !base.includes(u)).map((u) => `<span class="pill ${usos ? (sel(u) ? "verde" : "gris") : "gris"}">${h(nomUso(u))}</span>`).join(""); };
   // «Controla» plegable: una línea con el resumen y la flecha; al tocarla salen todas las etiquetas
   const ctlDet = (resumen, chips) => `<details class="ctl-det"><summary><b>Controla</b><span class="ctl-res">${h(resumen)}</span></summary><div class="chips" style="gap:4px;margin-top:8px">${chips}</div></details>`;
-  const resumenGrupo = (f, x) => { const n = x.usos.length, nom = (u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
+  const resumenGrupo = (f, x) => { const n = contarCtl(x.usos).length, nom = (u) => (f.usos.find((z) => z[0] === u) || [u, u])[1];
     if (f.id === "frac" && ["oo", "de", "as", "ba"].every((u) => x.usos.includes(u))) return x.usos.includes("bac") ? "Hongos y bacterias" : "Todos los grupos de hongos";
-    return n === 1 ? nom(x.usos[0]) : n + (f.id === "frac" ? " grupos" : f.id === "irac" ? " tipos de plaga" : " tipos de maleza"); };
+    return n === 1 ? nom(contarCtl(x.usos)[0]) : n + (f.id === "frac" ? " grupos" : f.id === "irac" ? " tipos de plaga" : " tipos de maleza"); };
   function tarjetaGrupo(fam, x, o) {
     o = o || {};
     const usos = o.usos || [], k = (o.pref || "") + fam.id + x.cod, fl = o.filtro, activo = filtroActivo(fl);
@@ -1733,7 +1734,7 @@
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
       return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
-        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span>${cuando ? `<span><span class="pill ${/^Curativo( \+ Antiesporulante)?$/.test(cuando) ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
+        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span>${maleza ? (() => { const nt = controlProd(p).filter((c) => c.nota); return nt.length ? `<span class="mini gr-cult"><b>Cultivo o uso:</b> ${h(nt.map((c) => (nt.length > 1 ? c.n + ": " : "") + c.nota).join(" · "))}</span>` : ""; })() : ""}${cuando ? `<span><span class="pill ${/^Curativo( \+ Antiesporulante)?$/.test(cuando) ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
     const aparte = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajeno(p)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
     return { recs, lista, pf: lista.map((x, i) => fila(x, i + 1)), mf: aparte.map((p) => fila({ p, rec: null })) };
   }
