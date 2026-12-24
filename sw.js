@@ -1,5 +1,5 @@
 /* CampoGuía · funciona sin internet: guarda la app en el teléfono */
-const VERSION = "campoguia-v345";
+const VERSION = "campoguia-v346";
 const FOTOS = "campoguia-fotos"; // fotos del manual: se guardan aparte y no se borran al actualizar la app
 const ARCHIVOS = ["./", "index.html", "css/app.css", "js/config.js", "js/ui.js", "js/iconos.js", "js/grupos.js", "js/nutrientes.js",
   "js/ilustraciones.js", "js/ia-nuevos.js", "js/logic.js", "js/data.js", "js/otras-marcas.js", "js/reporte.js", "js/receta.js", "js/vendor/jspdf.umd.min.js", "js/app.js",
@@ -35,7 +35,9 @@ self.addEventListener("fetch", (e) => {
     })());
   } else if (e.request.destination === "image") {
     // fotos: lo guardado primero (funciona sin señal); si no está, se descarga y se guarda
-    e.respondWith(caches.open(FOTOS).then((c) => c.match(e.request.url).then((r) => r || fetch(e.request).then((res) => { c.put(e.request.url, res.clone()); return res; }))));
+    e.respondWith(caches.open(FOTOS).then((c) => c.match(e.request.url).then((r) => r || fetch(e.request.url, { mode: "cors" })
+      .then((res) => { if (res.ok) c.put(e.request.url, res.clone()).catch(() => {}); return res; })
+      .catch(() => fetch(e.request))))); // si el sitio de la foto no permite copiarla, se muestra sin guardar
   } else if (url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com")) {
     // letras: guardadas primero; sin señal se usa la letra del teléfono en vez de esperar
     e.respondWith(caches.match(e.request, { ignoreVary: true }).then((r) => r || conLimite(fetch(e.request), 4000).then((res) => { const copia = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); return res; })

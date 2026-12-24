@@ -2176,11 +2176,36 @@
       document.addEventListener("keydown", tecla); pintarV(); document.body.appendChild(v); v.querySelector(".visor-cerrar").focus();
     }));
   }
-  // guarda las fotos en el teléfono para verlas sin internet
-  function precargarFotos() {
-    if (!("caches" in window) || !navigator.onLine) return;
-    const urls = [...new Set((I.c.problemas || []).flatMap((p) => fotosDe(p).map((x) => x.url)).filter((u) => /^https:/.test(u)))];
-    caches.open("campoguia-fotos").then((c) => urls.forEach((u) => c.match(u).then((m) => (m && m.type !== "opaque") || fetch(u, { mode: "cors", cache: "reload" }).catch(() => fetch(u, { mode: "no-cors" })).then((r) => (r.ok || r.type === "opaque") && c.put(u, r)).catch(() => {})))).catch(() => {});
+  // guarda TODAS las fotos en el teléfono para verlas sin internet: de 3 en 3, y lo que falte se reintenta al abrir la app o volver la señal
+  let guardandoFotos = false, otraVuelta = false;
+  async function precargarFotos() {
+    if (!("caches" in window) || !navigator.onLine || !I) return;
+    if (guardandoFotos) { otraVuelta = true; return; }
+    guardandoFotos = true;
+    try {
+      const urls = [...new Set((I.c.problemas || []).flatMap((p) => fotosDe(p).map((x) => x.url)).filter((u) => /^https:/.test(u)))];
+      if (!urls.length) return;
+      // pide al teléfono que no borre lo guardado cuando le falte espacio
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      const c = await caches.open("campoguia-fotos");
+      // fuera las fotos que ya no están en el manual (cambiadas o quitadas)
+      const vigentes = new Set(urls.map((u) => new URL(u).href));
+      await Promise.all((await c.keys()).filter((k) => !vigentes.has(k.url)).map((k) => c.delete(k)));
+      const faltan = [];
+      for (const u of urls) { const m = await c.match(u); if (!m || m.type === "opaque") faltan.push(u); }
+      if (!faltan.length) return;
+      let fallos = 0, seguidos = 0;
+      const bajar = async () => {
+        while (faltan.length && navigator.onLine && seguidos < 6) {
+          const u = faltan.shift();
+          try { const r = await fetch(u, { mode: "cors", cache: "reload" }); if (!r.ok) throw new Error("foto"); await c.put(u, r); seguidos = 0; }
+          catch (e) { fallos++; seguidos++; }
+        }
+      };
+      await Promise.all([bajar(), bajar(), bajar()]);
+      if (!fallos && !faltan.length) toast("Fotos guardadas: ya se ven sin internet");
+    } catch (e) { /* sin espacio o bloqueado: se intenta la próxima vez */ }
+    finally { guardandoFotos = false; if (otraVuelta) { otraVuelta = false; precargarFotos(); } }
   }
 
   const notaPublica = (p) => String(p.nota || "").replace(/\s*Completar:.*$/, "").trim();
@@ -5281,7 +5306,7 @@
     }
     if (que === "sesion" && !D.sesion) router();
   });
-  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); D.enviarBorradasRecetas && D.enviarBorradasRecetas(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
+  window.addEventListener("online", () => { D.actualizarCatalogo(); D.sincronizar(); D.actualizarOtros && D.actualizarOtros(); D.enviarBorradasRecetas && D.enviarBorradasRecetas(); precargarFotos(); const e = $(".estado"); if (e) { e.classList.remove("off"); e.lastChild.textContent = "En línea"; } });
   window.addEventListener("offline", () => { const e = $(".estado"); if (e) { e.classList.add("off"); e.lastChild.textContent = "Sin conexión"; } });
 
   // el buscador del inicio empieza vacío al abrir la app y al volver a ella (después de 30 s fuera)
@@ -5314,6 +5339,7 @@
     await D.actualizarCatalogo();
     if (D.actualizarOtros) D.actualizarOtros();
     if (!I || I.c !== D.catalogo) { indexar(); router(); }
+    precargarFotos(); // completa las fotos que falten de la vez anterior
     D.sincronizar();
     setInterval(() => { D.actualizarCatalogo(); D.sincronizar(); }, 5 * 60 * 1000);
   })();
