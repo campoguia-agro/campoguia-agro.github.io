@@ -1,3 +1,10 @@
+-- ⚠ NO correr sobre una base en uso: reemplaza funciones por versiones antiguas y menos seguras.
+do $$ begin
+  if to_regclass('public.agricultores_clave') is not null then
+    raise exception 'Esta base ya está actualizada: no corras este archivo. Usa solo las migraciones nuevas.';
+  end if;
+end $$;
+
 -- =====================================================================
 -- CampoGuía · refuerzo de seguridad y privacidad (nov 2026)
 -- Se ejecuta después de schema.sql (reemplaza funciones con versiones más seguras).

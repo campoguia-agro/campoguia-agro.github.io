@@ -441,13 +441,18 @@
       if (!this.sesion || this.sincronizando) return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       this.sincronizando = true;
+      let repetir = false;
       try {
         const lotes = this.mis.lotes.filter((l) => this.pendientes.lotes.includes(l.id));
         const regs = this.mis.registros.filter((r) => this.pendientes.registros.includes(r.id));
-        const enviados = { l: lotes.map((x) => x.id), r: regs.map((x) => x.id) };
+        // foto de lo que se envía: si algo se corrige mientras viaja, sigue pendiente y se vuelve a enviar
+        const foto = (lista) => new Map(lista.map((x) => [x.id, JSON.stringify(x)]));
+        const enviados = { l: foto(lotes), r: foto(regs) };
         const res = await B.sincronizar(this.sesion.token, lotes, regs);
-        this.pendientes.lotes = this.pendientes.lotes.filter((id) => !enviados.l.includes(id));
-        this.pendientes.registros = this.pendientes.registros.filter((id) => !enviados.r.includes(id));
+        const sigue = (env, lista) => (id) => !env.has(id) || lista.some((x) => x.id === id && JSON.stringify(x) !== env.get(id));
+        this.pendientes.lotes = this.pendientes.lotes.filter(sigue(enviados.l, this.mis.lotes));
+        this.pendientes.registros = this.pendientes.registros.filter(sigue(enviados.r, this.mis.registros));
+        repetir = this.hayPendientes() > 0;
         // mantener lo que se creó mientras se sincronizaba
         const quedanL = this.mis.lotes.filter((l) => this.pendientes.lotes.includes(l.id));
         const quedanR = this.mis.registros.filter((r) => this.pendientes.registros.includes(r.id));
@@ -464,6 +469,7 @@
       } catch (e) {
         if (e.codigo === "sesion_invalida") { Store.set("duenio", this.sesion && this.sesion.perfil && this.sesion.perfil.id); this.sesion = null; Store.del("sesion"); this.avisar("sesion"); }
       } finally { this.sincronizando = false; }
+      if (repetir) await this.sincronizar();
     },
   };
 
