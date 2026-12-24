@@ -2099,7 +2099,7 @@
     const fs = fotosDe(pr); if (!fs.length) { const il = ilusDe(pr); return il ? `<figure class="ilus-fig">${il}<figcaption>Ilustración referencial (no es una foto real). Tu asesor puede reemplazarla con una foto del campo.</figcaption></figure>` : ""; }
     return `<div class="galeria" role="list" aria-label="Fotografías de ${h(pr.nombre)}">${fs.map((x, i) => `<figure role="listitem"><button type="button" class="foto-btn" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${h(x.url)}" alt="${h(pr.nombre)}${x.credito ? " · " + h(x.credito) : ""}" loading="lazy"></button>${x.credito || fs.length > 1 ? `<figcaption>${fs.length > 1 ? `<b>${i + 1}/${fs.length}</b> ` : ""}${h(x.credito || "")}</figcaption>` : ""}</figure>`).join("")}</div>`;
   }
-  // marca de agua: la foto se redibuja con la marca, así al guardarla (mantener presionada) sale marcada. El original no cambia.
+  // marca de agua solo al descargar: debajo queda la foto marcada (la que se guarda al mantener presionada) y encima la limpia (la que se ve).
   const marcadas = new Map();
   async function fotoOriginal(url) {
     const c = "caches" in window ? await caches.open("campoguia-fotos").catch(() => null) : null;
@@ -2128,13 +2128,23 @@
     })().catch((e) => { marcadas.delete(url); throw e; }));
     return marcadas.get(url);
   }
-  function marcar(img, url) { if (img) fotoMarcada(url).then((d) => { img.src = d; }).catch(() => {}); }
+  function marcar(img, url) {
+    if (img) fotoMarcada(url).then((d) => {
+      if (!img.isConnected) return;
+      const l = document.createElement("img"); l.className = "foto-limpia"; l.alt = ""; l.setAttribute("aria-hidden", "true"); l.src = url;
+      const ajustar = () => { const e = getComputedStyle(img); Object.assign(l.style, { left: img.offsetLeft + "px", top: img.offsetTop + "px", width: img.offsetWidth + "px", height: img.offsetHeight + "px", objectFit: e.objectFit, borderRadius: e.borderRadius, transform: img.style.transform }); };
+      l.addEventListener("load", () => {
+        img.after(l); img.addEventListener("load", ajustar); img.src = d; ajustar();
+        if (window.ResizeObserver) { const o = new ResizeObserver(ajustar); o.observe(img); o.observe(img.parentElement); }
+      }, { once: true });
+    }).catch(() => {});
+  }
   // zoom solo dentro del visor de fotos: pellizcar con dos dedos, arrastrar cuando está ampliada y doble toque
   function zoomFoto(img) {
     if (!img) return;
     let esc = 1, x = 0, y = 0, ultimoToque = 0;
     const pts = new Map(); let ini = null;
-    const aplicar = () => { esc = Math.min(4, Math.max(1, esc)); if (esc === 1) { x = 0; y = 0; } img.style.transform = `translate(${x}px, ${y}px) scale(${esc})`; };
+    const aplicar = () => { esc = Math.min(4, Math.max(1, esc)); if (esc === 1) { x = 0; y = 0; } img.style.transform = `translate(${x}px, ${y}px) scale(${esc})`; const l = img.nextElementSibling; if (l && l.classList.contains("foto-limpia")) l.style.transform = img.style.transform; };
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     img.addEventListener("pointerdown", (e) => {
       img.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
