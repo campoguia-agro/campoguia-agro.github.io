@@ -2099,6 +2099,36 @@
     const fs = fotosDe(pr); if (!fs.length) { const il = ilusDe(pr); return il ? `<figure class="ilus-fig">${il}<figcaption>Ilustración referencial (no es una foto real). Tu asesor puede reemplazarla con una foto del campo.</figcaption></figure>` : ""; }
     return `<div class="galeria" role="list" aria-label="Fotografías de ${h(pr.nombre)}">${fs.map((x, i) => `<figure role="listitem"><button type="button" class="foto-btn" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${h(x.url)}" alt="${h(pr.nombre)}${x.credito ? " · " + h(x.credito) : ""}" loading="lazy"></button>${x.credito || fs.length > 1 ? `<figcaption>${fs.length > 1 ? `<b>${i + 1}/${fs.length}</b> ` : ""}${h(x.credito || "")}</figcaption>` : ""}</figure>`).join("")}</div>`;
   }
+  // marca de agua: la foto se redibuja con la marca, así al guardarla (mantener presionada) sale marcada. El original no cambia.
+  const marcadas = new Map();
+  async function fotoOriginal(url) {
+    const c = "caches" in window ? await caches.open("campoguia-fotos").catch(() => null) : null;
+    const g = c && await c.match(url);
+    if (g && g.type !== "opaque") return g.blob();
+    const r = await fetch(url, { mode: "cors", cache: "reload" });
+    if (!r.ok) throw new Error("foto");
+    if (c) c.put(url, r.clone()).catch(() => {});
+    return r.blob();
+  }
+  function fotoMarcada(url) {
+    if (!marcadas.has(url)) marcadas.set(url, (async () => {
+      const local = URL.createObjectURL(await fotoOriginal(url));
+      try {
+        const im = new Image(); im.src = local; await im.decode();
+        const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        const x = cv.getContext("2d"); x.drawImage(im, 0, 0);
+        const base = Math.min(cv.width, cv.height * 4 / 3);
+        x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(255,255,255,.4)"; x.strokeStyle = "rgba(0,0,0,.22)";
+        [["CampoGuía", .045, -.022], ["@sebasvelez.agro", .025, .022]].forEach(([t, tam, dy]) => {
+          x.font = `bold ${Math.round(base * tam)}px Inter, Arial, sans-serif`; x.lineWidth = Math.max(1, base * .0015);
+          x.strokeText(t, cv.width / 2, cv.height / 2 + base * dy); x.fillText(t, cv.width / 2, cv.height / 2 + base * dy);
+        });
+        return cv.toDataURL("image/jpeg", .9);
+      } finally { URL.revokeObjectURL(local); }
+    })().catch((e) => { marcadas.delete(url); throw e; }));
+    return marcadas.get(url);
+  }
+  function marcar(img, url) { if (img) fotoMarcada(url).then((d) => { img.src = d; }).catch(() => {}); }
   // zoom solo dentro del visor de fotos: pellizcar con dos dedos, arrastrar cuando está ampliada y doble toque
   function zoomFoto(img) {
     if (!img) return;
@@ -2124,10 +2154,11 @@
   ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
   function conectarGaleria(pr) {
     const fs = fotosDe(pr);
+    $$("[data-foto]").forEach((b) => marcar(b.querySelector("img"), fs[Number(b.dataset.foto)].url));
     $$("[data-foto]").forEach((b) => b.addEventListener("click", () => {
       let i = Number(b.dataset.foto);
       const v = document.createElement("div"); v.className = "visor"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Foto ampliada");
-      const pintarV = () => { v.innerHTML = `<button type="button" class="visor-cerrar" aria-label="Cerrar">✕</button><img src="${h(fs[i].url)}" alt="${h(pr.nombre)}" draggable="false"><div class="visor-pie">${fs.length > 1 ? `<button type="button" data-v="-1" aria-label="Foto anterior">‹</button>` : ""}<span>${h(pr.nombre)}${fs[i].credito ? " · " + h(fs[i].credito) : ""}${fs.length > 1 ? ` (${i + 1}/${fs.length})` : ""}</span>${fs.length > 1 ? `<button type="button" data-v="1" aria-label="Foto siguiente">›</button>` : ""}</div><div class="visor-zoom">Pellizca o toca dos veces la foto para acercar</div>`; zoomFoto(v.querySelector("img")); };
+      const pintarV = () => { v.innerHTML = `<button type="button" class="visor-cerrar" aria-label="Cerrar">✕</button><img src="${h(fs[i].url)}" alt="${h(pr.nombre)}" draggable="false"><div class="visor-pie">${fs.length > 1 ? `<button type="button" data-v="-1" aria-label="Foto anterior">‹</button>` : ""}<span>${h(pr.nombre)}${fs[i].credito ? " · " + h(fs[i].credito) : ""}${fs.length > 1 ? ` (${i + 1}/${fs.length})` : ""}</span>${fs.length > 1 ? `<button type="button" data-v="1" aria-label="Foto siguiente">›</button>` : ""}</div><div class="visor-zoom">Pellizca o toca dos veces la foto para acercar</div>`; zoomFoto(v.querySelector("img")); marcar(v.querySelector("img"), fs[i].url); };
       const cerrar = () => { v.remove(); document.removeEventListener("keydown", tecla); };
       const mover = (d) => { i = (i + d + fs.length) % fs.length; pintarV(); };
       const tecla = (e) => { if (e.key === "Escape") cerrar(); else if (e.key === "ArrowRight") mover(1); else if (e.key === "ArrowLeft") mover(-1); };
@@ -2139,7 +2170,7 @@
   function precargarFotos() {
     if (!("caches" in window) || !navigator.onLine) return;
     const urls = [...new Set((I.c.problemas || []).flatMap((p) => fotosDe(p).map((x) => x.url)).filter((u) => /^https:/.test(u)))];
-    caches.open("campoguia-fotos").then((c) => urls.forEach((u) => c.match(u).then((m) => m || fetch(u, { mode: "no-cors" }).then((r) => c.put(u, r)).catch(() => {})))).catch(() => {});
+    caches.open("campoguia-fotos").then((c) => urls.forEach((u) => c.match(u).then((m) => (m && m.type !== "opaque") || fetch(u, { mode: "cors", cache: "reload" }).catch(() => fetch(u, { mode: "no-cors" })).then((r) => (r.ok || r.type === "opaque") && c.put(u, r)).catch(() => {})))).catch(() => {});
   }
 
   const notaPublica = (p) => String(p.nota || "").replace(/\s*Completar:.*$/, "").trim();
