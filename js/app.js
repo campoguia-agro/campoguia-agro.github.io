@@ -4463,6 +4463,16 @@
     const desde = ciclo ? "" : L.sumarDias(hoy(), -365), rs = regs.filter((r) => r.lote_id === l.id && !r.borrado && (!desde || r.fecha >= desde));
     const t = L.resumenCostos(rs).total; return t ? { v: t / ha, per: ciclo ? "por ciclo" : "por año" } : null; }
   // Mis lotes en la Opción 2 (agricultor): un lote a la vez, sus próximas actividades y los últimos 3 registros
+  // ubicación GPS del lote a la mano: abrir en Google Maps o compartir por WhatsApp
+  function bloqueUbicLote(l) {
+    const hay = l.latitud !== null && l.latitud !== undefined && l.latitud !== "" && l.longitud !== null && l.longitud !== undefined && l.longitud !== "";
+    if (!hay) return `<div class="card" style="gap:8px"><b>Ubicación del lote</b><span class="mini">Aún no está guardada.</span><a class="btn sec" href="#/lote/${h(l.id)}?v=editar">${ic.pin || ""}Guardar ubicación</a></div>`;
+    const url = mapaURL(l.latitud, l.longitud), pre = Number(l.precision_m);
+    return `<div class="card" style="flex-direction:row;align-items:center;gap:10px;padding:10px 12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+      <b style="font-size:14px">Ubicación GPS del lote</b><span class="mini">${h([l.sector, l.provincia].filter(Boolean).join(", "))}</span>
+      <span class="mini">${Number(l.latitud).toFixed(5)}, ${Number(l.longitud).toFixed(5)}${pre > 0 ? " · precisión ±" + L.fmt(pre, 0) + " m" : ""}</span></div>
+      <a class="op2-chip-btn" style="white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;min-height:38px" target="_blank" rel="noopener" href="${h(url)}">Cómo llegar</a></div>`;
+  }
   function vLotesOp2() {
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
     const uno = lotes.find((x) => String(x.id) === String(ui.loteSel)) || (lotes.length === 1 && ui.loteSel !== "todos" ? lotes[0] : null);
@@ -4486,6 +4496,7 @@
         : `${deslizable(l.id, `<a class="op2-hero" href="#/lote/${h(l.id)}"><span class="ico">${c && ICONO_CULTIVO[c.id] ? ICONO_CULTIVO[c.id] : ic.hoja}</span>
           <div><small>${h(cultLote(l) || "Sin cultivo")}${etLote(l) ? " · " + h(etLote(l)) : ""}${edadCultivo(l) ? " · " + edadCultivo(l) : ""}</small><span><b>${l.hectareas ? L.fmt(Number(l.hectareas)) : "—"}</b>hectáreas</span><span><b>${dinero(costo)}</b>invertido</span>${Number(l.plantas) > 0 ? `<span><b>${L.fmt(Number(l.plantas), 0)}</b>plantas</span>` : ""}</div></a>`)}
         <span class="desl-pista">Desliza el lote a la izquierda para eliminarlo</span>`}
+        ${todos ? "" : bloqueUbicLote(l)}
         ${alL.map((a) => `<div class="op2-alerta ${a.tipo === "carencia" ? "rojo" : ""}"><b>${a.tipo === "carencia" ? "En carencia" : "Recordatorio"}${todos ? " · " + h(a.lote) : ""}</b><span>${a.tipo === "carencia" ? "No cosechar hasta el " + fechaCorta(a.fecha) : h(a.actividad) + " " + (a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada")}</span></div>`).join("")}
         ${!todos ? `<div class="ag-grid">${c ? tileAg("#/cultivo/" + h(c.id), Iconos.manual, "Manual del cultivo", "") : ""}${tileAg("#/lote/" + h(l.id) + "?v=editar", Iconos.finca, "Editar lote", "")}</div>
         <div class="card clima" id="climaBox"></div>
