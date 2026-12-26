@@ -4800,12 +4800,14 @@
         const editar = cos ? "#/cosecha?editar=" : "#/registrar?editar=";
         return `<details class="card reg-ag"><summary><span class="ico">${Iconos.actividad(r0.actividad)}</span><span class="tx"><b>${h(cos ? "Cosecha" : r0.actividad)}</b><small>${h([fechaCorta(r0.fecha), cos ? cant : prods.join(" + ")].filter(Boolean).join(" · "))}</small></span><b class="val${cos ? " mas" : ""}">${monto}</b></summary>
           <div class="det">${datos.map((t) => `<span>${h(t)}</span>`).join("")}
-          <div class="fila" style="justify-content:flex-end;gap:8px"><a class="btn sec chico" href="${editar}${encodeURIComponent(r0.id)}">Editar</a>${rs.length > 1 ? `<button class="btn peligro chico" data-delg="${h(rs.map((r) => r.id).join(","))}">Eliminar</button>` : `<button class="btn peligro chico" data-del="${h(r0.id)}">Eliminar</button>`}</div></div></details>`;
+          <div class="fila" style="justify-content:flex-end;gap:8px">${cos && esTecnico() ? "" : `<a class="btn sec chico" href="${editar}${encodeURIComponent(r0.id)}">Editar</a>`}${rs.length > 1 ? `<button class="btn peligro chico" data-delg="${h(rs.map((r) => r.id).join(","))}">Eliminar</button>` : `<button class="btn peligro chico" data-del="${h(r0.id)}">Eliminar</button>`}</div></div></details>`;
       };
       const meses = new Map(); grupos.forEach((rs) => { const m = String(rs[0].fecha).slice(0, 7); if (!meses.has(m)) meses.set(m, []); meses.get(m).push(rs); });
       const lista = Array.from(meses.keys()).sort().reverse().map((m) => { const gs = meses.get(m), t = suma(gs.flat());
         return `<div class="reg-mes"><span>${h(mesTxt(m))}</span><span>${t ? dinero(t) : ""}</span></div>${gs.slice().sort((x, y) => String(y[0].fecha).localeCompare(String(x[0].fecha))).map(linea).join("")}`; }).join("");
-      return `<section class="card" style="gap:8px">
+      const ult = [["Fumigación", "fumigacion"], ["Fertilización", "fertilizacion"], ["Labores", "labor"]].map(([t, gr]) => { const f0 = todosLote.filter((r) => g(r) === gr).map((r) => r.fecha).sort().pop(), d = f0 ? L.diasEntre(f0, hoy()) : null;
+        return `<div><small>${t}</small><b>${f0 ? fechaCorta(f0) : "—"}</b><small>${f0 ? (d <= 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días") : "sin registros"}</small></div>`; }).join("");
+      return `${!propioL ? `<section class="card" style="gap:6px"><span class="etq">Últimas aplicaciones</span><div class="reg-tot">${ult}</div></section>` : `<section class="card" style="gap:8px">
           <div class="reg-tot"><div><small>Invertido</small><b>${dinero(rc.total)}</b></div><div><small>Vendido</small><b>${dinero(cu.ingreso)}</b></div><div><small>${cu.ganancia >= 0 ? "Ganancia" : "Pérdida"}</small><b style="color:${cu.ganancia >= 0 ? "var(--verde)" : "var(--rojo)"}">${dinero(Math.abs(cu.ganancia))}</b></div></div>
           <details class="reg-det"><summary>Ver detalle de costos</summary><div class="det">
             <span>${h(["Insumos: " + dinero(rc.insumos), "Mano de obra: " + dinero(rc.mano_obra), ha && ha !== 1 && rc.total ? dinero(rc.total / ha) + " por ha" : ""].filter(Boolean).join(" · "))}</span>
@@ -4813,17 +4815,20 @@
             ${acts.map(([k, v], i) => `<div class="fila"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${colores[i % colores.length]}"></span>${h(k)}</span><b>${dinero(v.costo)}</b></div>`).join("")}
             ${cargasDe(todos) ? `<span>Total aplicado: <b>${h(cargasDe(todos))}</b></span>` : ""}
             ${cu.costoUnidad !== null ? `<span>Te cuesta producir 1 ${h(cu.unidad)}: <b>${dinero(cu.costoUnidad)}</b>${cu.precioUnidad !== null ? " · lo vendes a " + dinero(cu.precioUnidad) : ""}</span>` : ""}
-            <a class="mini" href="#/cuentas">Ver cuentas</a></div></details></section>
+            <a class="mini" href="#/cuentas">Ver cuentas</a></div></details></section>`}
         <div class="grid2 reg-filtros"><select id="fPer" aria-label="Periodo"><option value="">Todo el periodo</option><option value="f" ${porFechas ? "selected" : ""}>${h(periodo || "Elegir fechas")}</option></select>
-          <select id="fTipo" aria-label="Tipo de actividad">${FILTROS_LOTE.map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></div>
+          <select id="fTipo" aria-label="Tipo de actividad">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></div>
         ${porFechas ? `<div class="grid2"><label class="campo">Desde<input type="date" id="fDesde" value="${h(desde)}" max="${hoy()}"></label><label class="campo">Hasta<input type="date" id="fHasta" value="${h(hasta)}" max="${hoy()}"></label></div>` : ""}
         ${lista || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}
-        <a class="btn sec" href="#/cosecha?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar cosecha o venta</a>
+        ${propioL ? `<a class="btn sec" href="#/cosecha?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar cosecha o venta</a>` : ""}
+        ${esTecnico() ? cajaVisitasLote(l) : ""}
         <button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button>`;
     };
-    const esAg = !esTecnico() && op2Ag();
+    const esAg = op2Ag() || (esTecnico() && op2Tec());
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", plantasLote(l), et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
-      <main class="cont">${tabsLote(l, "reg")}${op2Ag() ? `<a class="btn op2-grande" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a>` : ""}${esTecnico() ? `<div class="card" style="gap:8px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
+      <main class="cont">${tabsLote(l, "reg")}${op2Ag() ? `<a class="btn op2-grande" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a>` : ""}${esTecnico() && esAg ? `${agrLote(l) && !propioL ? `<div class="card" style="gap:8px"><div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${h(l.agricultor_telefono || "Agricultor del lote")}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div></div>` : ""}
+        <div class="grid2"><a class="btn" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a><button type="button" class="btn sec" data-recetar="${h(l.id)}">${ic.mezcla}Recetar</button></div>` : ""}
+        ${esTecnico() && !esAg ? `<div class="card" style="gap:8px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
           <span class="mini">Lo que hace el agricultor en este lote queda guardado aquí como base de datos e historial de aplicaciones.</span>
           <a class="btn" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad del agricultor</a>
           <span class="mini" style="text-align:center">Fumigación, abono, labor o cosecha</span>
@@ -4833,7 +4838,7 @@
             const f0 = rs[0].fecha, nom = [...new Set(rs.filter((r) => r.fecha === f0).map((r) => r.producto_nombre).filter(Boolean))].slice(0, 3).join(" + ");
             return `<div class="fila" style="padding:6px 0;border-top:1px solid var(--borde)"><span><b>${tit}</b><br><span class="mini">${h(nom || "—")}</span></span><span style="text-align:right"><b>${fechaCorta(f0)}</b><br><span class="mini">${dias(f0)}</span></span></div>`; };
           return `<section class="card" style="gap:0"><span class="etq" style="margin-bottom:4px">Últimas aplicaciones</span>${fila("Fumigación", "fumigacion")}${fila("Fertilización", "fertilizacion")}${fila("Labores", "labor")}</section>`; })()}
-        ${cajaVisitasLote(l)}
+        ${esAg ? "" : cajaVisitasLote(l)}
         <div class="etq" style="margin-top:4px">Historial completo</div>` : ""}
         ${esAg ? htmlLoteAg() : `<label class="campo">Periodo<select id="fPer"><option value="">Todo</option><option value="f" ${porFechas ? "selected" : ""}>Elegir fechas</option></select></label>
         ${porFechas ? `<div class="grid2"><label class="campo">Desde<input type="date" id="fDesde" value="${h(desde)}" max="${hoy()}"></label><label class="campo">Hasta<input type="date" id="fHasta" value="${h(hasta)}" max="${hoy()}"></label></div>` : ""}
