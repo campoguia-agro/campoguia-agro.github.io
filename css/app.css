@@ -952,3 +952,6 @@ details.reg-ag{padding:10px 12px}.reg-ag>summary{display:flex;align-items:center
 .estilo-ag .ag-grid.tres b{font-size:14px}
 .estilo-ag .ag-plata small,.estilo-ag .ag-dato small{font-size:14px}
 .nav-ag a{font-size:13px}
+.vacio>b,.vacio>span{display:block;margin-bottom:6px}
+.pide-tq{gap:8px;border:2px solid #d99a2b;background:#fff8ec}
+.op2-total small{font-weight:400;opacity:.85}
