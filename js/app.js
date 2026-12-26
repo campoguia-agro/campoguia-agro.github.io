@@ -5032,11 +5032,18 @@
   }
   const esNuevo = (x, fert) => { const n = String(x.producto_nombre || "").trim(); return !!n && !porNombre(n) && !(fert ? fertOtros() : otrasMarcas()).some((o) => sinTilde(o.nombre) === sinTilde(n) && (fert || o.ingrediente_activo)); };
   const sinEnvase = (x) => { const n = String(x.producto_nombre || "").trim(); return !!n && !porNombre(n) && !(otroReg(n) || {}).contenido; };
+  // envases más convenientes de la lista de precios, igual que en Calcular dosis
+  function compraDe(x) {
+    const p = P(x.producto_id) || porNombre(x.producto_nombre);
+    return p ? L.compraOptima(numTxt(x.total), p.modo_aplicacion === "tanque" ? p.unidad || "cc" : "g", p.presentaciones) : null;
+  }
   function costoAuto(x) {
+    const c = compraDe(x); if (c) return c.costo.toFixed(2);
     const e = envaseDe(x), r = e && L.envasesCompletos(numTxt(x.total), e.contenido, e.pvp);
     return r && r.costo !== null ? r.costo.toFixed(2) : "";
   }
   function textoEnvases(x) {
+    const c = compraDe(x); if (c) { const p = P(x.producto_id) || porNombre(x.producto_nombre); return `${c.texto} · usas ${L.cantidad(numTxt(x.total), p.modo_aplicacion === "tanque" ? p.unidad || "cc" : "g")}`; }
     const e = envaseDe(x), r = e && L.envasesCompletos(numTxt(x.total), e.contenido, e.pvp); if (!r) return "";
     const g = e.unidad === "g", nom = g ? (r.envases === 1 ? "funda" : "fundas") : r.envases === 1 ? "envase" : "envases";
     return `${r.envases} ${nom} de ${L.cantidad(e.contenido, e.unidad)} · usas ${L.cantidad(numTxt(x.total), e.unidad)}`;
