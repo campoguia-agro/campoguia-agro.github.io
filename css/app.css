@@ -970,3 +970,5 @@ details.reg-ag{padding:10px 12px}.reg-ag>summary{display:flex;align-items:center
 .app.estilo-op2 .f2-etapa button{background:#fff;border:1px solid var(--borde);color:var(--texto)}
 .app.estilo-op2 .f2-etapa small{color:var(--suave)}
 .app.estilo-op2 .f2-chip{border-color:var(--borde);background:#fff;color:var(--texto)}
+.rep-det .mini{display:block;margin-top:6px}
+.app.estilo-op2 .barra .t{flex:1;text-align:left}

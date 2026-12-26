@@ -2929,6 +2929,7 @@
           <div class="f2-acciones"><button class="btn" id="aMez" ${visibles.length ? "" : "disabled"}>${esTecnico() ? "Enviar a la receta" : "Agregar a mi mezcla"}</button>
             <button class="btn sec f2-ico" id="reg" aria-label="Registrar fertilización" title="Registrar fertilización">${ic.editar}</button>
             ${I.req[et.id] && res.lista.length ? `<button class="btn sec f2-ico" id="pdfMezcla" aria-label="Descargar PDF de la mezcla" title="Descargar PDF">${ic.descarga}</button>` : ""}</div>
+          <a class="btn sec" href="#/fertilizacion/${h(c.id)}">Ver plan de fertilización del cultivo</a>
         </main>`, "calcular");
     } else if (op2Ag() && !calc && tipoSel === "suelo" && et && res && res.lista.length) {
       pintar(`${barra("Plan de fertilización", c.nombre + " · " + et.nombre, "#/cultivo/" + c.id)}
@@ -2953,6 +2954,7 @@
     pintar(`${calc ? barra("Mezclas de fertilizantes", c.nombre + (et ? " · " + et.nombre : ""), "#/") : barra("Plan de fertilización", c.nombre + (et ? " · " + et.nombre : ""), "#/cultivo/" + c.id)}
       <main class="cont">
         ${calc ? segCalc("fert") + datosHTML : ""}
+        ${!calc && esTecnico() ? `<a class="btn sec" href="#/calcfert/${h(c.id)}">Calcular mi mezcla de fertilizantes</a>` : ""}
         <div class="chips" role="group" aria-label="Etapa" ${calc ? "hidden" : ""}>${etapas.map((e) => `<button class="chip ${et && e.id === et.id ? "sel" : ""}" data-e="${e.id}">${h(e.nombre)}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["foliar", "Foliar"], ["enmienda", "Enmiendas"]].filter(([k]) => !(k === "foliar" && simOn())).map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
         ${tipoSel === "suelo" && !calc && et && propositoDe(c.id, et.nombre) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">¿QUÉ BUSCAMOS EN LA MEZCLA?</span><div>${h(propositoDe(c.id, et.nombre))}</div></div>` : ""}
@@ -3368,7 +3370,7 @@
         ${r.avisos.filter((a) => !(generico && /no tiene dosis cargada/.test(a))).map((a) => `<div class="aviso ambar">${ic.alerta}<div>${h(a)}</div></div>`).join("")}
 `;
     if (op2Ag()) pintar(htmlCalcOp2({ costoEquipo, equiposTxt, p, d, r, cc, n, generico, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos }), "calcular");
-    else pintar(`${barra(esTecnico() ? "Calcular dosis" : "Calcular para mi finca", p.nombre, "#/")}
+    else pintar(`${barra(esTecnico() ? "Calcular dosis" : "Calcular para mi finca", generico ? "Sin producto elegido" : p.nombre, "#/")}
       <main class="cont">
         ${segCalc("dosis")}
         ${secOp(1, "Producto")}
@@ -3379,7 +3381,7 @@
           ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
           ${cajaMecanismo(p)}${esTecR ? cajaControla(p) : ""}${cajaPropsIA(p)}</div>${esTecR ? "" : cajaQueEs(p)}`}
         ${bloqueDosis}
-        ${finOp()}${secOp(2, "Tu dosis de " + p.nombre + " por:")}
+        ${finOp()}${secOp(2, generico ? "Tu dosis por:" : "Tu dosis de " + p.nombre + " por:")}
         ${bloqueDatos}
         ${finOp()}
         ${res ? `<section class="resultado" aria-live="polite"><div class="etq">Resultado <span class="res-en">${h(cc.modo === "plantas" ? `en ${L.fmt(n(cc.pl) || 0, 0)} plantas` : enM2 ? `en ${L.fmt(m2v || 0, 0)} m²` : `en ${L.fmt(haCalc || 0, 4)} ${haCalc === 1 ? "hectárea" : "hectáreas"}`)}</span></div>${res}${compra}</section>` : ""}
