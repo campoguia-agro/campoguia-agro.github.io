@@ -447,6 +447,7 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .op2-num.lab{background:var(--azul-claro);color:var(--azul)}
 .op2-dosis{font-size:16px;white-space:nowrap;text-align:right}
 .op2-item .icono-btn{width:36px;height:36px;border-radius:18px}
+.op2-item{flex-wrap:wrap}.op2-para{flex-basis:100%;border-top:1px solid var(--borde);padding-top:6px}.op2-para summary{font-size:14px;font-weight:700;color:var(--verde,#1f5c3c);cursor:pointer;min-height:28px}.op2-para .que-es{margin-top:6px;font-size:14px}
 .op2-nota{text-align:right}
 .op2-agregar{border:2px dashed var(--borde-2);border-radius:20px;padding:0 14px}
 .op2-agregar>summary{min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--verde);cursor:pointer;list-style:none}

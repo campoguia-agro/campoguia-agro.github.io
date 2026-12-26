@@ -3135,6 +3135,7 @@
     const area = cc.modo === "plantas" ? `${L.fmt(n(cc.pl) || 0, 0)} plantas` : enM2 ? `${L.fmt(m2v || 0, 0)} m²` : `${L.fmt(haCalc || 0, 4)} ha`;
     return `<header class="op2-cab"><h1>Calcular dosis</h1></header><main class="cont op2-cont">${pasosOp2(["Producto", "Mis datos", "Resultado"], g ? 3 : 2)}
       <div class="op2-prod"><span class="pill verde">${h(p.nombre)}</span><span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span><button type="button" class="op2-chip-btn" id="op2Cambiar">Cambiar</button></div>
+      ${cajaQueEs(p) ? `<details class="op2-det"><summary>¿Para qué sirve?</summary>${cajaQueEs(p)}</details>` : ""}
       ${g ? `<section class="op2-resultado" aria-live="polite"><b>${h(g.n)}</b><span>${h(g.t)}</span>${g.s ? `<small>Para ${h(area)}: ${h(g.s)}</small>` : ""}</section>` : ""}
       ${d.modo === "tanque" ? `<div class="op2-seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">Tanque ${TANQUE()} L</button></div>` : ""}
       <details class="op2-det op2-datos" ${g ? "" : "open"}><summary>Mis datos · ${h(area)}</summary>${bloqueDosis}${bloqueDatos}</details>
@@ -3142,7 +3143,6 @@
       <button class="btn op2-grande" id="mez" ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : "hidden"}>${ic.mas}Agregar a mi receta</button>
       ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : `<a class="btn op2-grande" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}
       <button class="btn sec" id="reg">Anotar en mi lote</button>
-      ${cajaQueEs(p) ? `<details class="op2-det"><summary>¿Para qué sirve?</summary>${cajaQueEs(p)}</details>` : ""}
       ${avisoSeguridad()}
       ${g ? `<a class="enlace" style="text-align:center" target="_blank" rel="noopener" href="${h(waLink(msgAsesor()))}">Verificar con mi asesor</a>` : ""}
       <button type="button" class="enlace op1-vaciar" id="vaciarCalc">Vaciar datos</button>
@@ -3882,7 +3882,7 @@
         ${bloqueMisDatos}
         ${items.length ? `<div class="op2-lista">${items.map((x, i) => { const p = PR(x.producto_id), suelo = esSuelo(x), c = compra[idx(x)];
           return `<div class="op2-item"><span class="op2-num ${suelo ? "suelo" : "fum"}">${i + 1}</span><div class="tx"><b>${h(p.nombre)}</b><span>${h(paraDe(x))}</span></div>
-            <b class="op2-dosis">${h(suelo ? (c && c.texto ? c.texto : fmtD(x)) : fmtD(x))}</b>${quitar(x)}</div>`; }).join("")}</div>
+            <b class="op2-dosis">${h(suelo ? (c && c.texto ? c.texto : fmtD(x)) : fmtD(x))}</b>${quitar(x)}${!esTecnico() && cajaQueEs(p) ? `<details class="op2-para"><summary>¿Para qué sirve?</summary>${cajaQueEs(p)}</details>` : ""}</div>`; }).join("")}</div>
           <span class="mini op2-nota">${hayTanque ? `Dosis por ${h(volTxt())}` : ""}${hayTanque && haySuelo ? " · " : ""}${haySuelo ? `Al suelo: total para ${L.fmt(haSuelo, 2)} ha` : ""}</span>` : `<div class="vacio">${esTecnico() ? "Tu receta está vacía." : "Mi mezcla está vacía."} Agrega los productos que vas a usar.</div>`}
         ${alertaMez}
         <details class="op2-agregar" ${items.length && !ui.op2Add ? "" : "open"}><summary>${ic.mas}Agregar producto</summary>
