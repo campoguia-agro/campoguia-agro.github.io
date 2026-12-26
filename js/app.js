@@ -3880,11 +3880,11 @@
       return `<header class="op2-cab"><h1>${esTecnico() ? "Mi receta" : "Mi mezcla"}</h1>${m.length ? `<button type="button" class="op2-chip-btn" id="vaciar">Vaciar</button>` : ""}</header>
       <main class="cont op2-cont">
         ${bloqueMisDatos}
-        ${alertaMez}
         ${items.length ? `<div class="op2-lista">${items.map((x, i) => { const p = PR(x.producto_id), suelo = esSuelo(x), c = compra[idx(x)];
           return `<div class="op2-item"><span class="op2-num ${suelo ? "suelo" : "fum"}">${i + 1}</span><div class="tx"><b>${h(p.nombre)}</b><span>${h(paraDe(x))}</span></div>
             <b class="op2-dosis">${h(suelo ? (c && c.texto ? c.texto : fmtD(x)) : fmtD(x))}</b>${quitar(x)}</div>`; }).join("")}</div>
           <span class="mini op2-nota">${hayTanque ? `Dosis por ${h(volTxt())}` : ""}${hayTanque && haySuelo ? " · " : ""}${haySuelo ? `Al suelo: total para ${L.fmt(haSuelo, 2)} ha` : ""}</span>` : `<div class="vacio">${esTecnico() ? "Tu receta está vacía." : "Mi mezcla está vacía."} Agrega los productos que vas a usar.</div>`}
+        ${alertaMez}
         <details class="op2-agregar" ${items.length && !ui.op2Add ? "" : "open"}><summary>${ic.mas}Agregar producto</summary>
           ${cajaBuscaProd("Para fumigar", "P", "Producto, plaga o enfermedad…")}${bloqueNuevo("agro")}
           ${cajaBuscaProd("Al suelo", "F", "Fertilizante o fórmula…")}${bloqueNuevo("fert")}</details>
