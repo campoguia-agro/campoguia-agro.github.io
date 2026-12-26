@@ -3126,10 +3126,13 @@
       <a href="#/calcfert/${h(ui.cultivo || "")}" class="op-card ${sel === "fert" ? "sel" : ""}" ${sel === "fert" ? 'aria-current="page"' : ""}>${ic.hoja || ic.calc}<b>Mezclas de fertilizantes</b><span>Sacos, g por planta y costo</span></a></div>` : "");
   // litros de agua por ha: el del cultivo (admin) o el valor general
   const lhaCultivo = (cid) => { const c = cultivo(cid); return (c && Number(c.litros_agua_ha)) || Number(aj("litros_agua_ha", 400)) || 400; };
+  // la cantidad de equipos se dice siempre en tanques de 200 L, aunque la dosis se calcule por bomba
+  const nTanques = (litros) => { const x = litros / TANQUE(); return x < 0.5 ? { v: x, t: L.fmt(x, 2) } : { v: L.redondearEquipos(x), t: L.textoEquipos(L.redondearEquipos(x)) }; };
+  const tanquesTxt = (litros) => { const t = nTanques(litros); return `${t.t} ${t.v > 1 ? "tanques" : "tanque"} de ${L.fmt(TANQUE())} L`; };
   // Dosis en la Opción 2 (agricultor): producto elegido, resultado grande, equipo en un toque y «Mis datos» plegados
   function htmlCalcOp2(o) {
     const { p, d, r, cc, n, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos, compra } = o;
-    const g = r.tipo === "tanque" && r.porBomba !== undefined ? { n: L.cantidad(r.porBomba, r.unidad), t: "en cada " + equipoTxt(false), s: r.bombas ? `${L.textoEquipos(r.bombas)} ${r.bombas === 1 ? equipoTxt(false) : equipoTxt(true).toLowerCase()} · ${L.cantidad(r.total, r.unidad)} en total` : "" }
+    const g = r.tipo === "tanque" && r.porBomba !== undefined ? { n: L.cantidad(r.porBomba, r.unidad), t: "en cada " + equipoTxt(false), s: r.bombas ? `${tanquesTxt(r.litrosAgua)} · ${L.cantidad(r.total, r.unidad)} en total` : "" }
       : r.gPorPlanta ? { n: L.fmt(r.gPorPlanta, 0) + " g", t: "por planta", s: r.kgTotal !== undefined ? L.fmt(r.kgTotal, 1) + " kg en total" : "" }
       : r.kgTotal !== undefined ? { n: r.textoFraccion || (r.sacos50 + " sacos"), t: "para " + (cc.modo === "plantas" ? L.fmt(n(cc.pl) || 0, 0) + " plantas" : supTxt), s: L.fmt(r.kgTotal, 1) + " kg en total" } : null;
     const area = cc.modo === "plantas" ? `${L.fmt(n(cc.pl) || 0, 0)} plantas` : enM2 ? `${L.fmt(m2v || 0, 0)} m²` : `${L.fmt(haCalc || 0, 4)} ha`;
@@ -3238,7 +3241,7 @@
     const costoAplic = costoEquipo !== null && r.bombas ? Math.round(r.bombas * r.porBomba * pu * 100) / 100 : null;
     const msgAsesor = () => {
       const area = cc.modo === "ha" ? supTxt : `${cc.pl || ""} plantas`;
-      if (r.tipo === "tanque" && r.total !== undefined) return `Hola, quiero verificar esta dosis de ${p.nombre}: ${L.cantidad(r.porBomba, r.unidad)} por ${equipoTxt(false)}${esTanque && dhaElegida !== null ? ` (${L.cantidad(dhaElegida, p.unidad)} por ha)` : ""}, para ${area}. En total ${L.cantidad(r.total, r.unidad)} en ${L.textoEquipos(r.bombas)} ${((t) => t.charAt(0).toLowerCase() + t.slice(1))(equipoTxt(r.bombas !== 1))}. ¿Está bien?`;
+      if (r.tipo === "tanque" && r.total !== undefined) return `Hola, quiero verificar esta dosis de ${p.nombre}: ${L.cantidad(r.porBomba, r.unidad)} por ${equipoTxt(false)}${esTanque && dhaElegida !== null ? ` (${L.cantidad(dhaElegida, p.unidad)} por ha)` : ""}, para ${area}. En total ${L.cantidad(r.total, r.unidad)} en ${tanquesTxt(r.litrosAgua)}. ¿Está bien?`;
       if (r.kgTotal !== undefined) return `Hola, quiero verificar esta dosis de ${p.nombre} para ${area}: ${L.fmt(r.kgTotal, 1)} kg en total${r.gPorPlanta ? ` (${L.fmt(r.gPorPlanta, 0)} g por planta)` : ""}. ¿Está bien?`;
       return `Hola, quiero verificar la dosis de ${p.nombre} para mi cultivo.`;
     };
@@ -3246,7 +3249,7 @@
     if (r.tipo === "tanque" && r.total !== undefined) {
       res = `<div class="grid2"><div><div class="n">${L.fmt(r.litrosAgua, r.litrosAgua < 100 ? 1 : 0)} L</div><small>Agua total a aplicar</small></div>
         <div><div class="n">${h(L.cantidad(r.total, r.unidad))}</div><small>Producto requerido total</small></div>
-        <div><div class="n">${L.textoEquipos(r.bombas)}</div><small>${equipoTxt(true)}${Math.abs(r.equiposExactos - r.bombas) > 0.005 ? ` <span style="opacity:.8">(${L.fmt(r.equiposExactos, 2)} exactos)</span>` : ""}</small></div>
+        <div><div class="n">${nTanques(r.litrosAgua).t}</div><small>Tanques de ${L.fmt(TANQUE())} L${Math.abs(r.litrosAgua / TANQUE() - nTanques(r.litrosAgua).v) > 0.005 ? ` <span style="opacity:.8">(${L.fmt(r.litrosAgua / TANQUE(), 2)} exactos)</span>` : ""}</small></div>
         <div><div class="n">${h(L.cantidad(r.porBomba, r.unidad))}</div><small>Dosis por ${equipoTxt(false)}</small></div></div>`;
     } else if (r.kgTotal !== undefined) {
       res = `<div class="grid2"><div><div class="n">${L.fmt(r.kgTotal, 1)} kg</div><small>Producto requerido total</small></div>
