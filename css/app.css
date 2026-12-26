@@ -955,3 +955,4 @@ details.reg-ag{padding:10px 12px}.reg-ag>summary{display:flex;align-items:center
 .vacio>b,.vacio>span{display:block;margin-bottom:6px}
 .pide-tq{gap:8px;border:2px solid #d99a2b;background:#fff8ec}
 .op2-total small{font-weight:400;opacity:.85}
+.op2-num.propio{background:#eef5ee}.op2-num.propio svg{width:26px;height:26px}
