@@ -5227,7 +5227,7 @@
     else if (p.rol_solicitado === "tecnico") cuerpo = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Pediste cambiar a <b>Técnico agrícola</b>${fecha ? " el " + h(fecha) : ""}${p.institucion ? " (" + h(p.institucion) + ")" : ""}. El administrador lo aprueba en un plazo de 24 horas; mientras tanto tienes acceso como agricultor.</div></div>
       <button class="btn sec chico" data-rol="cancelar">Cancelar solicitud</button>`;
     else cuerpo = `<p class="mini" style="margin:0">Si eres técnico agrícola puedes pedir el cambio. El administrador lo revisa y lo aprueba en un plazo de 24 horas.</p>
-      <button class="btn sec chico" data-rol="tecnico">Solicitar cambio a técnico agrícola</button>`;
+      <button class="btn sec chico" data-rol="tecnico">${D.sesion.perfil.cambio_rol_libre ? "Cambiar a técnico agrícola" : "Solicitar cambio a técnico agrícola"}</button>`;
     return `<section class="card"><div class="fila"><span class="mini">Tipo de cuenta</span><b>${p.rol === "tecnico" ? "Técnico agrícola" : "Agricultor"}</b></div>${cuerpo}</section>`;
   }
   const perfAb = new Set(["datos"]);
@@ -5283,8 +5283,9 @@
     conectarUbicacion(ub);
     $$("[data-rol]").forEach((b) => b.addEventListener("click", async () => {
       const rol = b.dataset.rol;
-      if (rol === "agricultor" && !(await UI.confirmar("Dejarás de ver la información técnica de grupos químicos. Para volver a ser técnico agrícola necesitarás otra aprobación. ¿Cambiar a agricultor?", { ok: "Cambiar a agricultor" }))) return;
-      if (rol === "tecnico") { // la institución es obligatoria para pedir el acceso de técnico
+      const libre = !!D.sesion.perfil.cambio_rol_libre; // cuenta de prueba del administrador: cambia sin avisos ni institución
+      if (!libre && rol === "agricultor" && !(await UI.confirmar("Dejarás de ver la información técnica de grupos químicos. Para volver a ser técnico agrícola necesitarás otra aprobación. ¿Cambiar a agricultor?", { ok: "Cambiar a agricultor" }))) return;
+      if (!libre && rol === "tecnico") { // la institución es obligatoria para pedir el acceso de técnico
         const inst = await UI.pedir("¿A qué institución perteneces?", "Ej. MAG, GAD, empresa, almacén, universidad", "Enviar solicitud");
         if (!inst) return;
         try { await D.actualizarPerfil({ institucion: inst }); } catch (er) { toast(er.codigo === "red" ? "Necesitas internet para enviar la solicitud." : er.message); return; }
