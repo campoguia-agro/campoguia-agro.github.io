@@ -565,7 +565,7 @@
   // recorrido dentro de la app: la flecha regresa a la pantalla donde estaba la persona, aunque sea de otra pestaña
   const pila = []; let porMenu = false;
   const rutaDe = (x) => (!x || x === "#" ? "#/" : x);
-  const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
+  const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || p === "#/mi-planta" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
   const esFormulario = (x) => /^#\/(registrar|cosecha|agendar|visita)\b|[?&]nuevo=1/.test(x);
   // al volver con la flecha, cada pantalla recupera el punto donde estaba
   // cambiar la dirección sin crear pantalla nueva (replaceState) no debe borrar el número de pantalla del historial,
@@ -610,8 +610,22 @@
     if (!cab || cab.querySelector('[aria-label="Volver"]')) return;
     cab.insertAdjacentHTML("afterbegin", cab.matches(".fila") ? `<a class="icono-btn vol" href="#/" aria-label="Volver" style="margin-right:8px">${ic.atras}</a>` : `<a class="op2-redondo vol" href="#/" aria-label="Volver">${ic.atras}</a>`);
   }
+  // al volver con la flecha, la pantalla recupera lo que estaba desplegado, buscado o filtrado
+  const vistaRuta = {}; let rutaPintada = null;
+  const CAMPOS_VISTA = 'input[type="search"], #pcat';
+  const tituloDe = (d) => ((d.querySelector("summary") || {}).textContent || "").trim();
+  const fotoVista = () => ({ abiertos: $$("#app details").map((d, i) => (d.open ? [i, tituloDe(d)] : null)).filter(Boolean), campos: $$("#app " + CAMPOS_VISTA.replace(", ", ", #app ")).map((c) => [c.id, c.value]).filter(([id, v]) => id && v) });
+  function reponerVista(v, ruta) {
+    if (location.hash !== ruta) return;
+    v.campos.forEach(([id, val]) => { const c = document.getElementById(id); if (!c || c.value === val) return; c.value = val; c.dispatchEvent(new Event(c.tagName === "SELECT" ? "change" : "input", { bubbles: true })); });
+    setTimeout(() => { if (location.hash !== ruta) return; const ds = $$("#app details"); v.abiertos.forEach(([i, t]) => { const d = ds[i] && tituloDe(ds[i]) === t ? ds[i] : ds.find((x) => tituloDe(x) === t); if (d) d.open = true; }); window.scrollTo(0, scrollRuta[ruta] || v.y || 0); }, 350);
+  }
   function pintar(html, navSel) {
     const app = $("#app");
+    const cambia = rutaPintada !== location.hash;
+    if (rutaPintada !== null && cambia) vistaRuta[rutaPintada] = Object.assign(fotoVista(), { y: scrollRuta[rutaPintada] || 0 });
+    rutaPintada = location.hash;
+    if (cambia && fueAtras && vistaRuta[location.hash]) { const v = vistaRuta[location.hash], ruta = location.hash; setTimeout(() => reponerVista(v, ruta), 0); }
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
     window.scrollTo(0, mantenerScroll === null ? (fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
     ponerVolver();
@@ -1980,7 +1994,11 @@
   let mp = { paso: 1, cult: null, donde: null, que: [] };
   function vPlanta(q) {
     const N = window.Nutri; if (!N) return vNoEncontrado();
-    if (q && q.ini) { mp = { paso: 1, cult: ui.cultivo || (cultivos()[0] || {}).id, donde: null, que: [] }; }
+    // cada paso tiene su dirección: la flecha atrás regresa al paso anterior y, desde un producto, al resultado
+    if (q && q.ini) { mp = { paso: 1, cult: ui.cultivo || (cultivos()[0] || {}).id, donde: null, que: [] };
+      try { history.replaceState(null, "", "#/mi-planta?paso=1"); const t = pila[pila.length - 1]; if (t && t.h.startsWith("#/mi-planta")) t.h = "#/mi-planta?paso=1"; } catch (er) {} }
+    else if (q && q.paso) mp.paso = Math.min(4, Math.max(1, Number(q.paso) || 1));
+    if (mp.paso > 2 && !mp.donde) mp.paso = 1; // se recargó la app: no quedan respuestas
     if (!mp.cult) mp.cult = ui.cultivo || (cultivos()[0] || {}).id;
     const cid = mp.cult, pit = cid === "pitahaya", c = cultivo(cid) || {}, otro = cid === "otro";
     const po = (id) => N.lista.find((n) => n.id === id);
@@ -2018,9 +2036,9 @@
       }
       cuerpo += `<button type="button" class="btn sec" data-ir="1">Empezar de nuevo</button>`;
     }
-    pintar(`${barra("Mi planta se ve rara", sub, mp.paso === 1 ? "#/ayuda" : "#/ayuda")}<main class="cont op2-cont">${barraPaso(mp.paso)}${cuerpo}${mp.paso > 1 && mp.paso < 4 ? `<button type="button" class="btn sec" data-ir="${mp.paso - 1}">Atrás</button>` : ""}</main>`, "ayuda");
-    const ir = (p) => { mp.paso = p; if (p === 1) { mp.donde = null; mp.que = []; } vPlanta(); window.scrollTo(0, 0); };
-    $$("[data-ir]").forEach((b) => b.addEventListener("click", () => ir(Number(b.dataset.ir))));
+    pintar(`${barra("Mi planta se ve rara", sub, mp.paso === 1 ? "#/ayuda" : "#/ayuda")}<main class="cont op2-cont">${barraPaso(mp.paso)}${cuerpo}${mp.paso > 1 && mp.paso < 4 ? `<button type="button" class="btn sec" data-ir="${mp.paso - 1}" data-atras="1">Atrás</button>` : ""}</main>`, "ayuda");
+    const ir = (p) => { if (p === 1) { mp.donde = null; mp.que = []; } location.hash = "#/mi-planta?paso=" + p; };
+    $$("[data-ir]").forEach((b) => b.addEventListener("click", () => { const p = Number(b.dataset.ir); if (b.dataset.atras) volverAtras("#/mi-planta?paso=" + p); else ir(p); }));
     $$("[data-mc]").forEach((b) => b.addEventListener("click", () => { mp.cult = b.dataset.mc; if (mp.cult !== "otro") { ui.cultivo = mp.cult; guardarUI(); } vPlanta(); }));
     $$("[data-md]").forEach((b) => b.addEventListener("click", () => { mp.donde = b.dataset.md; ir(3); }));
     $$("[data-mq]").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.mq, i = mp.que.indexOf(k); if (i >= 0) mp.que.splice(i, 1); else { if (mp.que.length >= 2) mp.que.shift(); mp.que.push(k); } const y = window.scrollY; vPlanta(); window.scrollTo(0, y); }));
