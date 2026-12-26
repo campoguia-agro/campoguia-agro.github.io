@@ -3797,6 +3797,10 @@
       const alt = L.sugerirCambio(x.b, prodsT, I.c.productos);
       return { nivel: "precaucion", a: x.a.id, b: x.b.id, nota: `Repiten ${x.codigos.join(" y ")} (riesgo de resistencia). ` + (alt.length ? `Sugerencia: cambia ${x.b.nombre} por ${alt.map((p) => p.nombre + " (" + p.grupo + ")").join(" o ")}.` : `Cambia ${x.b.nombre} por un producto de otro grupo.`) };
     }));
+    // agricultor: más de 2 insecticidas o más de 2 fungicidas en el mismo tanque
+    if (!esTecnico()) [["insecticidas", /insectic/i], ["fungicidas", /fungic/i]].forEach(([tipo, re]) => { const g = prodsT.filter((p) => re.test(p.categoria || ""));
+      if (g.length > 2) rev.push({ nivel: "precaucion", a: null, b: null, nota: `Estás mezclando ${g.length} ${tipo} (${g.map((p) => p.nombre).join(", ")}). Usa máximo 2 y consulta a tu técnico.` }); });
+    rev.sort((x, y) => (x.nivel === "incompatible" ? 0 : x.nivel === "precaucion" ? 1 : 2) - (y.nivel === "incompatible" ? 0 : y.nivel === "precaucion" ? 1 : 2));
     const orden = L.ordenMezcla(prodsT);
     const nombre = (id) => (PR(id) || {}).nombre || "";
     const dzDe = (x) => { const v = esSuelo(x) ? x.dosis_ha : x.dosis_tanque; if (v !== null && v !== undefined) return v; const r = L.dosisDe(PR(x.producto_id)).min; return r === null && esSuelo(x) ? L.kgSacoDe(PR(x.producto_id)) / 2 : r; };
