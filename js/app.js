@@ -2539,7 +2539,7 @@
     const per = D.sesion.perfil || {};
     if ((notasFinales || []).length) secciones = secciones.concat([{ titulo: "Recomendaciones", lista: [], notas: notasFinales }]);
     return { marca: NOMBRE, logo: logoPDF(), titulo: titulo + " · " + c.nombre, fecha: new Date().toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }), deAgricultor: true,
-      agricultor: [per.nombres, per.apellidos].filter(Boolean).join(" "), cultivo: c.nombre, equipo: aplicacion, secciones, pie: pieReporte().replace(/^Reporte generado/, "Plan generado") };
+      agricultor: [per.nombres, per.apellidos].filter(Boolean).join(" "), cultivo: c.nombre, equipo: aplicacion, secciones, sinAviso: esTecnico(), pie: pieReporte().replace(/^Reporte generado/, "Plan generado") };
   }
   function bajarPlanPDF(d, nombre) {
     try { Receta.descargar(d, nombre.replace(/[^\w-]+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".pdf"); toast("PDF descargado en tu teléfono (carpeta Descargas)"); }

@@ -78,7 +78,7 @@
     };
     const texto = (t, tam, peso, c, sangria) => { fuente(peso || "normal", tam || 10); const l = lineas(t, AN - (sangria || 0)); espacio(alto(l.length, tam || 10) + 1); color(c || TEXTO); doc.text(l, M + (sangria || 0), y); y += alto(l.length, tam || 10) + 1.5; };
     // la mezcla que arma el agricultor no es una receta: se avisa antes de la tabla
-    if (d.deAgricultor) { texto("Referencial. No es una receta agronómica: consulte a su técnico.", 9, "italic", SUAVE); y += 2; }
+    if (d.deAgricultor && !d.sinAviso) { texto("Referencial. No es una receta agronómica: consulte a su técnico.", 9, "italic", SUAVE); y += 2; }
     const sub = (t) => { espacio(10); y += 1; fuente("bold", 10.5); color(TEXTO); doc.text(limpio(t), M, y); y += 5; };
     // recuadro destacado (resumen de la fertilización)
     const recuadro = (lineasTxt) => { fuente("normal", 10); const ls = lineasTxt.map((t) => lineas(t, AN - 10)); const h = ls.reduce((a, l) => a + alto(l.length, 10) + 1.5, 0) + 3;
