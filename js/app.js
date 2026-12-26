@@ -624,12 +624,17 @@
     v.campos.forEach(([id, val]) => { const c = document.getElementById(id); if (!c || c.value === val) return; c.value = val; c.dispatchEvent(new Event(c.tagName === "SELECT" ? "change" : "input", { bubbles: true })); });
     setTimeout(() => { if (location.hash !== ruta) return; const ds = $$("#app details"); v.abiertos.forEach(([i, t]) => { const d = ds[i] && tituloDe(ds[i]) === t ? ds[i] : ds.find((x) => tituloDe(x) === t); if (d) d.open = true; }); window.scrollTo(0, scrollRuta[ruta] || v.y || 0); }, 350);
   }
+  // frases pensadas para el agricultor: el técnico las ve dirigidas a él
+  const TEXTOS_TEC = [[" o a tu asesor", ""], ["según tu asesor, el análisis", "según el análisis"], ["Confírmala con tu asesor o con", "Confírmala con"], ["Confírmalo con tu asesor antes", "Confírmalo antes"],
+    ["La dosis y el momento te los da tu asesor, según", "Define la dosis y el momento según"], ["Dosis no cargada: consulta a tu asesor", "Dosis no cargada: revisa la etiqueta"], ["Tu asesor aún no ha cargado", "Aún no hay"], ["Tu asesor puede reemplazarla", "Se puede reemplazar"],
+    [", consúltalo con tu asesor.", "."], [" Consulta con tu asesor para rotar.", ""]];
   function pintar(html, navSel) {
     const app = $("#app");
     const cambia = rutaPintada !== location.hash;
     if (rutaPintada !== null && cambia) vistaRuta[rutaPintada] = Object.assign(fotoVista(), { y: scrollRuta[rutaPintada] || 0 });
     rutaPintada = location.hash;
     if (cambia && fueAtras && vistaRuta[location.hash]) { const v = vistaRuta[location.hash], ruta = location.hash; setTimeout(() => reponerVista(v, ruta), 0); }
+    if (esTecnico()) TEXTOS_TEC.forEach(([de, a]) => { if (html.includes(de)) html = html.split(de).join(a); });
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}${op2Ag() ? " estilo-ag" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
     window.scrollTo(0, mantenerScroll === null ? (fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
     ponerVolver();
@@ -1091,13 +1096,13 @@
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <main class="cont op2-cont">
         <div class="tc-stats">${statTec("#/agenda", IC.hoy, hoyV.length, "visitas hoy")}${statTec("#/agenda", IC.plaga, atr.length, atr.length === 1 ? "atrasada" : "atrasadas", atr.length ? "al" : "")}${statTec("#/emitidas", IC.fumigar, delMes.length, "recetas del mes")}</div>
-        ${cardClave()}${cardInstalar()}
         <div class="op2-sec"><span>Visitas de hoy y atrasadas</span><a href="#/agenda">Agenda</a></div>
         ${atr.concat(hoyV).slice(0, 6).map(filaV).join("") || `<div class="vacio">Nada pendiente para hoy.</div>`}
         ${seguir.length || olvid.length ? `<div class="op2-sec"><span>Para hacer seguimiento</span></div>` : ""}
         ${seguir.slice(0, 3).map((r) => filaTec("#/emitidas", IC.fumigar, h(nombreReceta(r)), "Receta del " + h(fechaCorta(String(r.creado).slice(0, 10))) + " · ¿la aplicó?")).join("")}
         ${olvid.length ? filaTec("#/agricultores?f=sin", IC.problema, olvid.length + (olvid.length === 1 ? " agricultor sin visita" : " agricultores sin visita"), "Hace más de 30 días y sin agendar") : ""}
-        <div class="ag-grid">${tileAg("#/agricultores", IC.finca, "Agricultores", ags.length + " en seguimiento")}${tileAg("#/agenda", IC.hoy, "Agendar visita", "Semana y mes")}${tileAg("#/receta", IC.fumigar, "Nueva receta", "De la app o propia", "dest")}${tileAg("#/consultas", IC.problema, "Consultas", "I.A., FRAC, IRAC")}</div>
+        <a class="btn op2-grande" href="#/receta">${ic.mezcla}Nueva receta</a>
+        ${cardClave()}${cardInstalar()}
       </main>`, "inicio");
     conectarMenu(); traerRecetas({ hash: location.hash, fn: vInicioOp2Tec });
   }
@@ -1499,6 +1504,7 @@
       $("#grLista").innerHTML = lista.map(({ f, x }, i) => tarjetaGrupo(f, x, { usos, mov: est.mov, filtro: filtroDe(f, x), global, num: !global && (orden.length || ordenI.length) && pos({ f, x }) < 999 ? i + 1 : 0 })).join("")
         || `<div class="vacio">${t ? "Ningún grupo coincide con lo que escribiste." : "Ningún grupo coincide. Cambia los filtros."}</div>`;
       $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
+      const gl = $("#grLista"); paginar(gl, [...gl.children].filter((x) => x.classList.contains("gr-item")), t ? 999 : ui.grLim || 12, () => { ui.grLim = (ui.grLim || 12) + 12; dibujar(); });
     };
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vGrupos(); window.scrollTo(0, y); };
     $$("[data-fam]").forEach((b) => b.addEventListener("click", () => re({ fam: b.dataset.fam, uso: "", mov: "", mov2: "", txt: "" })));
@@ -2519,6 +2525,19 @@
     let t; c.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(marcar, 60); }, { passive: true });
     botones.forEach((b) => b.addEventListener("click", () => { const s = slides[Number(b.dataset.ir)]; c.scrollTo({ left: s.offsetLeft - (c.clientWidth - s.offsetWidth) / 2, behavior: "smooth" }); }));
   }
+  // texto largo del manual separado en apartados, viñetas y nota
+  function textoOrdenado(t) {
+    const partes = String(t).split(/(?=(?:MANEJO|CONTROL|SÍNTOMAS|MONITOREO|DAÑO)\b[A-ZÁÉÍÓÚÑ ]*:)|\s(?=•)|\s(?=Nota:)/).map((x) => x.trim()).filter(Boolean);
+    let html = `<h3>Daño y características</h3>`, ul = false;
+    const cierra = () => { if (ul) { html += "</ul>"; ul = false; } };
+    partes.forEach((x) => {
+      const tit = x.match(/^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{3,}):\s*(.*)$/s);
+      if (/^•/.test(x)) { if (!ul) { html += "<ul>"; ul = true; } html += `<li>${h(x.replace(/^•\s*/, ""))}</li>`; }
+      else if (tit) { cierra(); html += `<h3>${h(tit[1].charAt(0) + tit[1].slice(1).toLowerCase())}</h3>` + (tit[2] ? `<p>${h(tit[2])}</p>` : ""); }
+      else { cierra(); html += `<p${/^Nota:/.test(x) ? ' class="mini"' : ""}>${h(x)}</p>`; }
+    });
+    cierra(); return `<div class="card texto-orden">${html}</div>`;
+  }
   function vProblema(pid, q) {
     const pr = (I.c.problemas || []).find((x) => String(x.id) === String(pid)); if (!pr) return vNoEncontrado();
     const c = cultivo(pr.cultivo_id), tipo = (TIPOS.find((t) => t[0] === pr.tipo) || [])[1] || "";
@@ -2533,7 +2552,7 @@
     pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
       <main class="cont">
         ${galeria(pr)}
-        ${!pr.descripcion ? "" : op2Ag() && corta(pr.descripcion) !== pr.descripcion ? `<p style="margin:0;font-size:16px">${h(corta(pr.descripcion))}</p><details class="op2-det"><summary>Ver más</summary><p style="margin:0 0 10px;font-size:15px;white-space:pre-line">${h(pr.descripcion.replace(/\s•\s/g, "\n• "))}</p></details>` : `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>`}
+        ${!pr.descripcion ? "" : op2Ag() && corta(pr.descripcion) !== pr.descripcion ? `<p style="margin:0;font-size:16px">${h(corta(pr.descripcion))}</p><details class="op2-det"><summary>Ver más</summary><p style="margin:0 0 10px;font-size:15px;white-space:pre-line">${h(pr.descripcion.replace(/\s•\s/g, "\n• "))}</p></details>` : esTecnico() && pr.descripcion.length > 220 ? textoOrdenado(pr.descripcion) : `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>`}
         ${op2Ag() && fichaClase(pr) ? `<details class="op2-det"><summary>${pr.tipo === "plaga" ? "Cómo se alimenta" : "Qué es"}</summary>${fichaClase(pr)}</details>` : fichaClase(pr)}
         ${segVol()}
         ${recs.length ? carruselRecs(recs) : `<div class="vacio">Tu asesor aún no ha cargado recomendaciones para este tema.</div>`}
@@ -2617,6 +2636,14 @@
   // palabras con las que también se encuentra cada clase en el buscador
   const CLS_TXT = { Oomiceto: "oomicetos oomiceto oomycetes pseudohongos", Ascomiceto: "ascomicetos ascomiceto ascomycetes", Basidiomiceto: "basidiomicetos basidiomiceto basidiomycetes basidio",
     Deuteromiceto: "deuteromicetos deuteromiceto deuteromycetes deutero hongos imperfectos", Bacteria: "bacterias bacteria bactericida" };
+  // listas largas: se muestran por tandas, con un botón para ver más
+  function paginar(cont, items, lim, alMas) {
+    const previo = cont.nextElementSibling; if (previo && previo.classList.contains("ver-mas")) previo.remove();
+    const vis = items.filter((x) => !x.hidden); items.forEach((x) => x.classList.remove("pag-oculto"));
+    vis.slice(lim).forEach((x) => x.classList.add("pag-oculto"));
+    if (vis.length > lim) { cont.insertAdjacentHTML("afterend", `<button type="button" class="btn sec ver-mas">Ver más (${vis.length - lim})</button>`);
+      cont.nextElementSibling.addEventListener("click", alMas); }
+  }
   function vPortafolio() {
     const prods = (I.c.productos || []).filter((p) => p.activo !== false);
     const grupos = {};
@@ -2633,7 +2660,7 @@
     pintar(`${barra("Portafolio", prods.length + " productos", "#/")}
       <main class="cont">
         <label class="campo">Buscar producto<input id="pbuscar" type="search" placeholder="Producto, I.A., grupo químico, plaga, grupo hongo…" autocomplete="off"></label>
-        <div id="pfiltros"><label class="campo">Categoría<select id="pcat"><option value="">Todas (${prods.length})</option>${cats.map((k) => `<option value="${h(k)}">${h(k)} (${grupos[k].length})</option>`).join("")}</select></label></div>
+        <div id="pfiltros"><div class="chips pchips" role="group" aria-label="Categoría">${[["", "Todas"]].concat(cats.map((k) => [k, k])).map(([k, t]) => `<button type="button" class="chip" data-pc="${h(k)}">${h(t)}</button>`).join("")}</div><label class="campo" hidden>Categoría<select id="pcat"><option value="">Todas (${prods.length})</option>${cats.map((k) => `<option value="${h(k)}">${h(k)} (${grupos[k].length})</option>`).join("")}</select></label></div>
         <section class="port-grupo" style="display:flex;flex-direction:column;gap:8px">${prods.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(fila).join("")}</section>
         <section id="prank" hidden style="display:flex;flex-direction:column;gap:8px"><div class="aviso azul" id="prankinfo" style="padding:8px 10px"></div><div id="pranklista" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <div class="vacio" id="pvacio" hidden>No se encontró ningún producto con esa búsqueda.</div>
@@ -2656,6 +2683,7 @@
       extra.forEach((p) => { const it = porId.get(String(p.id)); it.hidden = false; lista.appendChild(it); });
       const c = L.CLASES[info.clase], nom = CLS_NOM[info.clase] || info.clase;
       $("#prankinfo").innerHTML = `${ic.alerta}<div><b>${h(nom)}</b>: ${orden.length} productos ordenados del <b>más eficiente</b> (1) al menos eficiente, según el grupo químico.${extra.length ? ` Al final, ${extra.length} que mencionan tu búsqueda sin un grupo específico para esta clase.` : ""}<br><span class="mini">${h(c.control)}</span></div>`;
+      $$(".port-item").forEach((x) => x.classList.remove("pag-oculto")); const vm = $(".port-grupo ~ .ver-mas"); if (vm) vm.remove();
       $("#prank").hidden = false; $("#pvacio").hidden = orden.length + extra.length > 0; $("#pfiltros").hidden = true;
       return true;
     };
@@ -2670,11 +2698,16 @@
       });
       $("#pvacio").hidden = vis > 0;
       $("#pfiltros").hidden = t.length > 0; // mientras se busca, los resultados aparecen justo debajo del buscador
+      $$("[data-pc]").forEach((b) => { b.classList.toggle("sel", b.dataset.pc === cat); b.setAttribute("aria-pressed", b.dataset.pc === cat); });
+      const g = $(".port-grupo"); paginar(g, $$(".port-item", g), ui.portLim || 20, () => { ui.portLim = (ui.portLim || 20) + 20; filtrar(); });
     };
     const marcarCat = (k) => { cat = k; $("#pcat").value = k; };
     // al escribir, se busca en todo el portafolio sin importar la categoría marcada; al tocar una categoría se limpia la búsqueda
     $("#pbuscar").addEventListener("input", (e) => { if (e.target.value.trim() && cat) marcarCat(""); filtrar(); });
     $("#pcat").addEventListener("change", (e) => { $("#pbuscar").value = ""; marcarCat(e.target.value); filtrar(); });
+    $$("[data-pc]").forEach((b) => b.addEventListener("click", () => { $("#pcat").value = b.dataset.pc; ui.portLim = 20; $("#pcat").dispatchEvent(new Event("change")); }));
+    if (!fueAtras) ui.portLim = 20;
+    cat = $("#pcat").value; filtrar();
     // la ficha completa se arma al abrir el producto
     $$(".port-item").forEach((d) => d.addEventListener("toggle", () => {
       const f = $(".port-ficha", d); if (!d.open || f.innerHTML) return;
@@ -5363,15 +5396,15 @@
       <main class="cont perf">
         <section class="card perf-res"><div class="perf-id"><span class="perf-av">${h((p.nombres || "?").trim().charAt(0).toUpperCase())}</span><div><b>${h(p.nombres)}</b><small>${h(rolTxt)} · Cédula ${h(p.cedula)}</small></div></div>
           <div class="perf-sync"><span class="mini">Última sincronización: <b>${h(sync)}</b>${pend ? ` · <b style="color:var(--ambar,#b7791f)">${pend} sin enviar</b>` : ""}</span><button class="btn sec chico" id="sync" type="button">Sincronizar</button></div></section>
-        ${sec("datos", ic.persona, "Mis datos", "Nombre, celular, cultivo y hectáreas", `<form id="fp">
+        ${sec("datos", ic.persona, "Mis datos", esTecnico() ? "Nombre, celular y provincia" : "Nombre, celular, cultivo y hectáreas", `<form id="fp">
           <label class="campo">Nombres<input name="nombres" value="${h(p.nombres)}"></label>
           <div class="grid2"><label class="campo">Edad<input name="edad" inputmode="numeric" maxlength="3" value="${h(p.edad || "")}" placeholder="Años"></label>
           <label class="campo">Celular<input name="telefono" type="tel" value="${h(p.telefono || "")}"></label></div>
           <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${x === p.provincia ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
-          <label class="campo">Sector del cultivo<input name="sector" value="${h(p.sector || "")}"></label></div>
-          <div class="grid2"><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" value="${h(p.cultivo_texto || (cultivo(p.cultivo_id) || {}).nombre || "")}" autocomplete="off"></label>
+          <label class="campo" ${esTecnico() ? "hidden" : ""}>Sector del cultivo<input name="sector" value="${h(p.sector || "")}"></label></div>
+          <div class="grid2" ${esTecnico() ? "hidden" : ""}><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" value="${h(p.cultivo_texto || (cultivo(p.cultivo_id) || {}).nombre || "")}" autocomplete="off"></label>
           <label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(p.hectareas === null || p.hectareas === undefined ? "" : p.hectareas)}"></label></div>
-          <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Mi asesor puede ver mis registros y la ubicación de mi finca.</label>
+          <label style="display:${esTecnico() ? "none" : "flex"};gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Mi asesor puede ver mis registros y la ubicación de mi finca.</label>
           <button class="btn" type="submit">Guardar cambios</button></form>`)}
         ${sec("finca", IC.finca || ic.lotes, "Mi finca", "Ubicación de la finca", bloqueUbicacion(p))}
         ${sec("cuenta", ic.escudo, "Cuenta y seguridad", (p.tiene_clave ? "Clave creada" : "Sin clave") + " · " + rolTxt, `${cardTipoCuenta(p)}

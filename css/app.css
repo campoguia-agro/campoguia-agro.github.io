@@ -956,3 +956,17 @@ details.reg-ag{padding:10px 12px}.reg-ag>summary{display:flex;align-items:center
 .pide-tq{gap:8px;border:2px solid #d99a2b;background:#fff8ec}
 .op2-total small{font-weight:400;opacity:.85}
 .op2-num.propio{background:#eef5ee}.op2-num.propio svg{width:26px;height:26px}
+.pag-oculto,.grid2[hidden],label.campo[hidden]{display:none!important}
+.ver-mas{width:100%}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.texto-orden{gap:6px;font-size:15px;line-height:1.5}
+.texto-orden h3{font-size:15px;margin:6px 0 0;color:var(--verde)}
+.texto-orden p,.texto-orden ul{margin:0}.texto-orden ul{padding-left:18px}.texto-orden li{margin-bottom:6px}
+/* un solo estilo de encabezado */
+.app.estilo-op2 .barra .icono-btn{width:46px;height:46px;border-radius:23px;background:#fff;border:1px solid var(--borde);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.app.estilo-op2 .barra .t strong{font-size:23px;white-space:normal;line-height:1.15}
+.app.estilo-op2 .f2-cab{background:transparent;color:var(--texto);border-radius:0}
+.app.estilo-op2 .f2-volver{background:#fff;border:1px solid var(--borde);color:var(--texto);width:46px;height:46px}
+.app.estilo-op2 .f2-etapa button{background:#fff;border:1px solid var(--borde);color:var(--texto)}
+.app.estilo-op2 .f2-etapa small{color:var(--suave)}
+.app.estilo-op2 .f2-chip{border-color:var(--borde);background:#fff;color:var(--texto)}
