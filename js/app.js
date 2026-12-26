@@ -1103,8 +1103,10 @@
   function vAgricultores(q) {
     const { ags, mios } = carteraTec();
     if (q.f === "sin") ui.agFiltro = "sin"; else if (q.f === "todos") ui.agFiltro = "";
-    const fil = ui.agFiltro || "", cul = ui.agCult || "", sec = ui.agSec || "", bus = sinTilde(ui.buscaAgr || "").trim();
+    const fil = ui.agFiltro || "", bus = sinTilde(ui.buscaAgr || "").trim();
     const cultivosL = [...new Set(ags.flatMap((a) => a.lotes.map(cultLote)).filter(Boolean))].sort(), sectores = [...new Set(ags.flatMap((a) => a.lotes.map((l) => l.sector)).filter(Boolean))].sort();
+    // un cultivo o sector guardado que ya no tiene lotes no se puede ver en la lista desplegable: no debe seguir filtrando
+    const cul = cultivosL.includes(ui.agCult) ? ui.agCult : "", sec = sectores.includes(ui.agSec) ? ui.agSec : "";
     const pasa = (a) => (!bus || sinTilde([a.nombre, a.cedula, a.telefono].concat(a.lotes.map((l) => [l.nombre, l.sector, cultLote(l)].join(" "))).join(" ")).includes(bus))
       && (!cul || a.lotes.some((l) => cultLote(l) === cul)) && (!sec || a.lotes.some((l) => l.sector === sec))
       && (fil === "sin" ? sinVisitar(a) : fil === "pend" ? (proxAgr(a) || { dias: 1 }).dias <= 0 : true);
