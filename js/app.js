@@ -4676,6 +4676,13 @@
   function vLote(id, q) {
     const l = D.lotes().find((x) => x.id === id); if (!l) return vNoEncontrado();
     if (q.v === "prox") return vLoteProx(l);
+    // agricultor: «Editar lote» muestra solo los datos del lote; las actividades se ven al tocar el lote
+    if (q.v === "editar" && !esTecnico()) {
+      const volver = () => { ui.loteSel = l.id; guardarUI(); location.hash = "#/lotes"; };
+      pintar(`${barra("Editar lote", h(l.nombre), "#/lotes")}
+      <main class="cont">${formLote(l)}</main>`, "lotes");
+      conectarFormLote(l, volver); return;
+    }
     if (q.v === "editar") setTimeout(() => { const d = document.getElementById("detEditar"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } }, 60);
     const desde = esFecha(q.d) ? q.d : "", hasta = esFecha(q.h) ? q.h : "";
     const todosLote = regsVista(D.registros().filter((r) => r.lote_id === id && !r.borrado), l), propioL = lotePropio(l);
@@ -4732,7 +4739,7 @@
       </div>`;
     };
     pintar(`${barra(l.nombre, [esTecnico() ? agrLote(l) : "", c && c.nombre, ha ? L.fmt(ha) + " ha" : "", plantasLote(l), et && et.nombre].filter(Boolean).join(" · "), "#/lotes")}
-      <main class="cont">${tabsLote(l, "reg")}${esTecnico() ? `<div class="card" style="gap:8px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
+      <main class="cont">${tabsLote(l, "reg")}${op2Ag() ? `<a class="btn op2-grande" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad</a>` : ""}${esTecnico() ? `<div class="card" style="gap:8px">${agrLote(l) ? `<div class="fila"><span><b>${h(agrLote(l))}</b><br><span class="mini">${[l.agricultor_cedula ? "C.I. " + h(l.agricultor_cedula) : "", l.agricultor_telefono ? h(l.agricultor_telefono) : ""].filter(Boolean).join(" · ") || "Agricultor del lote"}</span></span>${telWa(l.agricultor_telefono) ? `<a class="btn wa chico" target="_blank" rel="noopener" href="https://wa.me/${h(telWa(l.agricultor_telefono))}">${ic.wa}WhatsApp</a>` : ""}</div>` : ""}
           <span class="mini">Lo que hace el agricultor en este lote queda guardado aquí como base de datos e historial de aplicaciones.</span>
           <a class="btn" href="#/registrar?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar actividad del agricultor</a>
           <span class="mini" style="text-align:center">Fumigación, abono, labor o cosecha</span>
@@ -4761,12 +4768,12 @@
           <div class="grid2"><div class="dato"><span>Ventas</span><b>${dinero(cu.ingreso)}</b></div><div class="dato"><span>${cu.ganancia >= 0 ? "Ganancia" : "Pérdida"}</span><b style="color:${cu.ganancia >= 0 ? "var(--verde)" : "var(--rojo)"}">${dinero(Math.abs(cu.ganancia))}</b></div></div>
           ${cu.costoUnidad !== null ? `<span class="mini">Te cuesta producir 1 ${h(cu.unidad)}: <b>${dinero(cu.costoUnidad)}</b>${cu.precioUnidad !== null ? " · lo vendes a " + dinero(cu.precioUnidad) : ""}</span>` : ""}
           <a class="btn sec" href="#/cosecha?lote=${encodeURIComponent(l.id)}">${ic.mas}Anotar cosecha o venta</a></section>`; })()}` : ""}
-        <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «Editar datos del lote» cuando estés en él.`}</div>
+        <div class="mini">${l.latitud ? `Ubicación del lote: ${h(Number(l.latitud).toFixed(5))}, ${h(Number(l.longitud).toFixed(5))} (±${h(l.precision_m)} m) · <a href="${h(mapaURL(l.latitud, l.longitud))}" target="_blank" rel="noopener">Ver en el mapa</a> · <a href="${h("https://wa.me/?text=" + encodeURIComponent(`Ubicación del lote «${l.nombre}»${cultLote(l) ? " (" + cultLote(l) + ")" : ""}${[l.sector, l.provincia].filter(Boolean).length ? " · " + [l.sector, l.provincia].filter(Boolean).join(", ") : ""}: ${mapaURL(l.latitud, l.longitud)}`))}" target="_blank" rel="noopener">Compartir por WhatsApp</a>` : `Este lote no tiene ubicación GPS. Guárdala en «${op2Ag() ? "Editar lote" : "Editar datos del lote"}» cuando estés en él.`}</div>
         <div class="acciones"><button class="btn sec" id="xls">${ic.descarga}Exportar Excel</button></div>
         <label class="campo">Tipo de actividad<select id="fTipo">${FILTROS_LOTE.filter(([k]) => propioL || (k !== "mo" && k !== "maq")).map(([k, t]) => `<option value="${k}" ${filtro === k ? "selected" : ""}>${k === "todo" ? "Todas" : t}</option>`).join("")}</select></label>
         ${filtro !== "todo" && regs.length ? `<div class="fila mini"><span>${grupos.length} actividad${grupos.length === 1 ? "" : "es"}</span><span>${propioL ? `${filtro === "mo" ? "Mano de obra" : "Total"}: <b>${dinero(totalFiltro)}</b>` : ""}</span></div>` : ""}
         <div class="lista">${grupos.map(tarjetaG).join("") || `<div class="vacio">${(desde || hasta) && todosLote.length ? "No hay registros de este tipo en el periodo elegido." : filtro === "mo" ? "Aún no hay registros con mano de obra. Al registrar una actividad, llena personas y pago diario." : "Sin registros" + (filtro !== "todo" ? " de este tipo" : "") + "."}</div>`}</div>
-        <details class="card" id="detEditar"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>
+        ${!op2Ag() ? `<details class="card" id="detEditar"><summary>Editar datos del lote</summary>${formLote(l).replace('class="card"', 'class=""')}</details>` : ""}
       </main>`, "lotes");
     $("#xls").addEventListener("click", () => exportarExcel(todos, `Costos_y_registros_${l.nombre.replace(/[^\w-]+/g, "_")}${desde || hasta ? "_" + (desde || "inicio") + "_a_" + (hasta || hoy()) : ""}.xlsx`, ha));
     const cambiarFechas = () => { const d0 = $("#fDesde").value, h0 = $("#fHasta").value; if (d0 && h0 && d0 > h0) { toast("La fecha «Desde» debe ser anterior a «Hasta»."); return; } mantenerScroll = window.scrollY; location.hash = url({ d: d0, h: h0 }); };
