@@ -917,9 +917,10 @@
           ${tileAg("#/cuentas", IC.cuentas, "Mis cuentas", "Cuánto gasto y gano")}
           ${tileAg("#/lotes", IC.finca, "Mi finca", "Lotes y actividades")}
         </div>
-        <div class="ag-grid">
+        <div class="ag-grid tres">
           ${tileAg("#/calcular", IC.fumigar, "Calcular dosis", "")}
           ${tileAg("#/asesoria", IC.plan, "¿Qué le pongo?", "")}
+          ${tileAg("#/receta", IC.foliar, "Mi mezcla", "")}
         </div>
       </main>`, "inicio");
     conectarMenu();
