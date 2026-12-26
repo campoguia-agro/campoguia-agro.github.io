@@ -3131,9 +3131,15 @@
   // la cantidad de equipos se dice siempre en tanques de 200 L, aunque la dosis se calcule por bomba
   const nTanques = (litros) => { const x = litros / TANQUE(); return x < 0.5 ? { v: x, t: L.fmt(x, 2) } : { v: L.redondearEquipos(x), t: L.textoEquipos(L.redondearEquipos(x)) }; };
   const tanquesTxt = (litros) => { const t = nTanques(litros); return `${t.t} ${t.v > 1 ? "tanques" : "tanque"} de ${L.fmt(TANQUE())} L`; };
+  // cuánto comprar y cuánto cuesta (agricultor); el costo por equipo solo se muestra con tanque
+  const compraAg = (r, porTanque) => {
+    const fila = (t, s, v) => `<div class="op2-costo"><span>${t}${s ? `<small>${s}</small>` : ""}</span><b>${v}</b></div>`;
+    if (r.envases) return `<section class="op2-costos">${fila("Comprar", h(r.compraTexto || r.envases + " × " + (r.presentacion || "envase")), r.costoEnvases !== undefined ? dinero(r.costoEnvases) : "Sin precio")}${porTanque ? fila("Costo por " + h(porTanque[0]), "solo este producto", dinero(porTanque[1])) : ""}</section>`;
+    return r.costoUsado !== undefined ? `<section class="op2-costos">${fila("Costo de lo que aplicas", "", dinero(r.costoUsado))}</section>` : "";
+  };
   // Dosis en la Opción 2 (agricultor): producto elegido, resultado grande, equipo en un toque y «Mis datos» plegados
   function htmlCalcOp2(o) {
-    const { equiposTxt, p, d, r, cc, n, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos, compra } = o;
+    const { equiposTxt, p, d, r, cc, n, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos, costoEquipo } = o;
     const g = r.tipo === "tanque" && r.porBomba !== undefined ? { n: L.cantidad(r.porBomba, r.unidad), t: "en cada " + equipoTxt(false), s: r.bombas ? `${equiposTxt} · ${L.cantidad(r.total, r.unidad)} en total` : "" }
       : r.gPorPlanta ? { n: L.fmt(r.gPorPlanta, 0) + " g", t: "por planta", s: r.kgTotal !== undefined ? L.fmt(r.kgTotal, 1) + " kg en total" : "" }
       : r.kgTotal !== undefined ? { n: r.textoFraccion || (r.sacos50 + " sacos"), t: "para " + (cc.modo === "plantas" ? L.fmt(n(cc.pl) || 0, 0) + " plantas" : supTxt), s: L.fmt(r.kgTotal, 1) + " kg en total" } : null;
@@ -3144,8 +3150,8 @@
       ${g ? `<section class="op2-resultado" aria-live="polite"><b>${h(g.n)}</b><span>${h(g.t)}</span>${g.s ? `<small>Para ${h(area)}: ${h(g.s)}</small>` : ""}</section>` : ""}
       ${d.modo === "tanque" ? `<div class="op2-seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">Tanque ${TANQUE()} L</button></div>` : ""}
       <details class="op2-det op2-datos" ${g ? "" : "open"}><summary>Mis datos · ${h(area)}</summary>${bloqueDosis}${bloqueDatos}</details>
-      ${compra}
-      <button class="btn op2-grande" id="mez" ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : "hidden"}>${ic.mas}Agregar a mi receta</button>
+      ${compraAg(r, cc.equipo === "tanque" && costoEquipo !== null ? [equipoTxt(false), costoEquipo] : null)}
+      <button class="btn op2-grande" id="mez" ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : "hidden"}>${ic.mas}Agregar a mi mezcla</button>
       ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : `<a class="btn op2-grande" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}
       <button class="btn sec" id="reg">Anotar en mi lote</button>
       ${avisoSeguridad()}
@@ -3292,7 +3298,7 @@
         ${faltaPha ? `<div class="aviso ambar">${ic.alerta}<div>Escribe las <b>plantas por hectárea</b> para repartir la dosis por hectárea en cada ${cc.equipo === "tanque" ? "tanque" : "bomba"}. Mientras tanto se usa la dosis de etiqueta por tanque.</div></div>` : ""}
         ${r.avisos.map((a) => `<div class="aviso ambar">${ic.alerta}<div>${h(a)}</div></div>`).join("")}
 `;
-    if (op2Ag()) pintar(htmlCalcOp2({ equiposTxt, p, d, r, cc, n, generico, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos, compra }), "calcular");
+    if (op2Ag()) pintar(htmlCalcOp2({ costoEquipo, equiposTxt, p, d, r, cc, n, generico, esTanque, haCalc, enM2, m2v, vol, equipoTxt, supTxt, msgAsesor, bloqueDosis, bloqueDatos }), "calcular");
     else pintar(`${barra("Calcular para mi finca", p.nombre, "#/")}
       <main class="cont">
         ${segCalc("dosis")}
@@ -3423,21 +3429,42 @@
   const areaTxt = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); if (!(ha > 0)) return "";
     return [L.fmt(ha, 2) + " ha", ha < 1 ? (a.bombas ? L.fmt(Number(String(a.bombas).replace(",", "."))) + " bombas" : "") : (a.porHa ? L.fmt(Number(String(a.porHa).replace(",", "."))) + " tanques por ha" : "")].filter(Boolean).join(" · "); };
   const plantasTxt = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); return ha > 0 && ha < 1 ? (a.plantas ? L.fmt(Number(a.plantas)) + " plantas" : "") : a.pha ? L.fmt(Number(a.pha)) + " plantas por ha" : ""; };
+  // la asesoría usa los datos guardados del lote, pero primero los confirma con el agricultor
+  let asisConf = null; // { cult, lote } | { cult, lote: "otro" }
+  const lotesAsis = (a) => a.cultivo ? D.lotes().filter((l) => lotePropio(l) && String(l.cultivo_id) === String(a.cultivo) && Number(l.hectareas) > 0) : [];
+  const datosLoteAsis = (l) => { const ha = Number(l.hectareas), tq = Number(l.tanques_ha) > 0 ? Number(l.tanques_ha) : 0, pha = phaLote(l), num = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+    return { ha: num(ha), porHa: ha >= 1 && tq ? num(tq) : "", bombas: ha < 1 && tq ? num(tq * ha * TANQUE() / BOMBA()) : "", pha: ha >= 1 && pha ? String(pha) : "", plantas: ha < 1 && pha ? String(Math.round(pha * ha)) : "" }; };
+  function asisTuArea(a) {
+    const ls = lotesAsis(a), conf = asisConf && asisConf.cult === String(a.cultivo) ? asisConf.lote : null;
+    if (!ls.length || conf === "otro") return { listo: true, html: asisArea(a) };
+    const l = ls.find((x) => String(x.id) === String(conf || ui.asisLote)) || ls[0], x = datosLoteAsis(l), chico = Number(l.hectareas) < 1;
+    const fila = (t, v) => `<div><span>${t}</span><b>${v ? h(v) : "Falta"}</b></div>`;
+    const datos = `<div class="a2-lote">${fila("Superficie", x.ha + " ha")}${chico ? fila(`Bombas de ${BOMBA()} L`, x.bombas) + fila("Plantas en total", x.plantas) : fila(`Tanques de ${TANQUE()} L por ha`, x.porHa) + fila("Plantas por ha", x.pha)}</div>`;
+    // si al lote le falta un dato, se deja escribirlo en el mismo paso
+    const falta = chico ? !x.bombas || !x.plantas : !x.porHa || !x.pha;
+    if (conf && falta) return { listo: true, html: `<span class="mini">Datos de <b>${h(l.nombre)}</b>. Completa lo que falta.</span>${asisArea(a)}` };
+    if (conf) return { listo: true, html: `<span class="mini">Usando los datos de <b>${h(l.nombre)}</b></span>${datos}<button type="button" class="enlace" data-lconf="otro">Cambiar datos</button>` };
+    return { listo: false, html: `<span class="mini">¿Es para este lote? Revisa que los datos estén bien.</span>
+      ${ls.length > 1 ? `<div class="a2-chips">${ls.map((y) => `<button type="button" class="a2-ch ${y === l ? "sel" : ""}" data-lsel="${h(y.id)}">${h(y.nombre)}</button>`).join("")}</div>` : `<b>${h(l.nombre)}</b>`}
+      ${datos}<button type="button" class="btn" data-lconf="${h(l.id)}">${falta ? "Sí, completar lo que falta" : "Sí, usar estos datos"}</button>
+      <button type="button" class="btn sec" data-lconf="otro">No, cambiar datos</button>` };
+  }
   // agricultor: un paso a la vez
   const PASOS_ASIS = ["Cultivo", "Etapa", "Problema", "Tu área"];
   function asisPasos() {
     const a = asis(), n = Math.min(4, Math.max(1, Number(ui.asisPaso) || 1)), cNom = (cultivo(a.cultivo) || {}).nombre || a.cultivoTxt || "";
+    const area = n === 4 ? asisTuArea(a) : null;
     const cuerpo = n === 1 ? `<h2 class="a2-preg">¿Qué cultivo tienes?</h2>${asisCultivos(a)}${asisCampo("cultivo", "¿Otro cultivo?", a.cultivoTxt || "", "Escribe el nombre de tu cultivo")}`
       : n === 2 ? `<h2 class="a2-preg">¿En qué etapa está?</h2>${asisEtapas(a)}`
       : n === 3 ? `<h2 class="a2-preg">¿Qué problema ves?</h2>${asisProblemas(a, 8)}<span class="mini">Si no ves ningún problema, toca Siguiente: te recomendamos prevención y la nutrición de la etapa.</span>`
-      : `<h2 class="a2-preg">¿Cuánto vas a fumigar?</h2>${asisArea(a)}
+      : `<h2 class="a2-preg">¿Cuánto vas a fumigar?</h2>${area.html}
         <details class="a2-opc" ${a.ultimos.length || a.fecha ? "open" : ""}><summary>Última aplicación <span class="mini">(opcional)</span></summary>${asisUltima(a)}</details>`;
     return `<div id="asis" class="a2">
       <div class="a2-paso"><b>Paso ${n} de 4</b> · ${PASOS_ASIS[n - 1]}</div>
       <div class="a2-barra">${PASOS_ASIS.map((_, i) => `<span class="${i < n ? "si" : ""}"></span>`).join("")}</div>
       ${n > 1 ? `<div class="a2-chips a2-resumen"><button type="button" class="a2-ch sel" data-ir="1">${h(cNom)}</button>${n > 2 && etapaNom(a.etapa) ? `<button type="button" class="a2-ch sel" data-ir="2">${h(etapaNom(a.etapa))}</button>` : ""}</div>` : ""}
       <section class="a2-caja">${cuerpo}</section>
-      <div class="a2-nav">${n > 1 ? `<button type="button" class="btn sec" data-ir="${n - 1}">Atrás</button>` : ""}${n < 4 ? `<button type="button" class="btn" data-ir="${n + 1}">Siguiente</button>` : `<button class="btn" type="button" id="asisBtn">${esTecnico() ? "Recomendar receta" : "Ver sugerencia"}</button>`}</div>
+      <div class="a2-nav">${n > 1 ? `<button type="button" class="btn sec" data-ir="${n - 1}">Atrás</button>` : ""}${n < 4 ? `<button type="button" class="btn" data-ir="${n + 1}">Siguiente</button>` : !area.listo ? "" : `<button class="btn" type="button" id="asisBtn">${esTecnico() ? "Recomendar receta" : "Ver sugerencia"}</button>`}</div>
       ${n === 4 ? `<button class="enlace" type="button" id="asisVaciar" style="align-self:center">Empezar de nuevo</button>` : ""}
       <div id="asisRes" class="a2-res"></div>
     </div>`;
@@ -3460,7 +3487,14 @@
     if (!box.classList.contains("a2")) return;
     $$("[data-ir]", box).forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.ir);
       if (n > (Number(ui.asisPaso) || 1)) { if (n === 2 && !a.cultivo && !a.cultivoTxt) { toast("Elige tu cultivo"); return; } if (n === 3 && !a.etapa) { toast("Elige la etapa"); return; } }
+      if (n === 4) asisConf = null;
       ui.asisPaso = n; re(); window.scrollTo(0, 0); }));
+    $$("[data-lsel]", box).forEach((b) => b.addEventListener("click", () => { ui.asisLote = b.dataset.lsel; re(); }));
+    $$("[data-lconf]", box).forEach((b) => b.addEventListener("click", () => { const v = b.dataset.lconf, ls = lotesAsis(a);
+      const l = ls.find((x) => String(x.id) === String(v === "otro" ? ui.asisLote : v)) || ls[0];
+      // al confirmar se copian los datos del lote; al cambiar quedan escritos para corregirlos
+      if (l && !(v === "otro" && asisConf)) Object.assign(a, datosLoteAsis(l));
+      asisConf = { cult: String(a.cultivo), lote: v }; guardarUI(); re(); }));
     $$("[data-acult]", box).forEach((b) => b.addEventListener("click", () => { const v = b.dataset.acult;
       if (String(v) !== String(a.cultivo)) { a.cultivo = v; a.cultivoTxt = ""; a.etapa = ""; a.problemas = []; a.libres = {}; delete a.pendiente; }
       if (box.querySelector(".a2-paso")) { ui.asisPaso = 2; re(); window.scrollTo(0, 0); } else re(); }));
