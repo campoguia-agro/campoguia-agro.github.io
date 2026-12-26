@@ -626,7 +626,7 @@
     if (rutaPintada !== null && cambia) vistaRuta[rutaPintada] = Object.assign(fotoVista(), { y: scrollRuta[rutaPintada] || 0 });
     rutaPintada = location.hash;
     if (cambia && fueAtras && vistaRuta[location.hash]) { const v = vistaRuta[location.hash], ruta = location.hash; setTimeout(() => reponerVista(v, ruta), 0); }
-    app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
+    app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}${op2Ag() ? " estilo-ag" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
     window.scrollTo(0, mantenerScroll === null ? (fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
     ponerVolver();
   }
@@ -919,23 +919,22 @@
         <a class="op2-redondo wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener" aria-label="WhatsApp a mi asesor">${ic.wa}</a>
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <main class="cont op2-cont">
-        ${lotes.length ? `<a class="ag-resumen" href="#/lotes">${IC.finca}<span><b>Mi finca</b><small>${lotes.length} lote${lotes.length === 1 ? "" : "s"}${ha ? " · " + L.fmt(ha) + " ha" : ""}</small></span>${ic.flecha}</a>`
-        : `<a class="ag-resumen vacia" href="#/lotes?nuevo=1">${IC.finca}<span><b>Empieza aquí: crea tu primer lote</b><small>Así puedes anotar gastos y ventas</small></span>${ic.flecha}</a>`}
+        ${lotes.length ? "" : `<a class="ag-resumen vacia" href="#/lotes?nuevo=1">${IC.finca}<span><b>Empieza aquí: crea tu primer lote</b><small>Así puedes anotar gastos y ventas</small></span>${ic.flecha}</a>`}
         ${car.map((a) => `<a href="#/lotes" class="op2-alerta rojo"><b>${h(a.lote)}: no cosechar</b><span>Espera hasta el ${fechaCorta(a.fecha)}</span></a>`).join("")}
         ${toca ? `<a class="ag-hoy" href="#/lote/${h(toca.lote_id)}?v=prox">${IC.actividad(toca.actividad)}<span><small>${toca.dias === 0 ? "HOY TOCA" : toca.dias > 0 ? "TOCA EN " + toca.dias + (toca.dias === 1 ? " DÍA" : " DÍAS") : "ATRASADA"}</small><b>${h(toca.actividad)}</b><i>${h(toca.lote)}${toca.producto ? " · " + h(toca.producto) : ""}</i></span>${ic.flecha}</a>` : ""}
-        <a class="ag-plata" href="#/cuentas"><div><small>Gastado este mes</small><b>${dinero(mes.gasto)}</b></div><div><small>${anio.ingreso ? (anio.ganancia >= 0 ? "Ganancia del año" : "Falta recuperar") : "Ventas del año"}</small><b class="${anio.ingreso && anio.ganancia < 0 ? "neg" : "pos"}">${anio.ingreso ? dinero(Math.abs(anio.ganancia)) : "Anotar"}</b></div></a>
-        ${cardClave()}${cardInstalar()}
         <div class="ag-grid">
           ${tileAg("#/registrar", IC.anotar, "Anotar lo que hice", "Gastos y cosecha", "dest")}
           ${tileAg("#/ayuda", IC.problema, "Tengo un problema", "Plagas y enfermedades", "dest")}
           ${tileAg("#/cuentas", IC.cuentas, "Mis cuentas", "Cuánto gasto y gano")}
-          ${tileAg("#/lotes", IC.finca, "Mi finca", "Lotes y actividades")}
+          ${tileAg("#/lotes", IC.finca, "Mi finca", lotes.length ? lotes.length + " lote" + (lotes.length === 1 ? "" : "s") + (ha ? " · " + L.fmt(ha) + " ha" : "") : "Lotes y actividades")}
         </div>
         <div class="ag-grid tres">
           ${tileAg("#/calcular", IC.fumigar, "Calcular dosis", "")}
           ${tileAg("#/asesoria", IC.plan, "¿Qué le pongo?", "")}
           ${tileAg("#/receta", IC.foliar, "Mi mezcla", "")}
         </div>
+        <a class="ag-plata" href="#/cuentas"><div><small>Invertido este mes</small><b>${dinero(mes.gasto)}</b></div><div><small>${anio.ingreso ? (anio.ganancia >= 0 ? "Ganancia del año" : "Falta recuperar") : "Ventas del año"}</small><b class="${anio.ingreso && anio.ganancia < 0 ? "neg" : "pos"}">${anio.ingreso ? dinero(Math.abs(anio.ganancia)) : "Anotar"}</b></div></a>
+        ${cardClave()}${cardInstalar()}
       </main>`, "inicio");
     conectarMenu();
   }
@@ -1026,10 +1025,10 @@
         <label class="campo">Periodo<select id="cuPer">${PERIODOS_CU.map(([k, t]) => `<option value="${k}" ${fil.per === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
         ${fil.per === "fechas" ? `<div class="grid2"><label class="campo">Desde<input type="date" id="cuDesde" value="${h(fil.desde)}" max="${h0}"></label><label class="campo">Hasta<input type="date" id="cuHasta" value="${h(fil.hasta)}" max="${h0}"></label></div>
         ${malas ? `<div class="aviso ambar">${ic.alerta}<div>La fecha «Desde» debe ser anterior a «Hasta».</div></div>` : ""}` : ""}
-        <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? (tecC ? "Ganancia" : "Vas ganando") : (tecC ? "Pérdida" : "Te falta recuperar")) : "Has gastado"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
+        <section class="ag-ganancia ${q.ingreso && q.ganancia < 0 ? "neg" : ""}"><small>${q.ingreso ? (q.ganancia >= 0 ? (tecC ? "Ganancia" : "Vas ganando") : (tecC ? "Pérdida" : "Te falta recuperar")) : "Has invertido"}</small><b>${dinero(q.ingreso ? Math.abs(q.ganancia) : q.gasto)}</b></section>
         <section class="card" style="gap:8px">
           <div class="ag-barra"><span>${IC.cosecha}Ventas</span><i><s class="v" style="width:${(q.ingreso / max) * 100}%"></s></i><b>${dinero(q.ingreso)}</b></div>
-          <div class="ag-barra"><span>${IC.abono}Gastos</span><i><s class="g" style="width:${(q.gasto / max) * 100}%"></s></i><b>${dinero(q.gasto)}</b></div>
+          <div class="ag-barra"><span>${IC.abono}Invertido</span><i><s class="g" style="width:${(q.gasto / max) * 100}%"></s></i><b>${dinero(q.gasto)}</b></div>
         </section>
         ${q.costoUnidad !== null ? `<div class="ag-grid"><div class="ag-dato"><small>Te cuesta producir 1 ${h(q.unidad)}</small><b>${dinero(q.costoUnidad)}</b></div><div class="ag-dato"><small>Vendes 1 ${h(q.unidad)} en</small><b>${q.precioUnidad === null ? "—" : dinero(q.precioUnidad)}</b></div></div>` : ""}
         ${cos.length ? `<span class="mini">Cosechado: ${h(cos.map(([u, v]) => L.fmt(v.cantidad) + " " + plural(u, v.cantidad)).join(" y "))}</span>` : `<div class="aviso azul">${ic.alerta}<div>Anota tu cosecha para saber cuánto ganas y cuánto te cuesta producir.</div></div>`}
@@ -2077,7 +2076,7 @@
         <div class="etq" style="margin-top:4px">Información del cultivo, problemas y su manejo</div>
         <div class="chips temas" role="group" aria-label="Tema">${TIPOS.map(([k, t]) => `<button data-t="${k}" class="chip ${ui.tipo === k ? "sel" : ""}">${op2Ag() ? Iconos[k] : ""}${t}</button>`).join("")}</div>
         <label class="campo"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar en el manual…"></label>
-        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
+        <div class="lista" id="probs">${probs.length ? probs.map((p) => `<a class="item" href="#/problema/${p.id}" data-n="${h((p.nombre + " " + (p.descripcion || "")).toLowerCase())}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : op2Ag() ? `<span class="ag-mini">${Iconos[p.tipo] || Iconos.general}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span>${h(op2Ag() ? corta(p.descripcion) : p.descripcion || "")}</span><span style="color:var(--verde);font-weight:600">${(I.recs[p.id] || []).length ? (I.recs[p.id] || []).length + " productos recomendados" : ""}</span></div>${ic.flecha}</a>`).join("") : `<div class="vacio">Tu asesor aún no ha cargado información en esta sección.</div>`}</div>
         ${ui.tipo === "nutricion" ? bloqueDeficiencias(cid, todos) : ""}
         ${(() => { const un = (l) => { const v = new Set(); return l.flatMap((x) => limpiaFuente(x).split(/\s·\s/)).map((x) => x.trim()).filter((x) => { const k = sinTilde(x); if (!x || v.has(k)) return false; v.add(k); return true; }); }, filas = [];
           if (ui.tipo === "nutricion") { if (c.req_fuente) filas.push("<b>Requerimiento nutricional:</b> " + h(c.req_fuente)); if (c.fuente_suelo) filas.push("<b>Niveles de suelo:</b> " + h(c.fuente_suelo));
@@ -2114,9 +2113,11 @@
   // ------------------------------------------------------------ PROBLEMA -> recomendaciones
   // fotos referenciales del manual (las carga el asesor desde el panel)
   const fotosDe = (pr) => (Array.isArray(pr && pr.fotos) ? pr.fotos : []).filter((x) => x && (/^https:\/\/[^\s"'<>]+$/i.test(String(x.url)) || /^data:image\/(jpeg|png|webp);base64,/.test(String(x.url))));
+  // agricultor: primera idea de una descripción larga
+  const corta = (t) => { const x = String(t || "").split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚ¿•])/)[0]; return x.length > 130 ? x.slice(0, x.lastIndexOf(" ", 120)) + "…" : x; };
   const ilusDe = (pr) => (window.Ilus && !fotosDe(pr).length ? window.Ilus.para(pr) : "");
   function galeria(pr) {
-    const fs = fotosDe(pr); if (!fs.length) { const il = ilusDe(pr); return il ? `<figure class="ilus-fig">${il}<figcaption>Ilustración referencial (no es una foto real). Tu asesor puede reemplazarla con una foto del campo.</figcaption></figure>` : ""; }
+    const fs = fotosDe(pr); if (!fs.length) { const il = pr.tipo === "nutricion" ? "" : ilusDe(pr); return il ? `<figure class="ilus-fig">${il}<figcaption>Ilustración referencial (no es una foto real). Tu asesor puede reemplazarla con una foto del campo.</figcaption></figure>` : ""; }
     return `<div class="galeria" role="list" aria-label="Fotografías de ${h(pr.nombre)}">${fs.map((x, i) => `<figure role="listitem"><button type="button" class="foto-btn" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${h(x.url)}" alt="${h(pr.nombre)}${x.credito ? " · " + h(x.credito) : ""}" loading="lazy"></button>${x.credito || fs.length > 1 ? `<figcaption>${fs.length > 1 ? `<b>${i + 1}/${fs.length}</b> ` : ""}${h(x.credito || "")}</figcaption>` : ""}</figure>`).join("")}</div>`;
   }
   // marca de agua solo al descargar: debajo queda la foto marcada (la que se guarda al mantener presionada) y encima la limpia (la que se ve).
@@ -2412,13 +2413,14 @@
   // solo técnico: mecanismo de acción de cada ingrediente, corto y ampliable al tocar
   const cajaMecanismo = (p) => !esTecnico() || !p ? "" : L.mecanismos(p.grupo).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item"><b>${h(m.codigo)}:</b> ${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("");
   function tarjetaProducto(p, rec, etiqueta) {
-    const dv = dosisVol(p, rec), d = L.dosisDe(p, rec);
+    const dv = dosisVol(p, rec), d = L.dosisDe(p, rec), ag = op2Ag();
+    const tecnicos = `${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
+        ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}${cajaMecanismo(p)}`;
     return `<article class="card">
       <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
         <b style="font-size:18px">${h(p.nombre)}</b>
-        ${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
-        ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}${cajaMecanismo(p)}</div>
+        ${ag ? "" : tecnicos}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
       ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
@@ -2430,8 +2432,9 @@
         <div class="dato"><span>Reingreso</span><b>${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? h(p.reingreso_horas) + " h" : "Ver etiqueta"}</b></div>`}
         <div class="dato"><span>Precio${p.presentacion ? " (" + h(p.contenido ? L.nombrePresentacion({ cantidad: p.contenido, unidad: p.contenido_unidad }) : p.presentacion) + ")" : ""}</span><b>${p.pvp !== null && p.pvp !== undefined ? dinero(p.pvp) : "—"}</b></div>
       </div>
-      ${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}
+      ${!ag && (p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}
       ${!esNutri(p) && esReferencial(p) && (p.carencia_dias !== null || p.reingreso_horas !== null) ? `<span class="mini">Carencia y reingreso referenciales de fichas técnicas: confírmalos en la etiqueta.</span>` : ""}
+      ${ag ? `<details class="op2-para"><summary>Datos técnicos y presentaciones</summary>${tecnicos}${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>` : ""}
       <div class="acciones">
         <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">Calcular para mi finca</a>
         ${d.modo === "tanque" ? `<button class="btn sec chico" data-mez="${p.id}" data-d="${d.min !== null ? d.min : ""}">${esTecnico() ? "Enviar a la receta" : "Agregar a mi mezcla"}</button>` : `<a class="btn sec chico" href="#/registrar?p=${p.id}">Registrar</a>`}
@@ -2519,8 +2522,8 @@
     pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
       <main class="cont">
         ${galeria(pr)}
-        ${pr.descripcion ? `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>` : ""}
-        ${fichaClase(pr)}
+        ${!pr.descripcion ? "" : op2Ag() && corta(pr.descripcion) !== pr.descripcion ? `<p style="margin:0;font-size:16px">${h(corta(pr.descripcion))}</p><details class="op2-det"><summary>Ver más</summary><p style="margin:0 0 10px;font-size:15px;white-space:pre-line">${h(pr.descripcion.replace(/\s•\s/g, "\n• "))}</p></details>` : `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>`}
+        ${op2Ag() && fichaClase(pr) ? `<details class="op2-det"><summary>${pr.tipo === "plaga" ? "Cómo se alimenta" : "Qué es"}</summary>${fichaClase(pr)}</details>` : fichaClase(pr)}
         ${segVol()}
         ${recs.length ? carruselRecs(recs) : `<div class="vacio">Tu asesor aún no ha cargado recomendaciones para este tema.</div>`}
         ${otrasOpciones(pr, recs)}
@@ -2569,7 +2572,7 @@
           <div>${x.fijos.map(fila).join("")}${x.alt.map(fila).join("")}</div>
           ${x.et.notas ? `<div class="aviso verde">${ic.alerta}<div>${h(x.et.notas)}</div></div>` : ""}
           <div class="fila"><span class="mini">Costo aprox. por tanque de ${TANQUE()} L</span><b>${dinero(x.elegidos.reduce((s, y) => s + costoItem(y), 0))}</b></div>
-          <div class="acciones"><button class="btn chico" data-mz="${i}">${esTecnico() ? "Enviar a la receta" : "Agregar a mi mezcla"}</button><button class="btn sec chico" data-rg="${i}">Registrar aplicación</button></div>
+          <div class="acciones"><button class="btn chico" data-mz="${i}">${esTecnico() ? "Enviar a la receta" : "Agregar a mi mezcla"}</button><button class="btn sec chico" data-rg="${i}">${esTecnico() ? "Registrar aplicación" : "Anotar aplicación"}</button></div>
         </section>`; }).join("")}
         <button class="btn sec" id="pdfPlan">${ic.descarga}Descargar plan sanitario completo (PDF)</button>
         ${avisoSeguridad()}` : `<div class="vacio">Tu asesor aún no ha cargado el plan sanitario de este cultivo.</div>`}
@@ -2883,6 +2886,25 @@
             <button class="btn sec f2-ico" id="reg" aria-label="Registrar fertilización" title="Registrar fertilización">${ic.editar}</button>
             ${I.req[et.id] && res.lista.length ? `<button class="btn sec f2-ico" id="pdfMezcla" aria-label="Descargar PDF de la mezcla" title="Descargar PDF">${ic.descarga}</button>` : ""}</div>
         </main>`, "calcular");
+    } else if (op2Ag() && !calc && tipoSel === "suelo" && et && res && res.lista.length) {
+      pintar(`${barra("Plan de fertilización", c.nombre + " · " + et.nombre, "#/cultivo/" + c.id)}
+      <main class="cont">
+        <div class="chips" role="group" aria-label="Etapa">${etapas.map((e) => `<button class="chip ${e.id === et.id ? "sel" : ""}" data-e="${e.id}">${h(e.nombre)}</button>`).join("")}</div>
+        <div class="seg" role="group" aria-label="Tipo de fertilización">${[["suelo", "Al suelo"], ["foliar", "Foliar"], ["enmienda", "Enmiendas"]].filter(([k]) => !(k === "foliar" && simOn())).map(([k, t]) => `<button data-ft="${k}" class="${tipoSel === k ? "sel" : ""}">${t} (${items.filter((x) => x.tipo === k).length})</button>`).join("")}</div>
+        ${reqHTML}
+        <section class="op2-costos" style="padding:14px;text-align:center">${gMezcla ? `<span style="font-size:15px">Pon en cada planta</span><b style="display:block;font-size:40px;color:var(--verde)">${L.fmt(gMezcla, 0)} g</b><span style="font-size:15px">de la mezcla, en esta aplicación</span>` : `<b style="font-size:16px">Escribe las plantas por ha para saber cuánto poner en cada planta.</b>`}</section>
+        <b style="font-size:17px">Qué comprar y cuánto cuesta</b>
+        ${cajaCostoSuelo(res, haN)}
+        <div class="acciones"><button class="btn" id="reg">Anotar fertilización</button><button class="btn sec" id="aMez">Agregar a mi mezcla</button></div>
+        <details class="card"><summary>Ver detalle técnico</summary>
+          ${propositoDe(c.id, et.nombre) ? `<div class="aviso verde prop-mezcla"><span class="pill verde">¿QUÉ BUSCAMOS EN LA MEZCLA?</span><div>${h(propositoDe(c.id, et.nombre))}</div></div>` : ""}
+          ${cajaCultivo(c.id)}${cajaEtapa(res, haN, phaN, c.id)}${filas}</details>
+        ${I.req[et.id] ? `<button class="btn sec" id="pdfMezcla">${ic.descarga}Descargar PDF de la mezcla</button>` : ""}
+        <details class="card"><summary>¿Tienes análisis de suelo?</summary>
+          <span class="mini">Para ajustar las dosis con el análisis completo envíaselo a tu asesor.</span>
+          <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola, le envío el análisis de suelo de mi finca de " + c.nombre + " para ajustar la fertilización."))}">${ic.wa}Enviar análisis al asesor</a>
+        </details>
+      </main>`, "inicio");
     } else
     pintar(`${calc ? barra("Mezclas de fertilizantes", c.nombre + (et ? " · " + et.nombre : ""), "#/") : barra("Plan de fertilización", c.nombre + (et ? " · " + et.nombre : ""), "#/cultivo/" + c.id)}
       <main class="cont">
@@ -3150,7 +3172,7 @@
       ${g ? `<section class="op2-resultado" aria-live="polite"><b>${h(g.n)}</b><span>${h(g.t)}</span>${g.s ? `<small>Para ${h(area)}: ${h(g.s)}</small>` : ""}</section>` : ""}
       ${d.modo === "tanque" ? `<div class="op2-seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">Tanque ${TANQUE()} L</button></div>` : ""}
       <details class="op2-det op2-datos" ${g ? "" : "open"}><summary>Mis datos · ${h(area)}</summary>${bloqueDosis}${bloqueDatos}</details>
-      ${compraAg(r, cc.equipo === "tanque" && costoEquipo !== null ? [equipoTxt(false), costoEquipo] : null)}
+      ${compraAg(r, cc.equipo === "tanque" && costoEquipo !== null ? [equipoTxt(false), r.costoEnvases !== undefined && r.compraVol ? Math.round(r.porBomba * r.costoEnvases / r.compraVol * 100) / 100 : costoEquipo] : null)}
       <button class="btn op2-grande" id="mez" ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : "hidden"}>${ic.mas}Agregar a mi mezcla</button>
       ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : `<a class="btn op2-grande" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}
       <button class="btn sec" id="reg">Anotar en mi lote</button>
@@ -3810,7 +3832,7 @@
   let vistaAsis = null;
   function vAsesoria() {
     vistaAsis = vAsesoria;
-    pintar(`${barra("Asesoría rápida", "¿Qué le pongo esta semana?", "#/")}
+    pintar(`${esTecnico() ? barra("Asesoría rápida", "¿Qué le pongo esta semana?", "#/") : barra("¿Qué le pongo?", "Sugerencia para esta semana", "#/")}
       <main class="cont">${asistenteSemana(true)}</main>`, "inicio");
     conectarAsistente();
   }
@@ -4430,7 +4452,10 @@
     const tecL = esTecnico(), pr = pre || {}, agrs = tecL ? agricultoresTec().filter((a) => a.nombre) : [];
     const lo = l || {}, cTxt = cultLote(lo) || (l ? "" : ((cultivo(ui.cultivo) || {}).nombre || ""));
     const etTxt = lo.etapa_txt || (() => { const e = etapa(lo.etapa_id); if (!e) return ""; const lst = I.etapasLote[lo.cultivo_id] || []; const k = lst.findIndex((x) => x.id === e.id); return k >= 0 ? ETAPAS_LOTE[Math.min(k, 2)] : ""; })();
-    const per = D.sesion.perfil || {};
+    const per = D.sesion.perfil || {}, corto = !l && op2Ag();
+    const haPl = `<div class="grid2"><label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(lo.hectareas !== undefined && lo.hectareas !== null ? lo.hectareas : "")}"></label>
+      <label class="campo"><span>Plantas por ha <button type="button" class="info-i" data-info="Escribe el número promedio de plantas que tienes en 1 hectárea de este lote, según tu distancia de siembra (ej. pitahaya a 3 × 2 m ≈ 1.600 plantas por ha). Aunque el lote sea más grande o más pequeño, pon siempre lo que habría en 1 ha: con ese dato y las hectáreas, la app calcula el total de plantas del lote y las dosis por planta." aria-label="Ayuda">i</button></span><input name="pha" inputmode="numeric" placeholder="Ej. 1600" value="${h(phaLote(lo) || "")}"></label></div>`;
+    const etapaSel = `<label class="campo">Etapa actual<select name="etapa_txt"><option value="">—</option>${ETAPAS_LOTE.map((e) => `<option ${etTxt === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>`;
     return `<form class="card" id="fl">
       <b>${l ? "Editar lote" : "Nuevo lote"}</b>
       ${tecL && pr.propio ? `<div class="card agr-lote" style="gap:6px"><span class="etq">Lote propio</span><span class="mini">Este lote queda como tu propia finca, en «Mis lotes propios».</span>
@@ -4441,15 +4466,16 @@
         <label class="campo">Celular<input name="agr_tel" type="tel" inputmode="tel" maxlength="15" value="${h(lo.agricultor_telefono || pr.tel || "")}" placeholder="09…"></label></div>
         <span class="mini">El lote queda a nombre del agricultor y lo eliges rápido en «Recetar». Si es tu propio lote, deja el nombre vacío.</span></div>` : ""}
       <label class="campo">Nombre del lote<input name="nombre" required value="${h(lo.nombre || "Lote " + ((tecL && pr.agr ? D.lotes().filter((x) => sinTilde(agrLote(x)) === sinTilde(pr.agr)).length : D.lotes().length) + 1))}"></label>
-      <div class="grid2"><div class="campo busca-prod"><label for="loteCult">Cultivo</label><input id="loteCult" name="cultivo_txt" autocomplete="off" placeholder="Escribe el cultivo" value="${h(cTxt)}"><div id="sugLoteC" class="sugerencias" hidden></div></div>
-      <label class="campo">Etapa actual<select name="etapa_txt"><option value="">—</option>${ETAPAS_LOTE.map((e) => `<option ${etTxt === e ? "selected" : ""}>${e}</option>`).join("")}</select></label></div>
+      <div class="grid2" ${corto ? 'style="grid-template-columns:1fr"' : ""}><div class="campo busca-prod"><label for="loteCult">Cultivo</label><input id="loteCult" name="cultivo_txt" autocomplete="off" placeholder="Escribe el cultivo" value="${h(cTxt)}"><div id="sugLoteC" class="sugerencias" hidden></div></div>
+      ${corto ? "" : etapaSel}</div>
+      ${corto ? `${haPl}<details class="op2-para"><summary>Más datos (opcional)</summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:8px">${etapaSel}` : ""}
       <label class="campo">Fecha de siembra (opcional)<input name="fecha_siembra" type="date" value="${h(lo.fecha_siembra || "")}" max="${hoy()}"></label>
       <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${(lo.provincia || (l ? "" : per.provincia)) === x ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
       <label class="campo">Sector<input name="sector" value="${h(lo.sector || (l ? "" : per.sector || ""))}" placeholder="Ej. San José"></label></div>
-      <div class="grid2"><label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(lo.hectareas !== undefined && lo.hectareas !== null ? lo.hectareas : "")}"></label>
-      <label class="campo"><span>Plantas por ha <button type="button" class="info-i" data-info="Escribe el número promedio de plantas que tienes en 1 hectárea de este lote, según tu distancia de siembra (ej. pitahaya a 3 × 2 m ≈ 1.600 plantas por ha). Aunque el lote sea más grande o más pequeño, pon siempre lo que habría en 1 ha: con ese dato y las hectáreas, la app calcula el total de plantas del lote y las dosis por planta." aria-label="Ayuda">i</button></span><input name="pha" inputmode="numeric" placeholder="Ej. 1600" value="${h(phaLote(lo) || "")}"></label></div>
+      ${corto ? "" : haPl}
       <label class="campo"><span>Tanques de ${TANQUE()} L usados en 1 ha (opcional) <button type="button" class="info-i" data-info="Cuántos tanques de ${TANQUE()} L gastas para fumigar bien 1 hectárea de este lote, mojando todas las plantas sin que escurra. La receta usa este dato para calcular los tanques, el producto a comprar y el costo. Pon siempre lo de 1 ha, aunque el lote sea más grande o más pequeño." aria-label="Ayuda">i</button></span><input name="tanques_ha" inputmode="decimal" placeholder="Ej. 3" value="${h(lo.tanques_ha || "")}"></label>
       ${bloqueUbicacion(lo.latitud ? lo : null, { titulo: "Ubicación del lote (opcional)", texto: "Párate dentro del lote y toca el botón para guardar su punto GPS. Funciona sin internet; se envía cuando tengas señal.", boton: lo.latitud ? "Estoy en el lote: actualizar ubicación" : "Estoy en el lote: guardar ubicación" })}
+      ${corto ? "</div></details>" : ""}
       ${lo.latitud ? `<div class="card" style="gap:8px"><button type="button" class="btn sec chico" id="ajMapa">Ajustar el punto en el mapa</button><div id="mapaAj" class="mapa-aj" hidden></div><span class="mini" id="ajTxt" hidden>Mueve el marcador o toca el mapa donde está el lote. Se guarda al tocar «Guardar lote».</span></div>` : ""}
       <div class="acciones"><button class="btn" type="submit">Guardar lote</button>${l ? `<button class="btn peligro" type="button" id="borrarLote">Eliminar lote</button>` : `<button class="btn sec" type="button" id="cancelar">Cancelar</button>`}</div>
     </form>`;
@@ -4618,6 +4644,11 @@
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
     const nuevo = q.nuevo === "1" || !lotes.length;
     if (op2Ses() && !nuevo) return esTecnico() ? vAgricultores({}) : vLotesOp2();
+    if (op2Ag()) { // nuevo lote del agricultor: solo el formulario, sin la lista ni el botón de salir
+      pintar(`${barra("Nuevo lote", "Mi finca", lotes.length ? "#/lotes" : "#/")}<main class="cont">${formLote(null, {})}</main>`, "lotes");
+      conectarFormLote(null, () => { location.hash = "#/lotes"; vLotes({}); });
+      return;
+    }
     const totalHa = lotes.reduce((s, l) => s + (Number(l.hectareas) || 0), 0);
     const tecLotes = esTecnico();
     function tarjetaLote(l) {
@@ -5042,9 +5073,9 @@
         <label class="campo">Unidad<select data-k="unidad">${["sacos de 50 kg", "kg"].map((u) => `<option ${(x.unidad || "sacos de 50 kg") === u ? "selected" : ""}>${u}</option>`).join("")}</select></label></div>
         ${propioSel() ? `<label class="campo">Costo total $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label>` : ""}` : `<div class="grid2"><label class="campo">Dosis<input data-k="dosis" inputmode="decimal" value="${h(x.dosis !== undefined && x.dosis !== null ? Math.round(x.dosis * 100) / 100 : "")}"></label>
         <label class="campo">Unidad<input data-k="unidad" list="unidades" value="${h(x.unidad || (p ? (p.modo_aplicacion === "suelo_ha" ? "g/planta" : (p.unidad || "cc") + "/" + st.tipoEq) : ""))}" placeholder="g/${st.tipoEq}"></label></div>
-        <div class="grid2"><label class="campo">Total usado<span class="unido"><input data-k="total" inputmode="decimal" value="${h(x.total !== undefined && x.total !== null ? Math.round(x.total) : "")}"><span>${p ? (p.modo_aplicacion === "tanque" ? h(p.unidad || "cc") : "g") : h((envaseDe(x) || {}).unidad || "")}</span></span></label>
+        ${op2Ag() ? `<details class="op2-para" data-tc ${x.ver ? "open" : ""}><summary>Total y costo (se calculan solos)</summary>` : ""}<div class="grid2"><label class="campo">Total usado<span class="unido"><input data-k="total" inputmode="decimal" value="${h(x.total !== undefined && x.total !== null ? Math.round(x.total) : "")}"><span>${p ? (p.modo_aplicacion === "tanque" ? h(p.unidad || "cc") : "g") : h((envaseDe(x) || {}).unidad || "")}</span></span></label>
         ${propioSel() ? `<label class="campo">Costo $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label>` : ""}</div>
-        <span class="mini" data-env>${h(textoEnvases(x))}</span>`}
+        <span class="mini" data-env>${h(textoEnvases(x))}</span>${op2Ag() ? "</details>" : ""}`}
         ${p && p.carencia_dias && !esNutri(p) ? `<span class="mini">Carencia: ${h(p.carencia_dias)} días</span>` : ""}
       </div>`;
     }
@@ -5072,7 +5103,7 @@
     function pintarForm() {
       const y0 = window.scrollY, lab = esLabor(st.actividad) || esMaq(st.actividad), propio = propioSel();
       const acts = propio ? ACTIVIDADES : ACTIVIDADES.filter((a) => !esMaq(a));
-      pintar(`${barra(ed ? "Editar registro" : "Nuevo registro", "Actividades y costos de la finca", volver)}
+      pintar(`${barra(ed ? "Editar registro" : op2Ag() ? "Anotar" : "Nuevo registro", "Actividades y costos de la finca", volver)}
         <form class="cont" id="fr" novalidate>
           ${pasos ? `<div class="ag-pasos">${["¿Qué hiciste?", lab ? "Detalle" : "¿Qué usaste?", "Guardar"].map((t, i) => `<button type="button" data-ir="${i + 1}"><i></i>${t}</button>`).join("")}</div>` : ""}
           <datalist id="lista-productos">${(I.c.productos || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${h(p.nombre)}">`).join("")}</datalist>
@@ -5184,6 +5215,7 @@
           const uso = esSacos(st.actividad) ? null : L.usoPorCargas(x.dosis, x.unidad, st.cargas); if (uso !== null) x.total = uso;
           x.costo = esSacos(st.actividad) ? "" : costoAuto(x); guardarCampos(); pintarForm(); restaurarCampos(); });
         ["dosis", "unidad", "presCant", "presUni", "presPrecio"].forEach((k) => { const el = $(`[data-k="${k}"]`, card); if (el) el.addEventListener("input", () => { const x = st.lineas[i]; leerLineas(); if (k === "dosis") x.auto = false; if (k === "presUni") { const u = x.presUni === "g" || x.presUni === "kg" ? "g" : "cc"; x.unidad = String(x.unidad || "").replace(/^(g|cc)\//, u + "/"); $('[data-k="unidad"]', card).value = x.unidad; } recalcular(card); }); });
+        const tc = $("[data-tc]", card); if (tc) tc.addEventListener("toggle", () => { st.lineas[i].ver = tc.open; });
         const inTot = $('[data-k="total"]', card); if (inTot) inTot.addEventListener("input", () => { const x = st.lineas[i]; x.total = inTot.value; $("[data-env]", card).textContent = textoEnvases(x); if (!x.manual) { x.costo = costoAuto(x); const c = $('[data-k="costo"]', card); if (c) c.value = x.costo; } });
         const inC = $('[data-k="costo"]', card); if (inC) inC.addEventListener("input", () => { st.lineas[i].manual = true; });
       });

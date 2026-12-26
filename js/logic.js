@@ -158,11 +158,11 @@
     const cOpt = totalBase !== null ? compraOptima(totalBase, unidadCompra, producto.presentaciones) : null;
     const pu = precioUnitario(producto);
     if (cOpt) {
-      res.compraTexto = cOpt.texto; res.compraItems = cOpt.items; res.envases = cOpt.envases; res.costoEnvases = cOpt.costo;
+      res.compraTexto = cOpt.texto; res.compraItems = cOpt.items; res.compraVol = cOpt.volumen; res.envases = cOpt.envases; res.costoEnvases = cOpt.costo;
       if (pu !== null) res.costoUsado = r2(totalBase * pu);
     } else if (cont && totalBase !== null) {
       res.envases = Math.ceil(totalBase / cont - 1e-9);
-      res.presentacion = producto.presentacion;
+      res.presentacion = producto.presentacion; res.compraVol = res.envases * cont;
       if (pvp !== null) { res.costoEnvases = r2(res.envases * pvp); res.costoUsado = r2((totalBase / cont) * pvp); }
     }
     // fertilizantes en saco: menos de un saco en cuartos; desde un saco, en enteros y medios
