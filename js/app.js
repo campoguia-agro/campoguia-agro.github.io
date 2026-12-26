@@ -564,8 +564,11 @@
   // ------------------------------------------------------------ VOLVER
   // recorrido dentro de la app: la flecha regresa a la pantalla donde estaba la persona, aunque sea de otra pestaña
   const pila = []; let porMenu = false;
+  // formularios por pasos (asesoría, receta, anotar): la flecha regresa al paso anterior antes de salir de la pantalla
+  const pasosRuta = {};
+  const guardarPaso = (volver) => { const k = claveRuta(rutaDe(location.hash)); (pasosRuta[k] = pasosRuta[k] || []).push(volver); };
   const rutaDe = (x) => (!x || x === "#" ? "#/" : x);
-  const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || p === "#/mi-planta" || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
+  const claveRuta = (x) => { const [p, qs] = x.split("?"); return p === "#/agricultor" || p === "#/mi-planta" || (p === "#/calcular" && /(^|&)p=/.test(qs || "")) || /(^|&)nuevo=1/.test(qs || "") ? x : p; };
   const esFormulario = (x) => /^#\/(registrar|cosecha|agendar|visita)\b|[?&]nuevo=1/.test(x);
   // al volver con la flecha, cada pantalla recupera el punto donde estaba
   // cambiar la dirección sin crear pantalla nueva (replaceState) no debe borrar el número de pantalla del historial,
@@ -584,7 +587,8 @@
     // al volver con la flecha (la entrada ya tiene número) o al cambiar de pestaña se recorta el recorrido; si se llegó con un enlace
     // a una pantalla ya visitada, es una pantalla nueva en el historial y se apila: la flecha regresa a la anterior, no al menú
     if (i >= 0) { if (!porMenu) menu = pila[i].menu; if (guardada !== null || porMenu || i === pila.length - 1) pila.length = i; }
-    else if (ult && esFormulario(ult.h)) pila.pop(); // al salir de un formulario no se vuelve a él
+    else if (!esFormulario(x)) while (pila.length && esFormulario(pila[pila.length - 1].h)) pila.pop(); // al salir de un formulario no se vuelve a él (entre formularios sí: Anotar → Cosecha → atrás)
+    if (!fueAtras) delete pasosRuta[claveRuta(x)];
     pila.push({ h: x, i: indice, menu });
     porMenu = false;
     ultI = indice;
@@ -598,7 +602,7 @@
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a"); if (!a) return;
     if (a.closest(".nav, .nav-op2")) { porMenu = a.getAttribute("href") !== (location.hash || "#/"); return; }
-    if (a.getAttribute("aria-label") === "Volver" && a.id !== "volverApp") { e.preventDefault(); volverAtras(a.getAttribute("href") || "#/"); }
+    if (a.getAttribute("aria-label") === "Volver" && a.id !== "volverApp") { e.preventDefault(); const pa = pasosRuta[claveRuta(rutaDe(location.hash))]; if (pa && pa.length) { pa.pop()(); window.scrollTo(0, 0); return; } volverAtras(a.getAttribute("href") || "#/"); }
   });
   // si se llegó desde otra pantalla (no por el menú de abajo) y la pantalla no tiene flecha, se le pone una
   function ponerVolver() {
@@ -3181,9 +3185,12 @@
       <button type="button" class="enlace op1-vaciar" id="vaciarCalc">Vaciar datos</button>
     </main>`;
   }
+  let desdeElector = false; // el producto se eligió en el paso 1: la flecha atrás regresa a la lista de productos
   function vCalcular(q) {
     const cc = ui.calc;
-    if (q.p) { cc.p = q.p; cc.d = q.d || null; cc.dha = null; }
+    if (!q.p && desdeElector && fueAtras) { cc.p = null; cc.d = null; cc.dha = null; desdeElector = false; guardarUI(); }
+    // al volver con la flecha al mismo producto se conserva la dosis que la persona cambió
+    if (q.p && !(fueAtras && String(q.p) === String(cc.p))) { cc.p = q.p; cc.d = q.d || null; cc.dha = null; }
     const pDe = (id) => P(id) || (String(id || "").startsWith("o:") ? (otrasMarcas().map(pOtra).find((x) => x.id === id) || null) : null);
     if (cc.p && !pDe(cc.p)) cc.p = null;
     const esTecR = D.sesion.perfil.rol === "tecnico";
@@ -3197,7 +3204,7 @@
         ${cajaBuscaProd("Buscar producto", "P", "Nombre o ingrediente activo…")}
         ${top.length ? `<div class="op2-chips">${top.map((x) => `<button type="button" data-pchip="${h(x.id)}">${h(x.nombre)}</button>`).join("")}</div><span class="mini">Los más usados en ${h((cultivo(ui.cultivo) || {}).nombre || "tu cultivo")}</span>` : ""}
       </main>`, "calcular");
-      const elegir = (id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; guardarUI(); try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} vCalcular({}); window.scrollTo(0, 0); };
+      const elegir = (id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; guardarUI(); desdeElector = true; const dest = "#/calcular?p=" + encodeURIComponent(id); if (location.hash === dest) vCalcular({}); else location.hash = dest; };
       conectarBuscaProd(elegir, (x) => !/ed[aá]fico/i.test(x.categoria || "") || /^(soli|solei)\b/i.test(x.nombre) || /enmienda/i.test(x.categoria || ""), "P", { simple: true, nuevo: true, extra: () => otrasMarcas().map(pOtra) });
       $$("[data-pchip]").forEach((b) => b.addEventListener("click", () => elegir(b.dataset.pchip)));
       return;
@@ -3343,7 +3350,9 @@
       </main>`, "calcular");
     const re = () => { const y = window.scrollY; vCalcular({}); window.scrollTo(0, y); }; // al cambiar botones o datos, la vista se queda donde estaba
     $$("[data-op2vol]").forEach((b) => b.addEventListener("click", () => { cc.vol = b.dataset.op2vol; cc.ppo = ""; re(); }));
-    const cam = $("#op2Cambiar"); if (cam) cam.addEventListener("click", () => { cc.p = null; cc.d = null; cc.dha = null; guardarUI(); try { history.replaceState(null, "", "#/calcular"); } catch (er) {} vCalcular({}); });
+    const cam = $("#op2Cambiar"); if (cam) cam.addEventListener("click", () => { cc.p = null; cc.d = null; cc.dha = null; guardarUI(); const t = pila[pila.length - 1], a = pila[pila.length - 2];
+      if (desdeElector && a && a.h === "#/calcular") { desdeElector = false; history.back(); return; }
+      try { history.replaceState(null, "", "#/calcular"); if (t && t.h.startsWith("#/calcular")) t.h = "#/calcular"; } catch (er) {} vCalcular({}); });
     conectarBuscaProd((id) => { cc.p = id; cc.d = null; cc.dha = null; cc.usarMax = false; try { history.replaceState(null, "", "#/calcular?p=" + encodeURIComponent(id)); } catch (er) {} re(); },
       (p) => !/ed[aá]fico/i.test(p.categoria || "") || /^(soli|solei)\b/i.test(p.nombre) || /enmienda/i.test(p.categoria || ""), "P",
       { simple: true, nuevo: true, extra: () => otrasMarcas().map(pOtra) });
@@ -3510,7 +3519,10 @@
     $$("[data-ir]", box).forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.ir);
       if (n > (Number(ui.asisPaso) || 1)) { if (n === 2 && !a.cultivo && !a.cultivoTxt) { toast("Elige tu cultivo"); return; } if (n === 3 && !a.etapa) { toast("Elige la etapa"); return; } }
       if (n === 4) asisConf = null;
-      ui.asisPaso = n; re(); window.scrollTo(0, 0); }));
+      irAsis(n); }));
+    function irAsis(n) { const ant = Number(ui.asisPaso) || 1, h0 = pasosRuta[claveRuta(rutaDe(location.hash))];
+      if (n > ant) guardarPaso(() => { ui.asisPaso = ant; guardarUI(); re(); }); else if (h0) h0.pop();
+      ui.asisPaso = n; re(); window.scrollTo(0, 0); }
     $$("[data-lsel]", box).forEach((b) => b.addEventListener("click", () => { ui.asisLote = b.dataset.lsel; re(); }));
     $$("[data-lconf]", box).forEach((b) => b.addEventListener("click", () => { const v = b.dataset.lconf, ls = lotesAsis(a);
       const l = ls.find((x) => String(x.id) === String(v === "otro" ? ui.asisLote : v)) || ls[0];
@@ -3519,14 +3531,14 @@
       asisConf = { cult: String(a.cultivo), lote: v }; guardarUI(); re(); }));
     $$("[data-acult]", box).forEach((b) => b.addEventListener("click", () => { const v = b.dataset.acult;
       if (String(v) !== String(a.cultivo)) { a.cultivo = v; a.cultivoTxt = ""; a.etapa = ""; a.problemas = []; a.libres = {}; delete a.pendiente; }
-      if (box.querySelector(".a2-paso")) { ui.asisPaso = 2; re(); window.scrollTo(0, 0); } else re(); }));
+      if (box.querySelector(".a2-paso")) irAsis(2); else re(); }));
     $$("[data-aet]", box).forEach((b) => b.addEventListener("click", () => { a.etapa = b.dataset.aet;
-      if (box.querySelector(".a2-paso")) { ui.asisPaso = 3; re(); window.scrollTo(0, 0); } else re(); }));
+      if (box.querySelector(".a2-paso")) irAsis(3); else re(); }));
     $$("[data-aprob]", box).forEach((b) => b.addEventListener("click", () => { a.pendiente = Number(b.dataset.aprob); re(); }));
     // mientras escribe en Área o Última aplicación, el bloque queda abierto (se resume al recomendar)
     $$("[data-blq='3'] input, [data-blq='4'] input", box).forEach((el) => el.addEventListener("focus", () => { ui[el.closest("[data-blq]").dataset.blq === "3" ? "asisAreaEd" : "asisUltEd"] = true; }));
     $$("[data-ed]", box).forEach((b) => b.addEventListener("click", () => { ui[b.dataset.ed] = true; re(); }));
-    const v = $("#asisVaciar", box); if (v) v.addEventListener("click", () => { ui.asisPaso = 1; ui.asisAreaEd = false; ui.asisUltEd = false; });
+    const v = $("#asisVaciar", box); if (v) v.addEventListener("click", () => { delete pasosRuta[claveRuta(rutaDe(location.hash))]; ui.asisPaso = 1; ui.asisAreaEd = false; ui.asisUltEd = false; });
     const r = $("#asisBtn", box); if (r) r.addEventListener("click", () => { ui.asisAreaEd = false; ui.asisUltEd = false; guardarUI();
       setTimeout(() => { const res = $("#asisRes"); if (res && res.innerHTML) res.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); });
   }
@@ -4137,12 +4149,14 @@
         agricultor_nombre: ya ? ya.nombre : agr, agricultor_cedula: (ui.nlCed || "").replace(/\D/g, "") || (ya && ya.cedula) || null, agricultor_telefono: (ui.recTel || "").trim() || (ya && ya.telefono) || null }));
       ["nlCed", "nlNom", "nlEt", "nlProv", "nlSec", "nlGps"].forEach((x) => { delete ui[x]; });
       aplicarLoteReceta(nuevo); guardarUI(); toast("Lote guardado en Mis lotes"); return nuevo; };
-    $$("[data-paso]").forEach((b) => b.addEventListener("click", () => { if (loteNuevo && Number(b.dataset.paso) > 1 && (Number(ui.recPaso) || 1) === 1) { const fl = faltaLoteNuevo(); if (fl) { toast(fl); return; } crearLoteNuevo(); } ui.recPaso = Number(b.dataset.paso); ui.op2Add = false; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
+    const pasoReceta = (n) => { const ant = Number(ui.recPaso) || 1, h0 = pasosRuta[claveRuta(rutaDe(location.hash))];
+      if (n > ant) guardarPaso(() => { ui.recPaso = ant; ui.op2Add = false; guardarUI(); vMezcla(); }); else if (n < ant && h0) h0.pop(); };
+    $$("[data-paso]").forEach((b) => b.addEventListener("click", () => { if (loteNuevo && Number(b.dataset.paso) > 1 && (Number(ui.recPaso) || 1) === 1) { const fl = faltaLoteNuevo(); if (fl) { toast(fl); return; } crearLoteNuevo(); } pasoReceta(Number(b.dataset.paso)); ui.recPaso = Number(b.dataset.paso); ui.op2Add = false; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
     // Recetar: buscar al agricultor en la lista (por nombre, cédula, teléfono, sector, lote o cultivo)
     const rba = $("#recBuscaAgr"); if (rba) rba.addEventListener("input", () => { const pal = sinTilde(rba.value).trim().split(/\s+/); let n = 0;
       $$("[data-busca]").forEach((b) => { const si = pal.every((p) => b.dataset.busca.includes(p)); b.style.display = si ? "" : "none"; if (si) n++; });
       $("#recSinAgr").hidden = n > 0; });
-    $$("[data-rlote]").forEach((b) => b.addEventListener("click", () => { const l = lotes.find((x) => String(x.id) === b.dataset.rlote); if (!l) return; aplicarLoteReceta(l); ui.recPaso = 2; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
+    $$("[data-rlote]").forEach((b) => b.addEventListener("click", () => { const l = lotes.find((x) => String(x.id) === b.dataset.rlote); if (!l) return; aplicarLoteReceta(l); pasoReceta(2); ui.recPaso = 2; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
     const rEd = $("#recEdit"); if (rEd) rEd.addEventListener("click", () => { ui.recEditar = true; guardarUI(); vMezcla(); });
     const rLi = $("#recListo"); if (rLi) rLi.addEventListener("click", () => { ui.recEditar = false; guardarUI(); vMezcla(); });
     const re = () => { const y = window.scrollY; vMezcla(); window.scrollTo(0, y); };
@@ -5099,8 +5113,10 @@
     }
     let primera = true;
     const pasos = op2Ag() && !ed; let paso = 1;
-    function irPaso(n, subir) {
+    function irPaso(n, subir, atras) {
+      const ant = paso, h0 = pasosRuta[claveRuta(rutaDe(location.hash))];
       paso = Math.min(3, Math.max(1, n));
+      if (subir && !atras && paso > ant) guardarPaso(() => irPaso(ant, true, true)); else if (subir && !atras && paso < ant && h0) h0.pop();
       $$("#fr [data-paso]").forEach((e) => { e.hidden = pasos && Number(e.dataset.paso) !== paso; });
       $$("[data-ir]").forEach((b) => { const k = Number(b.dataset.ir); b.classList.toggle("hecho", k <= paso); b.classList.toggle("act", k === paso); });
       const at = $("#pAtras"), sg = $("#pSig"), gd = $("#fr button[type=submit]");
