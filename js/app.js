@@ -1131,7 +1131,7 @@
     if (!a) { location.hash = "#/agricultores"; return; }
     const propio = a.k === "__mios", wa = telWa(a.telefono), ids = new Set(a.lotes.map((l) => l.id));
     const visitas = a.lotes.flatMap((l) => visitasHechas(l.id)), recs = recetasDeAgr(a), regs = D.registros().filter((r) => ids.has(r.lote_id));
-    const ha = a.lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0), conGps = a.lotes.find((l) => l.latitud), l0 = a.lotes[0];
+    const ha = a.lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0), l0 = a.lotes[0];
     const unicos = []; const vistos = new Set(); regs.forEach((r) => { const k = grupoReg(r); if (!vistos.has(k)) { vistos.add(k); unicos.push(r); } });
     const nomL = (id) => (a.lotes.find((l) => l.id === id) || {}).nombre || "";
     const hist = visitas.map((v) => ({ f: v.fecha, i: IC.problema, t: "Visita · " + fechaCorta(v.fecha), s: [nomL(v.lote_id), v.objetivo === "Receta" ? "Receta: " + (v.producto_nombre || "") : v.observaciones].filter(Boolean).join(" · "), href: "#/lote/" + v.lote_id, x: "" }))
@@ -1140,14 +1140,14 @@
       .sort((x, y) => String(y.f).localeCompare(String(x.f)));
     pintar(`<header class="ag-cab"><a class="op2-redondo" href="#/agricultores" aria-label="Volver">${ic.atras}</a><div class="t"><small>${h([a.lotes.map((l) => l.sector).filter(Boolean)[0], a.telefono].filter(Boolean).join(" · ") || "Agricultor")}</small><h1>${h(a.nombre || "Sin agricultor")}</h1></div>${btnMenu("op2-redondo")}</header>
       <main class="cont op2-cont">
-        ${propio || (!wa && !conGps) ? "" : `<div class="ag-botones">${wa ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}">${ic.wa}WhatsApp</a><a class="btn sec" href="tel:${h(a.telefono)}">Llamar</a>` : ""}${conGps ? `<a class="btn sec" target="_blank" rel="noopener" href="${h(mapaURL(conGps.latitud, conGps.longitud))}">Ubicación</a>` : ""}</div>`}
+        ${propio || !wa ? "" : `<div class="ag-botones">${wa ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}">${ic.wa}WhatsApp</a><a class="btn sec" href="tel:${h(a.telefono)}">Llamar</a>` : ""}</div>`}
         <div class="tc-stats">${statTec("#/agricultor?a=" + encodeURIComponent(a.k), IC.finca, ha ? L.fmt(ha) : "—", "hectáreas")}${statTec("#/agenda", IC.problema, visitas.length, "visitas")}${statTec("#/emitidas", IC.fumigar, recs.length, "recetas")}</div>
         ${propio ? (() => { const cu = L.cuentas(regs.filter((r) => !r.borrado)); return `<a class="card" href="#/cuentas" style="text-decoration:none;color:inherit;gap:6px"><div class="fila"><span class="etq">Cuentas de mis lotes</span><span class="mini">Ver detalle</span></div>
           <div class="ag-grid tres"><div class="ag-dato"><small>Ventas</small><b>${dinero(cu.ingreso)}</b></div><div class="ag-dato"><small>Gastos</small><b>${dinero(cu.gasto)}</b></div><div class="ag-dato"><small>${cu.ganancia >= 0 ? "Ganancia" : "Pérdida"}</small><b style="color:${cu.ganancia >= 0 ? "var(--verde)" : "var(--rojo)"}">${dinero(Math.abs(cu.ganancia))}</b></div></div></a>
           <a class="btn sec op2-grande" href="#/cosecha">${ic.mas}Anotar cosecha o venta</a>`; })() : ""}
         <div class="ag-grid tres">${tileAg("#/visita?lote=" + encodeURIComponent(l0.id), IC.anotar, "Registrar visita", "")}<button type="button" class="ag-tile dest" data-recetar="${h(l0.id)}">${IC.fumigar}<b>Recetar</b></button>${tileAg("#/agendar?lote=" + encodeURIComponent(l0.id), IC.hoy, "Agendar", "")}</div>
         <div class="op2-sec"><span>Sus lotes</span><a href="#/lotes?nuevo=1${propio ? "" : "&agr=" + encodeURIComponent(a.nombre) + (a.cedula ? "&ced=" + encodeURIComponent(a.cedula) : "") + (a.telefono ? "&tel=" + encodeURIComponent(a.telefono) : "")}">+ Lote</a></div>
-        ${a.lotes.map((l) => deslizable(l.id, filaTec("#/lote/" + h(l.id), l.cultivo_id ? icoCult(l.cultivo_id) : IC.finca, h(l.nombre + (cultLote(l) ? " · " + cultLote(l) : "")), h([l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", plantasLote(l), etLote(l)].filter(Boolean).join(" · "))))).join("")}
+        ${a.lotes.map((l) => deslizable(l.id, filaTec("#/lote/" + h(l.id), l.cultivo_id ? icoCult(l.cultivo_id) : IC.finca, h(l.nombre + (cultLote(l) ? " · " + cultLote(l) : "")), h([l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", plantasLote(l), etLote(l)].filter(Boolean).join(" · ")))) + (l.latitud ? bloqueUbicLote(l) : "")).join("")}
         <span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>
         <div class="op2-sec"><span>Historial</span></div>
         ${hist.slice(0, 12).map((x) => filaTec(h(x.href), x.i, h(x.t), h(x.s), x.x)).join("") || `<div class="vacio">Aún no hay visitas, recetas ni actividades.</div>`}
@@ -4471,7 +4471,7 @@
     return `<div class="card" style="flex-direction:row;align-items:center;gap:10px;padding:10px 12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
       <b style="font-size:14px">Ubicación GPS del lote</b><span class="mini">${h([l.sector, l.provincia].filter(Boolean).join(", "))}</span>
       <span class="mini">${Number(l.latitud).toFixed(5)}, ${Number(l.longitud).toFixed(5)}${pre > 0 ? " · precisión ±" + L.fmt(pre, 0) + " m" : ""}</span></div>
-      <a class="op2-chip-btn" style="white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;min-height:38px" target="_blank" rel="noopener" href="${h(url)}">Cómo llegar</a></div>`;
+      <a class="op2-chip-btn" style="white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;min-height:38px" target="_blank" rel="noopener" href="${h(url)}">${esTecnico() ? "Ver en el mapa" : "Cómo llegar"}</a></div>`;
   }
   function vLotesOp2() {
     const lotes = D.lotes(), regs = D.registros(), al = L.alertas(regs, lotes, hoy());
