@@ -3939,7 +3939,7 @@
       const tarjAgr = agrTxt || lote ? `<button type="button" class="op2-agr-sel" data-paso="1"><span class="av">${h(iniciales(agrTxt || "?"))}</span><span class="tx"><b>${h(agrTxt || "Sin nombre")}</b><small>${h([lote ? lote.nombre : "", (ui.recCult || "").split(" · ")[0], L.fmt(haSuelo, 2) + " ha", hayTanque ? L.fmt(cargas, 1) + (esTq ? (cargas === 1 ? " tanque" : " tanques") : (cargas === 1 ? " bomba" : " bombas")) : ""].filter(Boolean).join(" · "))}</small></span>${ic.editar}</button>` : "";
       let cuerpo = "";
       if (paso === 1) cuerpo = `${bloqueVisita}<h2 class="op2-sub">¿Para qué agricultor?</h2>
-        ${ags.length ? `<div class="op2-lista">${ags.map((a) => a.lotes.map((l) => `<button type="button" class="op2-item op2-pick ${lote && l.id === lote.id ? "sel" : ""}" data-rlote="${h(l.id)}"><span class="op2-num fum">${h(iniciales(a.nombre || "Yo"))}</span><span class="tx"><b>${h(a.nombre || "Mis lotes")}</b><span>${h([l.nombre, cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</span></span></button>`).join("")).join("")}</div>`
+        ${ags.length ? `<input id="recBuscaAgr" class="op2-input" type="search" placeholder="Buscar agricultor, sector o lote" autocomplete="off" aria-label="Buscar agricultor"><div class="vacio" id="recSinAgr" hidden>Ningún agricultor coincide.</div><div class="op2-lista">${ags.map((a) => a.lotes.map((l) => `<button type="button" class="op2-item op2-pick ${lote && l.id === lote.id ? "sel" : ""}" data-rlote="${h(l.id)}" data-busca="${h(sinTilde([a.nombre || "Mis lotes", a.cedula, a.telefono, l.nombre, l.sector, cultLote(l)].filter(Boolean).join(" ")))}"><span class="op2-num fum">${h(iniciales(a.nombre || "Yo"))}</span><span class="tx"><b>${h(a.nombre || "Mis lotes")}</b><span>${h([l.nombre, cultLote(l), l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : ""].filter(Boolean).join(" · "))}</span></span></button>`).join("")).join("")}</div>`
           : `<div class="vacio">Crea en «Mis lotes» los lotes de los agricultores que visitas para elegirlos aquí. <a href="#/lotes?nuevo=1">+ Crear lote</a></div>`}
         <details class="op2-det" ${ags.length && !(visSi && !lote) ? "" : "open"}><summary>Escribir o ajustar los datos</summary>${bloqueMisDatos}</details>
         <button type="button" class="btn op2-grande" data-paso="2">Siguiente</button>`;
@@ -4082,6 +4082,10 @@
       ["nlCed", "nlNom", "nlEt", "nlProv", "nlSec", "nlGps"].forEach((x) => { delete ui[x]; });
       aplicarLoteReceta(nuevo); guardarUI(); toast("Lote guardado en Mis lotes"); return nuevo; };
     $$("[data-paso]").forEach((b) => b.addEventListener("click", () => { if (loteNuevo && Number(b.dataset.paso) > 1 && (Number(ui.recPaso) || 1) === 1) { const fl = faltaLoteNuevo(); if (fl) { toast(fl); return; } crearLoteNuevo(); } ui.recPaso = Number(b.dataset.paso); ui.op2Add = false; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
+    // Recetar: buscar al agricultor en la lista (por nombre, cédula, teléfono, sector, lote o cultivo)
+    const rba = $("#recBuscaAgr"); if (rba) rba.addEventListener("input", () => { const pal = sinTilde(rba.value).trim().split(/\s+/); let n = 0;
+      $$("[data-busca]").forEach((b) => { const si = pal.every((p) => b.dataset.busca.includes(p)); b.style.display = si ? "" : "none"; if (si) n++; });
+      $("#recSinAgr").hidden = n > 0; });
     $$("[data-rlote]").forEach((b) => b.addEventListener("click", () => { const l = lotes.find((x) => String(x.id) === b.dataset.rlote); if (!l) return; aplicarLoteReceta(l); ui.recPaso = 2; guardarUI(); vMezcla(); window.scrollTo(0, 0); }));
     const rEd = $("#recEdit"); if (rEd) rEd.addEventListener("click", () => { ui.recEditar = true; guardarUI(); vMezcla(); });
     const rLi = $("#recListo"); if (rLi) rLi.addEventListener("click", () => { ui.recEditar = false; guardarUI(); vMezcla(); });
