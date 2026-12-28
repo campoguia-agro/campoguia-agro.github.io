@@ -778,20 +778,21 @@
   document.addEventListener("click", (e) => { if (!(e.target.closest && e.target.closest("[data-clave-luego]"))) return; S.set("clave_aviso", Date.now()); const a = $("#avClave"); if (a) a.remove(); });
   // crear o cambiar la clave; con clave temporal (restablecida por el administrador) es obligatorio y no hay atrás
   function vClave() {
-    const p = D.sesion.perfil, temporal = !!p.clave_temporal, tiene = !!p.tiene_clave;
-    pintar(`${temporal ? `<header class="barra"><div class="t"><small>Tu cuenta</small><strong>Crea tu clave nueva</strong></div></header>` : barra(tiene ? "Cambiar mi clave" : "Crear mi clave", "Mi cuenta", "#/perfil")}
+    const p = D.sesion.perfil, temporal = !!p.clave_temporal, tiene = !!p.tiene_clave, obligada = temporal || faltaClaveTecnico(p);
+    pintar(`${obligada ? `<header class="barra"><div class="t"><small>Tu cuenta</small><strong>${temporal ? "Crea tu clave nueva" : "Crea tu clave"}</strong></div></header>` : barra(tiene ? "Cambiar mi clave" : "Crear mi clave", "Mi cuenta", "#/perfil")}
       <main class="cont"><form class="card" id="fc" novalidate>
         ${temporal ? `<div class="aviso ambar"><div>Entraste con una clave temporal. Crea ahora tu clave propia para seguir usando la app.</div></div>`
+          : obligada ? `<div class="aviso ambar"><div>Como técnico ves datos de agricultores, por eso tu cuenta necesita una clave. Desde que la crees, ingresarás con cédula y clave.</div></div>`
           : tiene ? "" : `<div class="aviso azul"><div>Con tu clave nadie más podrá entrar a tu cuenta, aunque sepa tu cédula y tu celular. Desde que la crees, ingresarás con cédula y clave.</div></div>`}
         ${tiene && !temporal ? campoClave("actual", "Tu clave actual", "", "current-password") : ""}
         ${campoClave("nueva", tiene && !temporal ? "Clave nueva" : "Crea tu clave", AYUDA_CLAVE)}
         ${campoClave("nueva2", "Repite la clave")}
         <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
         <button class="btn" type="submit">Guardar clave</button>
-        ${temporal ? `<button class="btn sec" type="button" id="salirClave">Cerrar sesión</button>` : ""}
+        ${obligada ? `<button class="btn sec" type="button" id="salirClave">Cerrar sesión</button>` : ""}
       </form></main>`, null);
     const f = $("#fc"); conectarVerClave(f);
-    if (temporal) $("#salirClave").addEventListener("click", async () => { await D.salir(); location.hash = "#/entrar"; router(); });
+    if (obligada) $("#salirClave").addEventListener("click", async () => { await D.salir(); location.hash = "#/entrar"; router(); });
     f.addEventListener("submit", async (e) => {
       e.preventDefault(); const b = f.querySelector("button[type=submit]"), er = $("#err"); er.textContent = "";
       const nueva = f.nueva.value, actual = f.actual ? f.actual.value : "";
@@ -799,10 +800,13 @@
       if (nueva.length < 6) { er.textContent = "La clave debe tener al menos 6 caracteres."; f.nueva.focus(); return; }
       if (nueva !== f.nueva2.value) { er.textContent = "Las dos claves no son iguales. Escríbelas de nuevo."; f.nueva2.focus(); return; }
       b.disabled = true;
-      try { await D.crearClave(nueva, actual); toast("Tu clave quedó guardada"); location.hash = temporal ? "#/" : "#/perfil"; router(); }
+      try { await D.crearClave(nueva, actual); toast("Tu clave quedó guardada"); location.hash = obligada ? "#/" : "#/perfil"; router(); }
       catch (x) { er.textContent = x.codigo === "red" ? "Necesitas internet para guardar tu clave. Inténtalo cuando tengas señal." : x.message; b.disabled = false; }
     });
   }
+
+  // los técnicos sin clave deben crearla (solo con señal: sin internet no se puede guardar y no se les bloquea)
+  function faltaClaveTecnico(p) { return !!p && p.rol === "tecnico" && p.tiene_clave === false && navigator.onLine !== false; }
 
   // ------------------------------------------------------------ BIENVENIDA / CUENTA
   function vBienvenida(modo) {
@@ -871,7 +875,9 @@
       <h2 style="font-size:20px">Ingresa con tu cédula y tu clave</h2>
       <label class="campo">Número de cédula<input name="cedula" inputmode="numeric" maxlength="10" autocomplete="username" required></label>
       <div id="bloqueClave" style="display:flex;flex-direction:column;gap:8px">${campoClave("clave", "Tu clave", "", "current-password")}
-        ${hayWa ? `<a id="olvide" target="_blank" rel="noopener" href="#" style="font-weight:600;font-size:14px">¿Olvidaste tu clave? Pídela a tu asesor por WhatsApp</a>` : `<span class="mini">¿Olvidaste tu clave? Pide a tu asesor que la restablezca.</span>`}</div>
+        <button type="button" id="pedirClave" style="background:none;border:0;padding:6px 0;text-align:left;font-weight:600;font-size:14px;color:inherit;text-decoration:underline;cursor:pointer">¿Olvidaste tu clave? Pide una nueva</button>
+        <p class="mini" id="pedido" role="status" style="margin:0" hidden></p>
+        ${hayWa ? `<a id="olvide" target="_blank" rel="noopener" href="#" style="font-weight:600;font-size:14px" hidden>Avisar a tu asesor por WhatsApp</a>` : ""}</div>
       <div id="bloqueTel" hidden style="display:none;flex-direction:column;gap:8px"><label class="campo">Celular con el que te registraste<input name="telefono" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="09…"><small>Solo para cuentas que todavía no tienen clave. Al entrar te ayudaremos a crear una.</small></label></div>
       <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
       <button class="btn" type="submit">Ingresar</button>
@@ -886,7 +892,15 @@
       $("#cambiaModo").textContent = tel ? "Ya tengo clave · entrar con mi clave" : "Todavía no tengo clave · entrar con mi celular"; $("#err").textContent = "";
     };
     $("#cambiaModo").addEventListener("click", () => ponerModo(!modoTel));
-    const olvide = $("#olvide");
+    const olvide = $("#olvide"), pedir = $("#pedirClave");
+    if (pedir) pedir.addEventListener("click", async () => {
+      const ced = f.cedula.value.replace(/\D/g, ""), aviso = $("#pedido"); $("#err").textContent = "";
+      if (ced.length !== 10) { $("#err").textContent = "Escribe primero tu cédula (10 dígitos)."; f.cedula.focus(); return; }
+      pedir.disabled = true;
+      try { await D.pedirClave(ced); aviso.textContent = "Pedido enviado. Si la cédula tiene cuenta, tu asesor te enviará una clave temporal al WhatsApp con el que te registraste."; }
+      catch (x) { aviso.textContent = x.codigo === "red" ? "Para pedir la clave necesitas internet." : x.message; pedir.disabled = false; }
+      aviso.hidden = false; if (olvide) olvide.hidden = false;
+    });
     if (olvide) { const actualizar = () => { olvide.href = waLink("Hola " + aj("nombre_asesor", "") + ", olvidé mi clave de " + NOMBRE + ". Mi cédula es " + f.cedula.value.replace(/\D/g, "") + ". ¿Me ayudas a restablecerla?"); }; actualizar(); f.cedula.addEventListener("input", actualizar); }
     f.addEventListener("submit", async (e) => {
       e.preventDefault(); const b = f.querySelector("button[type=submit]"); $("#err").textContent = "";
@@ -5489,7 +5503,7 @@
   // si algo falla al pintar una pantalla, no se queda en blanco: se avisa y se puede recargar
   function router() {
     try { routerInterno(); }
-    catch (e) { console.error(e); const a = $("#app"); if (a) a.innerHTML = `<div class="cargando">No se pudo abrir esta pantalla.<br><small>Toca para intentar de nuevo.</small><br><br><a class="btn" href="#/" onclick="location.reload();return false">Recargar</a></div>`; }
+    catch (e) { console.error(e); D.reportarError(e && e.message); const a = $("#app"); if (a) a.innerHTML = `<div class="cargando">No se pudo abrir esta pantalla.<br><small>Toca para intentar de nuevo.</small><br><br><a class="btn" href="#/" onclick="location.reload();return false">Recargar</a></div>`; }
   }
   function routerInterno() {
     if (!D.catalogo) { $("#app").innerHTML = `<div class="cargando">Cargando información técnica…<br><small>La primera vez necesitas internet.</small></div>`; return; }
@@ -5499,7 +5513,7 @@
     if (!/^\/(lotes?|registrar|visita|emitidas)\b/.test(ruta)) { mlTab = null; mlAbiertos.clear(); } // al salir de Mis lotes (y sus pantallas) se reinicia
     const seg = ruta.split("/").filter(Boolean).map(decodeURIComponent);
     if (!D.sesion) return vBienvenida(seg[0] === "registro" ? "registro" : "entrar");
-    if (D.sesion.perfil && D.sesion.perfil.clave_temporal && seg[0] !== "clave") { location.hash = "#/clave"; return; } // clave temporal: primero crea la tuya
+    if (D.sesion.perfil && (D.sesion.perfil.clave_temporal || faltaClaveTecnico(D.sesion.perfil)) && seg[0] !== "clave") { location.hash = "#/clave"; return; } // clave temporal o técnico sin clave: primero crea la tuya
     MODO_CALC = false; // la simulación del técnico solo vale dentro de la calculadora de fertilización
     switch (seg[0]) {
       case undefined: return vInicio();

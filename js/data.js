@@ -53,7 +53,30 @@
     const m = String((e && (e.message || e.msg)) || e || "");
     for (const k in MENSAJES) if (m.includes(k)) { const err = new Error(MENSAJES[k]); err.codigo = k; return err; }
     if (/fetch|network|Failed|timeout/i.test(m)) { const err = new Error("Sin conexión. Se guardará y se enviará cuando tengas señal."); err.codigo = "red"; return err; }
-    return new Error(m || "Ocurrió un error.");
+    // códigos que las pantallas reconocen por su nombre
+    const propio = CODIGOS.find((k) => m.includes(k));
+    if (propio) { const err = new Error(propio); err.codigo = propio; return err; }
+    // el panel del administrador sí ve el detalle; en la app solo un aviso general y el detalle queda anotado
+    if (ES_PANEL) return new Error(m || "Ocurrió un error.");
+    reportarError(m);
+    return new Error("Algo salió mal. Inténtalo de nuevo.");
+  }
+  const CODIGOS = ["demasiadas_solicitudes", "demasiadas_sugerencias", "mensaje_corto", "logo_invalido", "sin_permiso", "rol_invalido"];
+  const ES_PANEL = /admin\.html$/.test((window.location && window.location.pathname) || "");
+  const VERSION_APP = "v373";
+  let enviados = 0; const vistos = new Set();
+  function reportarError(detalle) {
+    try {
+      const m = String(detalle || "").slice(0, 400);
+      if (!m || ES_PANEL || enviados >= 5 || vistos.has(m) || /fetch|network|Failed to|timeout|Load failed|ResizeObserver|^Script error/i.test(m)) return;
+      vistos.add(m); enviados++;
+      const p = { mensaje: m, pantalla: String(window.location.hash || "#/").split(/[?]/)[0].split("/").slice(0, 2).join("/"), version: VERSION_APP, dispositivo: String((navigator && navigator.userAgent) || "").slice(0, 160) };
+      Promise.resolve(B.reportarError(p)).catch(() => {});
+    } catch (e) { /* avisar de un error nunca debe causar otro */ }
+  }
+  if (window.addEventListener) {
+    window.addEventListener("error", (e) => { if (e && e.message) reportarError(e.message + (e.filename ? " @ " + String(e.filename).split("/").pop() + ":" + e.lineno : "")); });
+    window.addEventListener("unhandledrejection", (e) => { const r = e && e.reason; if (r && !r.codigo) reportarError(r.message || r); });
   }
 
   // ------------------------------------------------------------------ Supabase
@@ -86,6 +109,8 @@
     },
     registrar: (p) => rpc("app_registrar", { p }),
     ingresar: (cedula, telefono, clave) => rpc("app_ingresar", clave ? { p_cedula: cedula, p_clave: clave } : { p_cedula: cedula, p_telefono: telefono }),
+    pedirClave: (cedula) => rpc("app_pedir_clave", { p_cedula: cedula }),
+    reportarError: (p) => cliente().rpc("app_reportar_error", { p }).then(() => {}),
     crearClave: (token, clave, actual) => rpc("app_crear_clave", { p_token: token, p_clave: clave, p_actual: actual || null }),
     misDatos: (token) => rpc("app_mis_datos", { p_token: token }),
     sincronizar: async (token, lotes, registros) => {
@@ -167,6 +192,12 @@
       const token = uuid(); db.sesiones[token] = a.id; demoSave(db);
       return { token, perfil: demoPerfil(a) };
     },
+    async pedirClave(cedula) {
+      const a = demoDB().agricultores.find((x) => x.cedula === String(cedula || "").replace(/\D/g, "") && x.activo !== false), l = Store.get("demo_pedidos", []);
+      if (a && !l.some((x) => x.agricultor_id === a.id && x.estado === "pendiente")) { l.push({ id: uuid(), agricultor_id: a.id, creado: new Date().toISOString(), estado: "pendiente" }); Store.set("demo_pedidos", l); }
+      return { ok: true };
+    },
+    async reportarError(p) { const l = Store.get("demo_errores", []); l.push(Object.assign({ id: l.length + 1, creado: new Date().toISOString(), ultimo: new Date().toISOString(), veces: 1, estado: "nuevo" }, p)); Store.set("demo_errores", l.slice(-50)); },
     async crearClave(token, clave, actual) {
       await espera();
       const db = demoDB(), a = db.agricultores.find((x) => x.id === db.sesiones[token]);
@@ -244,7 +275,8 @@
   const Datos = {
     modoDemo: MODO_DEMO,
     store: Store,
-    uuid, normTel, cedulaValida,
+    uuid, normTel, cedulaValida, reportarError,
+    pedirClave: (cedula) => B.pedirClave(cedula),
     catalogo: Store.get("catalogo", null),
     sesion: Store.get("sesion", null),            // {token, perfil}
     mis: Store.get("mis", { lotes: [], registros: [] }),
@@ -500,6 +532,7 @@
     async versionPublicada() { return Supa.versionCatalogo(); },
     async actualizarAgricultor(id, cambios) { const { error: e } = await cliente().from("agricultores").update(cambios).eq("id", id); if (e) throw error(e); },
     async actualizarSolicitud(id, cambios) { const { error: e } = await cliente().from("solicitudes_visita").update(cambios).eq("id", id); if (e) throw error(e); },
+    async actualizarFila(t, id, cambios) { const { error: e } = await cliente().from(t).update(cambios).eq("id", id); if (e) throw error(e); },
     async actualizarSugerencia(id, cambios) { const { error: e } = await cliente().from("sugerencias").update(cambios).eq("id", id); if (e) throw error(e); },
     // genera una clave temporal de 6 dígitos (vale 7 días); la persona debe cambiarla al ingresar
     async restablecerClave(id) { return rpc("admin_restablecer_clave", { p_agricultor: id }); },
@@ -524,6 +557,8 @@
       if (t === "solicitudes_visita") return Store.get("demo_visitas", []).map((x) => Object.assign({ agricultor_id: "demo" }, x));
       if (t === "sugerencias") return Store.get("demo_sugerencias", []);
       if (t === "otros_productos") return Store.get("demo_otros", []);
+      if (t === "solicitudes_clave") return Store.get("demo_pedidos", []);
+      if (t === "errores_app") return Store.get("demo_errores", []);
       const b = await borradorDemo();
       if (t === "ajustes") return Object.entries(b.ajustes || {}).map(([clave, valor]) => ({ clave, valor }));
       return b[t] || [];
@@ -554,6 +589,7 @@
     },
     async versionPublicada() { return Demo.versionCatalogo(); },
     async actualizarSolicitud(id, cambios) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, cambios) : x)); },
+    async actualizarFila(t, id, cambios) { const k = t === "errores_app" ? "demo_errores" : "demo_pedidos"; Store.set(k, Store.get(k, []).map((x) => String(x.id) === String(id) ? Object.assign(x, cambios) : x)); },
     async actualizarSugerencia(id, cambios) { Store.set("demo_sugerencias", Store.get("demo_sugerencias", []).map((x) => x.id === id ? Object.assign(x, cambios) : x)); },
     async actualizarAgricultor(id, cambios) { const db = demoDB(); const a = db.agricultores.find((x) => x.id === id); if (a) Object.assign(a, cambios); demoSave(db); },
     async restablecerClave(id) { const db = demoDB(), a = db.agricultores.find((x) => x.id === id); if (!a) throw new Error("No encontramos esa cuenta."); const t = String(Math.floor(100000 + Math.random() * 900000)); a.clave_demo = t; a.clave_temporal = true; demoSave(db); return t; },

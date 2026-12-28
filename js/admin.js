@@ -213,7 +213,7 @@
   };
 
   // ------------------------------------------------------------ layout
-  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["visitas", "Solicitudes de visita"], ["sugerencias", "Sugerencias y errores"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
+  const MENU = [["resumen", "Resumen"], ["productos", "Productos"], ["problemas", "Problemas por cultivo"], ["recomendaciones", "Recomendaciones"], ["plan_sanitario", "Plan sanitario"], ["plan_fertilizacion", "Plan de fertilización"], ["compatibilidad", "Compatibilidad de mezclas"], ["otros_productos", "Otras marcas"], ["ia_propiedades", "Propiedades de I.A."], ["cultivos", "Requerimiento de los cultivos"], ["etapas", "Cultivos y etapas"], ["visitas", "Solicitudes de visita"], ["sugerencias", "Sugerencias y errores"], ["pedidos", "Pedidos de clave"], ["errores", "Errores de la app"], ["agricultores", "Agricultores y registros"], ["recetas", "Recetas emitidas"], ["reglas", "Reglas de fertilización"], ["ajustes", "Ajustes de la app"]];
   const hayCambios = () => store.get("cambios", false);
   const marcarCambio = () => { store.set("cambios", true); const b = $("#estadoPub"); if (b) b.outerHTML = estadoPub(); };
   const estadoPub = () => hayCambios()
@@ -222,7 +222,7 @@
   function marco(seccion, contenido) {
     $("#adm").innerHTML = `<div class="adm">
       <nav class="adm-nav" aria-label="Secciones"><h1 style="display:flex;align-items:center;gap:10px"><img src="icons/logo-admin.png" alt="" width="36" height="36" style="border-radius:9px;flex-shrink:0">${h(NOMBRE)} · Admin</h1>
-        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : k === "visitas" ? (DB.solicitudes_visita || []).filter((x) => x.estado === "pendiente").length : k === "sugerencias" ? (DB.sugerencias || []).filter((x) => x.estado === "nueva").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
+        ${MENU.map(([k, t]) => { const nSol = k === "agricultores" ? (DB.agricultores || []).filter((a) => a.rol_solicitado === "tecnico").length : k === "visitas" ? (DB.solicitudes_visita || []).filter((x) => x.estado === "pendiente").length : k === "sugerencias" ? (DB.sugerencias || []).filter((x) => x.estado === "nueva").length : k === "pedidos" ? (DB.solicitudes_clave || []).filter((x) => x.estado === "pendiente").length : k === "errores" ? (DB.errores_app || []).filter((x) => x.estado === "nuevo").length : 0; return `<a href="#${k}" class="${k === seccion ? "sel" : ""}" ${k === seccion ? 'aria-current="page"' : ""}>${t}${nSol ? ` <span class="badge-sol" title="Solicitudes de técnico agrícola">${nSol}</span>` : ""}</a>`; }).join("")}
         <div class="pie"><span>${h(usuario && usuario.email)}${A.modoDemo ? " · modo demo" : ""}</span><a href="index.html" style="padding:0;min-height:0;color:#DCE7F1">Abrir la app del agricultor →</a><button id="salir">Cerrar sesión</button></div>
       </nav>
       <main class="adm-main">${contenido}</main></div>`;
@@ -711,6 +711,58 @@
     const nav = (c) => { const p = new URLSearchParams(Object.assign({ d: dias, rol }, c)); location.hash = "#recetas?" + p.toString(); };
     $("#rcD").addEventListener("change", (e) => nav({ d: e.target.value })); $("#rcR").addEventListener("change", (e) => nav({ rol: e.target.value }));
   }
+  async function restablecer(sel) {
+    if (!(await UI.confirmar("Se creará una clave temporal para " + sel.nombres + ". Con ella podrá ingresar y tendrá que crear su propia clave. La clave anterior dejará de servir. ¿Restablecer?", { ok: "Restablecer clave" }))) return false;
+    try {
+      const clave = await A.restablecerClave(sel.id);
+      const msg = "Hola " + String(sel.nombres || "").split(" ")[0] + ", tu clave temporal de CampoGuía es " + clave + ". Ingresa con tu cédula y esta clave; la app te pedirá crear tu clave propia. Vale 7 días.";
+      let n = String(sel.telefono || "").replace(/\D/g, ""); if (n.startsWith("0")) n = "593" + n.slice(1);
+      const enviar = await UI.confirmar("Clave temporal de " + sel.nombres + ": " + clave + ". Vale 7 días. ¿Se la envías por WhatsApp?", { ok: "Abrir WhatsApp", cancelar: "Cerrar" });
+      if (enviar && n) window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+      return true;
+    } catch (er) { toast(er.message || "No se pudo restablecer la clave."); return false; }
+  }
+  const fechaHora = (t) => { try { return new Date(t).toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return t || ""; } };
+  async function cargarAvisos() {
+    for (const t of ["solicitudes_clave", "errores_app"]) { try { DB[t] = await A.listar(t); } catch (e) { DB[t] = DB[t] || []; } }
+  }
+  function vPedidos() {
+    const ags = Object.fromEntries((DB.agricultores || []).map((a) => [a.id, a]));
+    const lista = (DB.solicitudes_clave || []).filter((x) => x.estado === "pendiente").sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    marco("pedidos", `<div class="adm-cab"><div><h2>Pedidos de clave</h2><div class="mini" style="margin-top:4px">La clave temporal se envía solo al celular registrado. Si dudas, confirma por llamada antes de enviarla.</div></div><div class="botones"><button class="btn sec" id="recargar">Actualizar</button></div></div>
+      ${lista.map((x) => { const a = ags[x.agricultor_id] || {}; return `<div class="card" style="gap:8px;margin-bottom:10px"><b>${h(a.nombres || "Usuario")}</b><span class="mini">Cédula ${h(a.cedula)} · ${h(a.telefono)} · pedido ${h(fechaHora(x.creado))}</span><div class="acciones"><button class="btn chico" data-enviar="${h(x.id)}">Crear clave y enviar</button><button class="btn sec chico" data-cerrar="${h(x.id)}">Descartar</button></div></div>`; }).join("") || `<div class="vacio">No hay pedidos pendientes.</div>`}`);
+    const cerrar = async (id) => { try { await A.actualizarFila("solicitudes_clave", id, { estado: "atendida", atendido: new Date().toISOString() }); await cargarAvisos(); } catch (e) { toast("No se pudo guardar: " + e.message); } router(); };
+    $("#recargar").addEventListener("click", async () => { await cargarSeguimiento(); await cargarAvisos(); router(); toast("Datos actualizados"); });
+    $$("[data-cerrar]").forEach((b) => b.addEventListener("click", () => cerrar(b.dataset.cerrar)));
+    $$("[data-enviar]").forEach((b) => b.addEventListener("click", async () => {
+      const x = lista.find((y) => String(y.id) === b.dataset.enviar), a = x && ags[x.agricultor_id];
+      if (!a) return toast("No encontramos esa cuenta. Toca Actualizar.");
+      if (await restablecer(a)) cerrar(x.id);
+    }));
+  }
+  function vErrores() {
+    const lista = (DB.errores_app || []).slice().sort((a, b) => String(b.ultimo).localeCompare(String(a.ultimo))).slice(0, 100);
+    marco("errores", `<div class="adm-cab"><div><h2>Errores de la app</h2><div class="mini" style="margin-top:4px">Se anotan solos cuando algo falla en un celular.</div></div><div class="botones"><button class="btn sec" id="recargar">Actualizar</button></div></div>
+      ${lista.map((x) => `<div class="card" style="gap:6px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${h(x.veces)} ${Number(x.veces) === 1 ? "vez" : "veces"} · ${h(x.pantalla || "")}</b><span class="pill ${x.estado === "nuevo" ? "ambar" : "gris"}">${x.estado === "nuevo" ? "Nuevo" : "Revisado"}</span></div><span style="word-break:break-word">${h(x.mensaje)}</span><span class="mini">Último: ${h(fechaHora(x.ultimo))} · ${h(x.version || "")} · ${h(x.dispositivo || "")}</span>${x.estado === "nuevo" ? `<div class="acciones"><button class="btn chico" data-ok="${h(x.id)}">Marcar revisado</button></div>` : ""}</div>`).join("") || `<div class="vacio">No hay errores anotados.</div>`}`);
+    $("#recargar").addEventListener("click", async () => { await cargarAvisos(); router(); toast("Datos actualizados"); });
+    $$("[data-ok]").forEach((b) => b.addEventListener("click", async () => { try { await A.actualizarFila("errores_app", b.dataset.ok, { estado: "revisado" }); await cargarAvisos(); } catch (e) { toast("No se pudo guardar: " + e.message); } router(); }));
+  }
+  // copia de seguridad: todo en un archivo que se descarga a este equipo (las claves y las fotos no van)
+  const TABLAS_COPIA = ["agricultores", "lotes", "registros", "recetas_log", "solicitudes_visita", "sugerencias", "otros_productos", "ia_propiedades", "ajustes", "cultivos", "etapas", "productos", "problemas", "recomendaciones", "plan_sanitario", "plan_fertilizacion", "compatibilidad"];
+  async function descargarCopia() {
+    const b = $("#copia"); b.disabled = true; b.textContent = "Preparando…";
+    try {
+      const copia = { app: "CampoGuía", fecha: new Date().toISOString(), tablas: {} };
+      for (const t of TABLAS_COPIA) copia.tablas[t] = await A.listar(t);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(copia)], { type: "application/json" })), a = document.createElement("a");
+      a.href = url; a.download = "CampoGuia_copia_" + hoyISO() + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      store.set("ultima_copia", hoyISO()); router(); toast("Copia descargada. Guárdala en un lugar privado.");
+    } catch (e) { toast("No se pudo hacer la copia: " + e.message); b.disabled = false; b.textContent = "Descargar copia"; }
+  }
+  function tarjetaCopia() {
+    const u = store.get("ultima_copia", null), atrasada = !u || L.diasEntre(u, hoyISO()) >= 7;
+    return `<section class="card"><b>Copia de seguridad</b><div class="mini"${atrasada ? ' style="color:var(--rojo)"' : ""}>${u ? "Última copia en este equipo: " + h(u) + "." : "Todavía no has descargado una copia en este equipo."}${atrasada ? " Descarga una cada semana." : ""} Contiene datos personales: no la compartas.</div><div class="acciones"><button class="btn chico" id="copia">Descargar copia</button></div></section>`;
+  }
   function vAgricultores(q) {
     const lista = infoAgricultores(), busca = (q.q || "").toLowerCase();
     const vis = lista.filter((a) => (!q.prov || a.provincia === q.prov) && (!busca || [a.nombres, a.cedula, a.telefono, a.comunidad, a.provincia, a.sector].join(" ").toLowerCase().includes(busca))).sort((a, b) => ((b.rol_solicitado ? 1 : 0) - (a.rol_solicitado ? 1 : 0)) || (b.alertas.length - a.alertas.length) || String(b.ult || "").localeCompare(String(a.ult || "")));
@@ -751,16 +803,7 @@
       if ($("#rolRechazar")) $("#rolRechazar").addEventListener("click", async () => { if (await UI.confirmar("La cuenta seguirá como agricultor. ¿Rechazar la solicitud?", { ok: "Rechazar" })) cambiarRol({ rol_solicitado: null, rol_solicitado_fecha: null }, "Solicitud rechazada"); });
       if ($("#rolQuitar")) $("#rolQuitar").addEventListener("click", async () => { if (await UI.confirmar("La cuenta pasará a agricultor. ¿Quitar el acceso de técnico agrícola?", { ok: "Quitar acceso", peligro: true })) cambiarRol({ rol: "agricultor", rol_solicitado: null, rol_solicitado_fecha: null }, "Ahora es agricultor"); });
       // clave olvidada: se genera una clave temporal de 6 dígitos (vale 7 días) y la persona crea la suya al ingresar
-      $("#resetClave").addEventListener("click", async () => {
-        if (!(await UI.confirmar("Se creará una clave temporal para " + sel.nombres + ". Con ella podrá ingresar y tendrá que crear su propia clave. La clave anterior dejará de servir. ¿Restablecer?", { ok: "Restablecer clave" }))) return;
-        try {
-          const clave = await A.restablecerClave(sel.id);
-          const msg = "Hola " + String(sel.nombres || "").split(" ")[0] + ", tu clave temporal de CampoGuía es " + clave + ". Ingresa con tu cédula y esta clave; la app te pedirá crear tu clave propia. Vale 7 días.";
-          let n = String(sel.telefono || "").replace(/\D/g, ""); if (n.startsWith("0")) n = "593" + n.slice(1);
-          const enviar = await UI.confirmar("Clave temporal de " + sel.nombres + ": " + clave + ". Vale 7 días. ¿Se la envías por WhatsApp?", { ok: "Abrir WhatsApp", cancelar: "Cerrar" });
-          if (enviar && n) window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
-        } catch (er) { toast(er.message || "No se pudo restablecer la clave."); }
-      });
+      $("#resetClave").addEventListener("click", () => restablecer(sel));
       $("#activo").addEventListener("click", async () => { const nuevo = sel.activo === false; if (!nuevo && !(await UI.confirmar("La persona no podrá ingresar a la app. ¿Desactivar la cuenta?", { ok: "Desactivar", peligro: true }))) return; await A.actualizarAgricultor(sel.id, { activo: nuevo }); await cargarSeguimiento(); router(); });
     }
   }
@@ -778,6 +821,9 @@
         <div class="kpi"><b>${ag.filter((a) => a.alertas.some(([, t]) => /actividad|Sin registros/.test(t))).length}</b><span>Sin actividad en 30 días</span></div>
         <div class="kpi"><b>${(DB.productos || []).length}</b><span>Productos en el catálogo</span></div>
       </div>
+      ${(DB.solicitudes_clave || []).some((x) => x.estado === "pendiente") ? `<div class="aviso ambar"><div>Hay <a href="#pedidos">pedidos de clave</a> por atender.</div></div>` : ""}
+      ${(DB.errores_app || []).some((x) => x.estado === "nuevo") ? `<div class="aviso ambar"><div>Hay <a href="#errores">errores de la app</a> sin revisar.</div></div>` : ""}
+      ${tarjetaCopia()}
       <section class="card"><b>Tareas pendientes en el catálogo</b>
         ${incompletos.length ? `<div class="mini">Productos con datos incompletos: ${incompletos.map((p) => `<a href="#productos?id=${p.id}">${h(p.nombre)}</a>`).join(", ")}</div>` : ""}
         ${sinCarencia.length ? `<div class="mini">${sinCarencia.length} productos sin <b>días de carencia</b> (la app muestra «Ver etiqueta» y no puede avisar cuándo cosechar): ${sinCarencia.slice(0, 12).map((p) => `<a href="#productos?id=${p.id}">${h(p.nombre)}</a>`).join(", ")}${sinCarencia.length > 12 ? "…" : ""}</div>` : ""}
@@ -787,8 +833,8 @@
         ${!ajuste("whatsapp_asesor", "") ? `<div class="mini">Falta tu <a href="#ajustes">número de WhatsApp</a> para los botones de contacto.</div>` : ""}
         ${(DB.problemas || []).some((p) => /Manuales de cacao/.test(p.fuente || "")) ? `<div class="mini">Cacao tiene temas y recomendaciones sugeridos desde manuales técnicos: <a href="#problemas?f=cacao">revísalos</a>.</div>` : ""}
       </section>`);
+    $("#copia").addEventListener("click", descargarCopia);
   }
-
   // ------------------------------------------------------------ carga y router
   async function cargarTodo() {
     const ts = ["cultivos", "etapas", "productos", "problemas", "recomendaciones", "plan_sanitario", "plan_fertilizacion", "compatibilidad", "ajustes"];
@@ -796,6 +842,7 @@
     ts.forEach((t, i) => { DB[t] = res[i]; });
     try { DB.otros_productos = await A.listar("otros_productos"); } catch (e) { DB.otros_productos = []; }
     try { DB.ia_propiedades = await A.listar("ia_propiedades"); } catch (e) { DB.ia_propiedades = []; } // tabla nueva: si aún no existe no bloquea el panel
+    await cargarAvisos();
     version = await A.versionPublicada();
   }
   async function cargarSeguimiento() {
@@ -814,6 +861,8 @@
     if (k === "visitas") return vVisitas(q);
     if (k === "sugerencias") return vSugerencias(q);
     if (k === "reglas") return vReglas();
+    if (k === "pedidos") return vPedidos();
+    if (k === "errores") return vErrores();
     return vResumen();
   }
   function vLogin(msg) {
