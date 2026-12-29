@@ -1842,8 +1842,9 @@
     const f = window.Grupos.familias.find((y) => y.id === fam), x = f && f.grupos.find((y) => y.cod === cod);
     return x ? { f, x } : null;
   }
-  function vBuscar(q) {
+  function vBuscar(q, mantener) {
     const est = ui.bp = Object.assign({ tipo: "plaga", clase: "", prob: "" }, ui.bp || {});
+    if (!mantener && !(q && (q.c || q.p))) Object.assign(est, { clase: "", prob: "", cuando: "" }); // al entrar de nuevo, se empieza a explorar desde cero
     // llegada desde otra búsqueda con la clase o el problema ya elegidos
     if (q && (q.c || q.p)) {
       const p = q.p && (I.c.problemas || []).find((y) => String(y.id) === String(q.p));
@@ -1910,7 +1911,7 @@
         ${est.prob ? `<button type="button" class="btn sec chico" id="bpVolver">Volver a explorar</button>` : ""}
         <div id="bpRes">${cabe}${res || `<div class="vacio">Toca un tipo para ver los grupos químicos y los productos.</div>`}</div>
       </main>`, "consultas");
-    const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vBuscar(); window.scrollTo(0, y); };
+    const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vBuscar(null, true); window.scrollTo(0, y); };
     $$("[data-tipo]").forEach((b) => b.addEventListener("click", () => re({ tipo: b.dataset.tipo, clase: "", prob: "", cuando: "" })));
     $$("[data-clase]").forEach((b) => b.addEventListener("click", () => re({ clase: b.dataset.clase, prob: "", cuando: "" })));
     const vol = $("#bpVolver"); if (vol) vol.addEventListener("click", () => re({ clase: "", prob: "", cuando: "" }));
@@ -1923,7 +1924,7 @@
     const sugerir = (v) => {
       const t = sinTilde(v).trim(), caja = $("#bpSug"); if (!caja) return;
       const main = caja.closest("main"); if (main) main.classList.toggle("bp-buscando", t.length >= 2);
-      if (t.length < 2) { caja.innerHTML = ""; return; }
+      if (t.length < 2) { caja.innerHTML = ""; if (!v.trim() && (est.clase || est.prob)) re({ clase: "", prob: "", cuando: "" }); return; } // texto borrado: vuelven los botones de explorar
       const btn = (d, tit, sub, ico) => `<button type="button" class="bp-sg" ${Object.entries(d).map(([k, x]) => `data-${k}="${h(x)}"`).join(" ")}>${IC[ico] || ""}<span><b>${h(tit)}</b><small>${h(sub)}</small></span></button>`;
       const cl = todasClases.filter((x) => { const tx = sinTilde(x.tit + " " + x.sub + " " + x.c + " " + (CLAVES[x.c] || "")); return [t, sinTilde(L.traducir(v)).trim()].some((q) => q.length >= 2 && (tx.split(/\s+/).some((w) => w.startsWith(q)) || tx.includes(q))); }).slice(0, 2);
       // se busca por lo escrito, por su traducción (inglés → español) y por cómo suena (fitoftora = Phytophthora, botritis = Botrytis)
@@ -1959,7 +1960,7 @@
     bus.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); clearTimeout(tb); sugerir(bus.value); const b0 = $("#bpSug .bp-sg"); if (b0) b0.click(); });
     $("#bpSug").addEventListener("click", (e) => { const mb = e.target.closest(".bp-mas"); if (mb) { const l = $("#bpMasL"); if (l) l.hidden = false; mb.remove(); return; } const b = e.target.closest(".bp-sg"); if (!b) return; clearTimeout(tb); re({ tipo: b.dataset.t, clase: b.dataset.c, prob: b.dataset.p || "", cuando: "" }); });
     $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
-    conectarVol(() => vBuscar());
+    conectarVol(() => vBuscar(null, true));
   }
 
   function pintarConsulta(q) {
