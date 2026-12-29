@@ -1844,7 +1844,9 @@
   }
   function vBuscar(q, mantener) {
     const est = ui.bp = Object.assign({ tipo: "plaga", clase: "", prob: "" }, ui.bp || {});
-    if (!mantener && !(q && (q.c || q.p))) Object.assign(est, { clase: "", prob: "", cuando: "" }); // al entrar de nuevo, se empieza a explorar desde cero
+    // al volver atrás desde un producto o grupo se conserva el resultado; al entrar de nuevo desde otro lado, se empieza a explorar desde cero
+    const vuelve = !mantener ? ui.bpVolver : null; if (!mantener) ui.bpVolver = null;
+    if (!mantener && !vuelve && !(q && (q.c || q.p))) Object.assign(est, { clase: "", prob: "", cuando: "" });
     // llegada desde otra búsqueda con la clase o el problema ya elegidos
     if (q && (q.c || q.p)) {
       const p = q.p && (I.c.problemas || []).find((y) => String(y.id) === String(q.p));
@@ -1914,6 +1916,8 @@
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vBuscar(null, true); window.scrollTo(0, y); };
     $$("[data-tipo]").forEach((b) => b.addEventListener("click", () => re({ tipo: b.dataset.tipo, clase: "", prob: "", cuando: "" })));
     $$("[data-clase]").forEach((b) => b.addEventListener("click", () => re({ clase: b.dataset.clase, prob: "", cuando: "" })));
+    const resBP = $("#bpRes"); if (resBP) resBP.addEventListener("click", (e) => { if (e.target.closest("a[href]")) { ui.bpVolver = { y: window.scrollY }; guardarUI(); } });
+    if (vuelve && vuelve.y) setTimeout(() => window.scrollTo(0, vuelve.y), 0);
     const vol = $("#bpVolver"); if (vol) vol.addEventListener("click", () => re({ clase: "", prob: "", cuando: "" }));
     const sel = $("#bpProb"); if (sel) sel.addEventListener("change", (e) => re({ prob: e.target.value }));
     const cu = $("#bpCuando"); if (cu) cu.addEventListener("change", (e) => re({ cuando: e.target.value }));
