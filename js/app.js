@@ -1767,8 +1767,8 @@
     <b>Por inhalación:</b> el producto desprende vapor o gas que la plaga respira.</div></details>`;
   // productos del portafolio para una clase, del grupo químico más al menos eficiente; multisitios aparte
   function productosTec(clase, gf, pr0) {
-    const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria";
-    const recs = pr0 ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id) && !(hongo && multiProd(P(x.producto_id)))) : [];
+    const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", maleza0 = L.CLASES[clase].tipo === "maleza";
+    const recs = pr0 ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id) && !(hongo && multiProd(P(x.producto_id))) && (maleza0 || L.coincideGrupos(P(x.producto_id), gf).length)) : []; // del manual solo entran los que coinciden con los grupos del problema: así la búsqueda, el manual y el panel dan lo mismo
     const usados = new Set(recs.map((x) => String(x.producto_id)));
     const ajeno = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
     const maleza = L.CLASES[clase].tipo === "maleza";

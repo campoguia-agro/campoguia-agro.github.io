@@ -522,9 +522,9 @@
   const BUSCA_CLASE = [
     // enfermedades: géneros, especies y nombres comunes → clase del aplicativo (Botrytis, Fusarium y Rhizoctonia como Deuteromicetos)
     { re: /\boomicet|\boomycet|pseudohongo|phytophthora|pythium|peronospora|plasmopara|bremia|pseudoperonospora|albugo|mildiu velloso|mildeo velloso|mazorca negra|pudricion parda|lancha|tizon tardio|gota\b|damping|mal del talluelo/, clase: "Oomiceto" },
-    { re: /botrytis|moho gris/, clase: "Deuteromiceto", orden: ["FRAC 9", "FRAC 12", "FRAC 17", "FRAC 7", "FRAC 2", "FRAC 11", "FRAC 1"], solo: true },
-    { re: /rhizoctonia|thanatephorus/, clase: "Deuteromiceto", orden: ["Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", "FRAC 7", "FRAC 11", "FRAC 12", "FRAC 1"], solo: true },
-    { re: /deuteromicet|deuteromycet|deutero|imperfect|fusarium|fusariosis|punto rojo|mal de panama|marchitez vascular|pudricion basal|pie negro/, clase: "Deuteromiceto", solo: true, orden: ["FRAC 1", "Imidazoles (procloraz, para Fusarium)", "FRAC 7", "FRAC 12", "FRAC 9", "FRAC 11", "FRAC 29", "FRAC BM02"] },
+    { re: /botrytis|moho gris/, clase: "Deuteromiceto", orden: ["FRAC 9", "FRAC 12", "FRAC 17", "FRAC 7", "FRAC 2", "FRAC 11", "FRAC 1"], solo: true, noOom: true },
+    { re: /rhizoctonia|thanatephorus/, clase: "Deuteromiceto", orden: ["Hidrocarburos aromáticos (PCNB / quintoceno, al suelo)", "FRAC 7", "FRAC 11", "FRAC 12", "FRAC 1"], solo: true, noOom: true },
+    { re: /deuteromicet|deuteromycet|deutero|imperfect|fusarium|fusariosis|punto rojo|mal de panama|marchitez vascular|pudricion basal|pie negro/, clase: "Deuteromiceto", solo: true, noOom: true, orden: ["FRAC 1", "Imidazoles (procloraz, para Fusarium)", "FRAC 7", "FRAC 12", "FRAC 9", "FRAC 11", "FRAC 29", "FRAC BM02"] },
     { re: /monilia|moniliophthora roreri|moniliasis/, clase: "Ascomiceto", solo: true, orden: ["FRAC 11", "FRAC 3", "FRAC 7"] },
     { re: /sigatoka|pseudocercospora|mycosphaerella (fijiensis|musicola)/, clase: "Deuteromiceto", solo: true, orden: ["FRAC 3", "FRAC 5", "FRAC 9", "FRAC 7", "FRAC 11", "FRAC 1", "FRAC BM02"] },
     { re: /ojo de gallo|mycena citricolor/, clase: "Deuteromiceto", solo: true, orden: ["FRAC 3", "FRAC 11"] },
@@ -581,7 +581,7 @@
     const gf = CLASES[x.clase].grupos, es = (g, c) => g.c === c || g.n === c;
     const orden = x.orden ? x.orden.map((c) => gf.find((g) => es(g, c)) || G(c, NOMBRE_GRUPO[c] || c)).concat(x.solo ? [] : gf.filter((g) => !x.orden.some((c) => es(g, c)))) : gf;
     const quitar = new Set(EXCLUSIONES.filter((e) => new RegExp(fonetica(e.patron.source)).test(t)).flatMap((e) => e.quitar));
-    return { clase: x.clase, grupos: orden.filter((g) => !quitar.has(g.c)), termino, propio: !!x.orden };
+    return { clase: x.clase, grupos: orden.filter((g) => !quitar.has(g.c)).map((g) => x.noOom ? Object.assign({}, g, { noOom: true }) : g), termino, propio: !!x.orden };
   }
   // ---------------- "¿Qué problema tienes?" (inicio del agricultor): interpreta lo que escribe y lo lleva a los manuales
   const PALABRAS_VACIAS = new Set("el la los las un una unos unas de del en mi mis tu y o a al con para por que se me hay tengo tiene tienen problema problemas cultivo cultivos planta plantas mata matas finca lote como hago hacer controlar control combatir eliminar quitar curar ataque atacando atacan esta estan muy mucho mucha sale salen".split(" "));
@@ -1166,6 +1166,8 @@
   // grupos funcionales que cumple el producto (vacío = no aplica)
   function coincideGrupos(producto, grupos) {
     const cods = codigosGrupo(producto && producto.grupo), ia = String((producto && producto.ingrediente_activo) || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    // Fusarium, Botrytis y Rhizoctonia: no se sugieren productos con ingredientes solo de lanchas (oomicetos)
+    if (grupos.some((g) => g.noOom) && cods.some((c) => /^FRAC (4|14|27|28|P07|40|43|21|22|33|P)$/.test(c))) return [];
     return grupos.filter((g) => (g.c && cods.includes(g.c)) || (g.ia && g.ia.test(ia)));
   }
 
