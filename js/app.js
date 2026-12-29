@@ -1774,7 +1774,7 @@
     const maleza = L.CLASES[clase].tipo === "maleza";
     const herbicidas = () => (I.c.productos || []).filter((p) => p.activo !== false && /herbic/i.test(p.categoria || "") && L.coincideGrupos(p, gf).length).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const resto = (maleza ? herbicidas() : L.rankearPorClase({ clase, grupos: gf }, I.c.productos || []).map((x) => x.p))
-      .filter((p) => !usados.has(String(p.id)) && !ajeno(p) && !(hongo && multiProd(p)));
+      .filter((p) => !usados.has(String(p.id)) && !ajeno(p) && !(hongo && multiProd(p)) && (maleza || cabeEnTope(p, null)));
     // una sola lista por eficiencia del grupo químico (tenga o no dosis); el orden del manual solo desempata
     const pos = new Map(gf.map((g, i) => [g.c || g.n, i]));
     const efi = (p) => L.coincideGrupos(p, gf).map((g) => pos.get(g.c || g.n)).sort((x, y) => x - y);
@@ -1975,7 +1975,7 @@
     const botones = () => `<div class="acciones">${navigator.onLine !== false ? `<a class="btn sec chico" href="${h("https://www.google.com/search?q=" + encodeURIComponent(q + " control" + (cult0 ? " en " + cult0 : "") + " Ecuador"))}" target="_blank" rel="noopener">Buscar en internet</a>` : ""}
       <a class="btn wa chico" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", tengo este problema" + (cult0 ? " en mi " + cult0 : "") + ": " + q + ". ¿Qué me recomienda?"))}" target="_blank" rel="noopener">${ic.wa}Preguntar a mi asesor</a></div>`;
     const vistosC = new Set();
-    const prodsClase = (n) => L.rankearPorClase(r.clase, I.c.productos || []).filter((x) => !x.p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((x.p.control || "") + " " + (x.p.nota || "")) && !/\bflora\b/i.test(x.p.nombre)).slice(0, n)
+    const prodsClase = (n) => L.rankearPorClase(r.clase, I.c.productos || []).filter((x) => !x.p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((x.p.control || "") + " " + (x.p.nota || "")) && !/\bflora\b/i.test(x.p.nombre) && cabeEnTope(x.p, null)).slice(0, n)
       .map((x, i) => { vistosC.add(String(x.p.id)); return item("#/calcular?p=" + x.p.id, `${i + 1}. ${x.p.nombre}`, [x.p.concentracion || x.p.ingrediente_activo, x.grupo.n].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
     // plaga, enfermedad o especie que se puede ubicar en nuestra clasificación: primero la clase y los productos del
     // portafolio por eficiencia; luego lo que hay en los manuales (o lo parecido, si no está documentado)
@@ -2448,6 +2448,17 @@
   // solo técnico: mecanismo de acción de cada ingrediente, corto y ampliable al tocar
   const cajaMecanismo = (p) => !esTecnico() || !p ? "" : L.mecanismos(p.grupo).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item"><b>${h(m.codigo)}:</b> ${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("");
   // dosis por hectárea (pequeña) y costo por tanque con la presentación más pequeña que cubre la dosis (grande, bajo la dosis)
+  // regla de costo: un producto que se aplica con tanque no debe pasar de $30 por tanque (sin dosis: su presentación más pequeña)
+  const TOPE_TANQUE = 30;
+  function cabeEnTope(p, rec) {
+    const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return true;
+    const lha = Number(aj("litros_agua_ha", 400)) || 400, hh = L.dosisHaDe(p, lha, TANQUE(), rec);
+    const dm = d.max !== null ? d.max : d.min !== null ? d.min : hh.max !== null ? hh.max * TANQUE() / lha : null;
+    const pr = (p.presentaciones || []).filter((x) => Number(x.precio) > 0 && Number(x.cantidad) > 0).map((x) => ({ q: Number(x.cantidad), c: Number(x.precio) }));
+    if (!pr.length) return true;
+    if (dm === null) return Math.min(...pr.map((x) => x.c)) <= TOPE_TANQUE;
+    return Math.min(...pr.map((x) => Math.ceil(dm / x.q) * x.c)) <= TOPE_TANQUE;
+  }
   function infoTanque(p, rec) {
     const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return { ha: "", costo: "" };
     const lha = Number(aj("litros_agua_ha", 400)) || 400, hh = L.dosisHaDe(p, lha, TANQUE(), rec);
