@@ -972,3 +972,5 @@ details.reg-ag{padding:10px 12px}.reg-ag>summary{display:flex;align-items:center
 .app.estilo-op2 .f2-chip{border-color:var(--borde);background:#fff;color:var(--texto)}
 .rep-det .mini{display:block;margin-top:6px}
 .app.estilo-op2 .barra .t{flex:1;text-align:left}
+.bp-buscando .bp-tipo,.bp-buscando .bp-clases,.bp-buscando #bpRes,.bp-buscando #bpVolver,.bp-buscando .campo{display:none}
+.bp-mas{border:0;background:none;color:var(--verde);font:inherit;font-size:13.5px;font-weight:600;padding:6px 2px;text-align:left}

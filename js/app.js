@@ -1906,11 +1906,13 @@
         ${est.clase && deClase.length ? `<label class="campo">¿Cuál es el problema?<select id="bpProb"><option value="">Todos (general)</option>${deClase.map((p) => `<option ${p.nombre === est.prob ? "selected" : ""} value="${h(p.nombre)}">${h(p.nombre)}</option>`).join("")}</select></label>` : ""}
         ${est.clase && maleza ? `<label class="campo">¿Cuándo vas a aplicar?<select id="bpCuando">${[["", "Todos"], ["pre", "Preemergencia (antes de que nazca)"], ["post", "Postemergencia (ya nacida)"]].map(([v, t]) => `<option value="${v}" ${est.cuando === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
         <span class="mini" id="bpAviso"></span>
-        ${cabe}${res || `<div class="vacio">Toca un tipo para ver los grupos químicos y los productos.</div>`}
+        ${est.prob ? `<button type="button" class="btn sec chico" id="bpVolver">Volver a explorar</button>` : ""}
+        <div id="bpRes">${cabe}${res || `<div class="vacio">Toca un tipo para ver los grupos químicos y los productos.</div>`}</div>
       </main>`, "consultas");
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vBuscar(); window.scrollTo(0, y); };
     $$("[data-tipo]").forEach((b) => b.addEventListener("click", () => re({ tipo: b.dataset.tipo, clase: "", prob: "", cuando: "" })));
     $$("[data-clase]").forEach((b) => b.addEventListener("click", () => re({ clase: b.dataset.clase, prob: "", cuando: "" })));
+    const vol = $("#bpVolver"); if (vol) vol.addEventListener("click", () => re({ clase: "", prob: "", cuando: "" }));
     const sel = $("#bpProb"); if (sel) sel.addEventListener("change", (e) => re({ prob: e.target.value }));
     const cu = $("#bpCuando"); if (cu) cu.addEventListener("change", (e) => re({ cuando: e.target.value }));
     // barra de búsqueda: clases (deuteromiceto, roya…), nombres de los manuales y especies que no están en ellos
@@ -1919,13 +1921,21 @@
     const todasClases = Object.keys(TIPOS_BUSCA).flatMap((k) => TIPOS_BUSCA[k].map((t) => ({ tipo: k, c: t[0], tit: t[1], sub: t[2], ico: t[3] })));
     const sugerir = (v) => {
       const t = sinTilde(v).trim(), caja = $("#bpSug"); if (!caja) return;
+      const main = caja.closest("main"); if (main) main.classList.toggle("bp-buscando", t.length >= 2);
       if (t.length < 2) { caja.innerHTML = ""; return; }
       const btn = (d, tit, sub, ico) => `<button type="button" class="bp-sg" ${Object.entries(d).map(([k, x]) => `data-${k}="${h(x)}"`).join(" ")}>${IC[ico] || ""}<span><b>${h(tit)}</b><small>${h(sub)}</small></span></button>`;
-      const cl = todasClases.filter((x) => (sinTilde(x.tit + " " + x.sub + " " + x.c + " " + (CLAVES[x.c] || ""))).split(/\s+/).some((w) => w.startsWith(t)) || sinTilde(x.tit + " " + x.sub + " " + x.c + " " + (CLAVES[x.c] || "")).includes(t));
-      const exacto = conocidos.filter((y) => t.split(/\s+/).every((w) => sinTilde(y.nombre).includes(w))), pr = (exacto.length ? exacto : conocidos.filter((y) => coincideBusqueda(t, sinTilde(y.nombre)))).slice(0, 8);
+      const cl = todasClases.filter((x) => { const tx = sinTilde(x.tit + " " + x.sub + " " + x.c + " " + (CLAVES[x.c] || "")); return [t, sinTilde(L.traducir(v)).trim()].some((q) => q.length >= 2 && (tx.split(/\s+/).some((w) => w.startsWith(q)) || tx.includes(q))); }).slice(0, 2);
+      // se busca por lo escrito, por su traducción (inglés → español) y por cómo suena (fitoftora = Phytophthora, botritis = Botrytis)
+      const tr = sinTilde(L.traducir(v)).trim(), fo = (x) => L.fonetica(x), terms = [...new Set([t, tr].filter((x) => x.length >= 2))];
+      const hallar = (tt) => { const ex = conocidos.filter((y) => tt.split(/\s+/).every((w) => sinTilde(y.nombre).includes(w))); if (ex.length) return ex;
+        const sonido = conocidos.filter((y) => { const nf = fo(y.nombre); return tt.split(/\s+/).every((w) => nf.includes(fo(w))); });
+        return sonido; };
+      const prAll = []; terms.forEach((tt) => hallar(tt).forEach((y) => { if (!prAll.includes(y)) prAll.push(y); }));
+      if (!prAll.length && t.length >= 5) conocidos.filter((y) => coincideBusqueda(t, sinTilde(y.nombre))).forEach((y) => prAll.push(y)); // errores de escritura
+      const pr = prAll.slice(0, 8);
       let html = "", ficha = false;
       { // lo escrito aparece primero como ficha: clase y descripción; abajo van los manuales parecidos
-        const dq = MALEZA_ESCRITA.find(([x]) => x.test(t)) ? null : L.claseDeBusqueda(v.trim()), c0 = dq ? dq.clase : "";
+        const dq = MALEZA_ESCRITA.find(([x]) => x.test(t)) ? null : L.claseDeBusqueda(v.trim()) || L.claseDeBusqueda(tr), c0 = dq ? dq.clase : "";
         if (c0 && TIPOS_BUSCA[tipoDeClase(c0)]) {
           const tt = TIPOS_BUSCA[tipoDeClase(c0)].find((x) => x[0] === c0), man = pr.find((y) => sinTilde(y.nombre) === t), ter = v.trim().charAt(0).toUpperCase() + v.trim().slice(1);
           const prC = man || pr.find((y) => y.como_actua && clasesProblema(y).includes(c0)), d0 = String((prC && prC.como_actua) || L.CLASES[c0].resumen || ""), desc = d0.length > 170 ? d0.slice(0, 167).replace(/\s+\S*$/, "") + "…" : d0;
@@ -1933,7 +1943,8 @@
         }
       }
       if (cl.length) html += `<div class="mini"><b>Clases</b></div>` + cl.map((x) => btn({ t: x.tipo, c: x.c }, x.tit + " · " + x.sub, x.tipo === "enfermedad" ? "Clase de patógeno" : x.tipo === "plaga" ? "Tipo de plaga" : "Tipo de maleza", x.ico)).join("");
-      if (pr.length) html += `<div class="mini"><b>En los manuales</b></div>` + pr.map((y) => { const c = clasesProblema(y)[0], inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); return btn({ t: tipoDeClase(c), c, p: y.nombre }, y.nombre, (y.tipo === "plaga" ? "Plaga" : "Enfermedad") + " · " + (inf ? inf[1] : c), inf ? inf[3] : ""); }).join("");
+      if (pr.length) html += `<div class="mini"><b>En los manuales</b></div>` + pr.map((y) => { const c = clasesProblema(y)[0], inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); return btn({ t: tipoDeClase(c), c, p: y.nombre }, y.nombre, (y.tipo === "plaga" ? "Plaga" : "Enfermedad") + " · " + (inf ? inf[1] : c), inf ? inf[3] : ""); })
+        .map((b, i, arr) => i === 3 ? `<div id="bpMasL" hidden>${arr.slice(3).join("")}</div><button type="button" class="bp-mas">Ver más (${arr.length - 3})</button>` : i > 3 ? "" : b).join("");
       if (!pr.length && !ficha) {
         const m = MALEZA_ESCRITA.find(([x]) => x.test(t)), d = m ? null : L.claseDeBusqueda(v.trim());
         const c = m ? m[1] : d && d.clase;
@@ -1945,7 +1956,7 @@
     bus.addEventListener("focus", () => bus.select());
     bus.addEventListener("input", () => { clearTimeout(tb); tb = setTimeout(() => sugerir(bus.value), 150); });
     bus.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); clearTimeout(tb); sugerir(bus.value); const b0 = $("#bpSug .bp-sg"); if (b0) b0.click(); });
-    $("#bpSug").addEventListener("click", (e) => { const b = e.target.closest(".bp-sg"); if (!b) return; clearTimeout(tb); re({ tipo: b.dataset.t, clase: b.dataset.c, prob: b.dataset.p || "", cuando: "" }); });
+    $("#bpSug").addEventListener("click", (e) => { const mb = e.target.closest(".bp-mas"); if (mb) { const l = $("#bpMasL"); if (l) l.hidden = false; mb.remove(); return; } const b = e.target.closest(".bp-sg"); if (!b) return; clearTimeout(tb); re({ tipo: b.dataset.t, clase: b.dataset.c, prob: b.dataset.p || "", cuando: "" }); });
     $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
     conectarVol(() => vBuscar());
   }
