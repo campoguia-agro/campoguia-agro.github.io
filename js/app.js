@@ -1318,13 +1318,16 @@
   const rangoMov = (m) => (RANGO_MOV[m] !== undefined ? RANGO_MOV[m] : 5);
   const solDe = (r) => { const v = r && r.solubilidad !== null && r.solubilidad !== undefined && r.solubilidad !== "" ? Number(r.solubilidad) : NaN; return isNaN(v) ? -1 : v; };
   const porSistemia = (a, b) => rangoMov(a.m) - rangoMov(b.m) || solDe(b.r) - solDe(a.r);
+  // herbicidas de preemergencia: el residual en suelo lo da el Koc (más alto = más se queda en el suelo); sin dato, al final
+  const kocDe = (r) => { const v = r ? (r.koc !== null && r.koc !== undefined && r.koc !== "" ? r.koc : r.kfoc) : null; const n = v === null || v === undefined || v === "" ? NaN : Number(v); return isNaN(n) ? -1 : n; };
+  const porSuelo = (a, b) => kocDe(b.r) - kocDe(a.r);
   // ingredientes del grupo con su estado: primero los que cumplen, luego parciales y al final los que no
   function iasFiltradas(fam, x, fl) {
     const ias = porIngrediente_(fam, x), usos = (fl && fl.usos) || [];
     // grupo sugerido por eficacia aunque ningún ingrediente figure con ese uso: no se atenúa por uso
     const hereda = !!(fl && fl.sugerido) && !ias.some((y) => { const t = usosIA(fam, x, y); return t && usos.some((u) => t.includes(u)); });
-    const sinOrden = !!(fl && fl.cuando === "pre"); // preemergencia: falta el dato de persistencia en suelo, se deja el orden del grupo
-    return ias.map((y, i) => Object.assign(y, { est: estadoIA(fam, x, y, fl, hereda), i, hereda })).sort((a, b) => PESO_ESTADO[a.est] - PESO_ESTADO[b.est] || (sinOrden ? 0 : porSistemia(a, b)) || a.i - b.i);
+    const sinOrden = !!(fl && fl.cuando === "pre"); // preemergencia: por Koc (persistencia en suelo)
+    return ias.map((y, i) => Object.assign(y, { est: estadoIA(fam, x, y, fl, hereda), i, hereda })).sort((a, b) => PESO_ESTADO[a.est] - PESO_ESTADO[b.est] || (sinOrden ? porSuelo(a, b) : porSistemia(a, b)) || a.i - b.i);
   }
   // productos del grupo cuyo ingrediente de ESE grupo cumple lo filtrado
   function prodCumple(fam, x, p, fl, hereda) {
@@ -1786,10 +1789,10 @@
     const pos = new Map(gf.map((g, i) => [g.c || g.n, i]));
     const efi = (p) => L.coincideGrupos(p, gf).map((g) => pos.get(g.c || g.n)).sort((x, y) => x - y);
     // dentro de un mismo grupo: primero el producto cuyo ingrediente es más sistémico y curativo
-    const sisProd = (p) => { const rs = propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c ? { m: c.k, r } : null; }).filter(Boolean); return rs.length ? rs.sort(porSistemia)[0] : { m: "", r: null }; };
+    const sisProd = (p) => { const rs = propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c ? { m: c.k, r } : null; }).filter(Boolean); return rs.length ? rs.sort(cuando === "pre" ? porSuelo : porSistemia)[0] : { m: "", r: null }; };
     const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
       .map((x) => Object.assign(x, { e: efi(x.p) }))
-      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? 0 : porSistemia(sisProd(x.p), sisProd(y.p))) || x.m - y.m);
+      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo(sisProd(x.p), sisProd(y.p)) : porSistemia(sisProd(x.p), sisProd(y.p))) || x.m - y.m);
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
       return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
