@@ -46,7 +46,7 @@
       if (I.recs[p.id]) I.recs[p.id] = I.recs[p.id].filter((r) => !L.esTriazol(I.prod[String(r.producto_id)])); });
     // problemas nutricionales: primero foliares (y bioestimulantes o enmiendas), luego edáficos con prioridad a Soli y Solei
     const nutri = new Set((c.problemas || []).filter((x) => x.tipo === "nutricion").map((x) => String(x.id)));
-    const rangoNut = (r) => { const p = I.prod[String(r.producto_id)] || {}; if (!/ed[aá]fico/i.test(p.categoria || "")) return 0; return /^(soli|solei)\b/i.test(p.nombre || "") ? 1 : 2; };
+    const rangoNut = (r) => { const p = I.prod[String(r.producto_id)] || {}; if (!/ed[aá]fico/i.test(p.categoria || "")) return 0; return SOLI_FERT.test(p.nombre || "") ? 1 : 2; };
     Object.keys(I.recs).forEach((k) => { if (nutri.has(String(k))) I.recs[k] = I.recs[k].map((r, i) => [r, i]).sort((a, b) => rangoNut(a[0]) - rangoNut(b[0]) || a[1] - b[1]).map((x) => x[0]); });
     // por etapa: la app calcula cuántos kg de fertilizante van en cada aplicación según lo que pide la etapa del
     // requerimiento del cultivo, y arma la mezcla con las reglas del asesor (elemento mayor y N:K), priorizando los Soli
@@ -95,10 +95,14 @@
     if (Number(e.req_n) || Number(e.req_p2o5) || Number(e.req_k2o)) return { n: Number(e.req_n) || 0, p: Number(e.req_p2o5) || 0, k: Number(e.req_k2o) || 0, s: pS ? 0 : sPorApp };
     return null;
   }
+  // fertilizantes que usan los cálculos de mezclas (base de datos intacta): línea Soli (no Solei EQ), fuentes simples (urea, muriato, 18-46-0, 10-30-10, 15-15-15, 8-20-20…), calcios y magnesios
+  const SOLI_FERT = /^soli /i;
+  const FUENTE_SIMPLE = /^(urea\b|muriato|nitrato de amonio|sulfato de amonio|nitrato de potasio|sulfato de potasio|potassium plus|nitrato de calcio|sulfato de magnesio|tigsamag|granumax|azufertil|\d+(?:,\d+)?-\d+(?:,\d+)?-\d+(?:,\d+)?\s+quimasa)/i;
+  const FERT_CALCULO = (nombre) => SOLI_FERT.test(nombre || "") || FUENTE_SIMPLE.test(nombre || "");
   let _cand = null, _candDe = null;
   function candidatosFert(c) { if (_candDe === c) return _cand; _candDe = c;
     // Soli (prioridad), Solei y fertilizantes simples para mezclas físicas (lista corta para que el cálculo sea rápido en el teléfono)
-    _cand = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "") && L.npkDe(p) && /^soli |^solei|^urea granulada|^muriato|^nitrato de amonio|^sulfato de amonio|^nitrato de potasio/i.test(p.nombre)).map((p) => ({ id: p.id, npk: L.npkDe(p), soli: /^soli /i.test(p.nombre) }));
+    _cand = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "") && L.npkDe(p) && FERT_CALCULO(p.nombre)).map((p) => ({ id: p.id, npk: L.npkDe(p), soli: SOLI_FERT.test(p.nombre) }));
     return _cand; }
   // kg por aplicación: los que hacen que la mezcla aporte lo que pide la etapa (suma N + P₂O₅ + K₂O), en partes de 25 kg;
   // sin requerimiento, los kg por aplicación del cultivo. En etapas críticas se agregan 25 kg de sulfato de magnesio.
@@ -125,8 +129,8 @@
   const precioKgFert = (p) => { if (!p) return null; const pr = precioSacoDe(p), kg = L.kgSacoDe(p); return pr !== null && pr > 0 && kg > 0 ? pr / kg : null; };
   let _candCosto = null, _candCostoDe = null;
   function candidatosCosto(c) { const k = (D.otros || []).length; if (_candCostoDe === c && _candCosto && _candCosto.k === k) return _candCosto.l; _candCostoDe = c;
-    const l = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "")).concat(fertOtros())
-      .map((p) => ({ id: p.id, npk: L.npkDe(p), s: L.azufreDe(p), soli: /^soli /i.test(p.nombre || ""), precioKg: precioKgFert(p) })).filter((x) => x.npk && x.precioKg > 0);
+    const l = (c.productos || []).filter((p) => p.activo !== false && /ed[aá]fico/i.test(p.categoria || "") && FERT_CALCULO(p.nombre)).concat(fertOtros())
+      .map((p) => ({ id: p.id, npk: L.npkDe(p), s: L.azufreDe(p), soli: SOLI_FERT.test(p.nombre || ""), precioKg: precioKgFert(p) })).filter((x) => x.npk && x.precioKg > 0);
     _candCosto = { k, l }; return l; }
   // ---- regla de ajuste al requerimiento (± kg por elemento, editable en el panel; 15 kg por defecto). Si la mezcla calculada
   // se pasa o le falta más de eso en N, P₂O₅, K₂O o S, o no cumple N:K o el costo, se busca otra con 3 (o hasta 4) fertilizantes
@@ -800,7 +804,7 @@
       if (nueva.length < 6) { er.textContent = "La clave debe tener al menos 6 caracteres."; f.nueva.focus(); return; }
       if (nueva !== f.nueva2.value) { er.textContent = "Las dos claves no son iguales. Escríbelas de nuevo."; f.nueva2.focus(); return; }
       b.disabled = true;
-      try { await D.crearClave(nueva, actual); toast("Tu clave quedó guardada"); location.hash = obligada ? "#/" : "#/perfil"; router(); }
+      try { await D.crearClave(nueva, actual); location.hash = obligada ? "#/" : "#/perfil"; router(); UI.avisar(tiene ? "✅ Tu clave ha sido cambiada con éxito." : "✅ Tu clave ha sido creada con éxito."); }
       catch (x) { er.textContent = x.codigo === "red" ? "Necesitas internet para guardar tu clave. Inténtalo cuando tengas señal." : x.message; b.disabled = false; }
     });
   }
@@ -829,7 +833,7 @@
         <div class="grid2"><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" placeholder="Ej. Cacao, plátano, naranjilla" autocomplete="off"></label>
         <label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" placeholder="Ej. 2"></label></div>
         ${bloqueUbicacion(null)}
-        <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" checked style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Acepto que mi asesor vea mis registros y la ubicación de mi finca para darme seguimiento técnico.</label>
+        <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" checked style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Compartir la ubicación de mi lote y mis actividades para que mi asesor haga seguimiento del lote.</label>
         <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
         <button class="btn" type="submit">Crear cuenta</button>
         <a href="#/entrar" style="text-align:center;font-weight:600;font-size:14px">Ya tengo cuenta · Ingresar</a>
@@ -2443,8 +2447,18 @@
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   // solo técnico: mecanismo de acción de cada ingrediente, corto y ampliable al tocar
   const cajaMecanismo = (p) => !esTecnico() || !p ? "" : L.mecanismos(p.grupo).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item"><b>${h(m.codigo)}:</b> ${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("");
+  // dosis por hectárea (pequeña) y costo por tanque con la presentación más pequeña que cubre la dosis (grande, bajo la dosis)
+  function infoTanque(p, rec) {
+    const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return { ha: "", costo: "" };
+    const lha = Number(aj("litros_agua_ha", 400)) || 400, hh = L.dosisHaDe(p, lha, TANQUE(), rec);
+    const ha = hh.min !== null ? `<span class="mini">Dosis por hectárea: <b>${h(L.rango(hh.min, hh.max, hh.unidad))}/ha</b>${hh.derivada ? ` (calculada con ${h(L.fmt(lha))} L de agua por ha)` : ""}</span>` : "";
+    const dm = d.max !== null ? d.max : d.min !== null ? d.min : hh.max !== null ? hh.max * TANQUE() / lha : null, pr = (p.presentaciones || []).filter((x) => Number(x.precio) > 0 && Number(x.cantidad) > 0).map((x) => ({ q: Number(x.cantidad), c: Number(x.precio), n: x }));
+    if (dm === null || !pr.length) return { ha, costo: "" };
+    const mejor = pr.reduce((m, x) => { const c = Math.ceil(dm / x.q) * x.c; return !m || c < m.c ? { c, x } : m; }, null), menor = pr.slice().sort((x, y) => x.c - y.c)[0];
+    return { ha, costo: `<span style="font-size:15px">Por tanque de ${h(L.fmt(TANQUE()))} L: <b>${h(L.cantidad(dm, p.unidad || "cc"))}</b></span><span class="mini">Cuesta unos <b>${h(dinero(mejor.c))}</b> por tanque de ${h(L.fmt(TANQUE()))} L · lo encuentras desde <b>${h(dinero(menor.c))}</b> (${h(L.nombrePresentacion(menor.n))})</span>` };
+  }
   function tarjetaProducto(p, rec, etiqueta) {
-    const dv = dosisVol(p, rec), d = L.dosisDe(p, rec), ag = op2Ag();
+    const dv = dosisVol(p, rec), d = L.dosisDe(p, rec), ag = op2Ag(), it = infoTanque(p, rec);
     const tecnicos = `${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
         ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}${cajaMecanismo(p)}`;
     return `<article class="card">
@@ -2454,6 +2468,7 @@
         ${ag ? "" : tecnicos}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
+      ${it.ha}${it.costo}
       ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
       ${cajaPropsIA(p)}
       ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
@@ -3656,8 +3671,10 @@
   }
   // plantas por ha de la asesoría: con menos de 1 ha se escribe el total de plantas
   const phaAsis = (a) => { const ha = Number(String(a.ha || "").replace(",", ".")); return ha > 0 && ha < 1 ? (Number(a.plantas) > 0 ? Number(a.plantas) / ha : 0) : Number(a.pha) || 0; };
-  function recomendarSemana() {
+  function recomendarSemana(agregarFert) {
     const a = asis(), prs = a.problemas.map(probDe).filter(Boolean);
+    // técnico: la nutrición entra en la receta solo si la pidió (o la añade desde el aviso); si no, se le sugiere el plan
+    const conFert = !esTecnico() || !!agregarFert || prs.some((pr) => pr.tipo === "nutricion");
     const ults = a.ultimos.map((id) => prodUlt(id, a)).filter(Boolean), avisos = [], items = [];
     ults.filter((x) => x.otra_marca && !x.grupo).forEach((x) => avisos.push(`No conocemos el ingrediente activo de <b>${h(x.nombre)}</b>, así que no se pudo evitar repetir su grupo químico. Si lo ves en la etiqueta, agrégalo de nuevo con el ingrediente activo.`));
     const codigos = (p) => L.codigosGrupo(p && p.grupo).filter((c) => /^(FRAC|IRAC) /.test(c) && !/^FRAC M/.test(c));
@@ -3731,7 +3748,7 @@
       if (!elegidos.length && protect[0]) poner(protect[0], null, "Prevención de hongos (multisitio)");
     }
     const fol = (I.fert[a.etapa] || []).find((f) => f.tipo === "foliar" && P(f.producto_id));
-    if (fol) poner(P(fol.producto_id), fol.dosis_tanque, "Nutrición foliar de la etapa");
+    if (fol && conFert) poner(P(fol.producto_id), fol.dosis_tanque, "Nutrición foliar de la etapa");
     const coad = ((planDe(a.etapa) || []).map((x) => ({ x, p: P(x.producto_id) })).find((y) => y.p && /coadyuv/i.test(y.p.categoria || ""))) || null;
     const coadP = coad ? coad.p : (I.c.productos || []).find((p) => /silwet/i.test(p.nombre) && p.activo !== false);
     if (coadP && items.length) poner(coadP, coad ? coad.x.dosis_tanque : null, "Coadyuvante: mejora la cobertura");
@@ -3743,13 +3760,13 @@
     // cultivo sin manual: fertilización solo si escribió algo de fertilización; mezcla de la línea Soli con la dosis de etiqueta por aplicación
     let fertLibre = null;
     const nut = prs.filter((pr) => pr.tipo === "nutricion");
-    if (!a.cultivo && nut.length) {
+    if (!a.cultivo && (nut.length || (esTecnico() && a.etapa))) {
       const nomEt = etapaNom(a.etapa) || nut.map((x) => x.nombre).join(" "), regla = L.reglaDeEtapa(nomEt, null) || L.reglaDeEtapa("desarrollo", null);
       const solis = candidatosFert(I.c).filter((x) => x.soli), masa = Number(aj("dosis_soli_kg_ha", 150)) || 150;
       let mz = L.mezclaPorRegla(regla, masa, solis, null); const ajC = mz ? ajustarCosto(regla, masa, mz, 0, null, I.c) : null; if (ajC) mz = ajC.mezcla;
       if (mz) fertLibre = { regla, etapa: nomEt, masa, items: mz.items.map((x) => ({ p: prodFert(x.id), kgHa: x.kgHa })).filter((x) => x.p), aporte: mz.aporte, ratio: mz.ratio, costo: ajC ? ajC.info : null };
     }
-    return { items, avisos, prs, fert, fertLibre };
+    return { items, avisos, prs, fert, fertLibre, conFert };
   }
   // asesoría rápida: resumen de la fertilización al suelo de la etapa (total de sacos y g por planta), elemento, balance y propósito;
   // el técnico además ve el cuadro de aportes en un desplegable
@@ -3793,6 +3810,15 @@
         const dosis = fol ? (dt !== null && !isNaN(dt) ? L.cantidad(dt * fv, p.unidad) + " por " + eq : "Dosis: ver etiqueta") + (r.items.length >= 4 ? " · no cupo en la mezcla de 4: aplícalo en la próxima" : "") : dz ? L.fmt(dz) + " kg/ha por aplicación" : x.dosis_g_planta ? L.fmt(Number(x.dosis_g_planta)) + " g por planta" : "Dosis: ver plan";
         return `<div class="item" style="cursor:default"><div class="tx"><b>${h(p.nombre)} <span class="pill ${x.tipo === "enmienda" ? "gris" : fol ? "azul" : "verde"}" style="font-size:11px">${x.tipo === "enmienda" ? "Enmienda" : fol ? "Foliar" : "Al suelo"}</span></b><span>${h(dosis)}${fs ? " · Para " + L.fmt(ha, 2) + " ha: <b>" + h(fs.texto) + "</b>" : ""}${x.condicion ? " · " + h(x.condicion) : ""}${x.frecuencia_dias ? " · cada " + h(x.frecuencia_dias) + " días" : ""}${x.nota ? " · " + h(x.nota) : ""}</span></div></div>`; }).join("")}
       ${cx ? cx.abajo : ""}`;
+  }
+  // técnico que no pidió nutrición: aviso corto; el plan se abre ahí mismo y solo entra en la receta si él lo añade
+  const textoSugFert = (a) => `También te sugerimos el plan de fertilización para la etapa de ${etapaNom(a.etapa).toLowerCase()} de tu cultivo.`;
+  function sugFert(r, a) {
+    if (!a.etapa) return `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Elige la <b>etapa</b> del cultivo para sugerirte también el plan de fertilización.</div></div>`;
+    if (!r.fert.length && !r.fertLibre) return "";
+    return `<div class="aviso verde" style="flex-direction:column;align-items:flex-start;gap:8px"><span>${h(textoSugFert(a))}</span>
+      <details style="width:100%"><summary class="btn sec chico">Ver plan de fertilización</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${fertAsis(r, a)}
+      <button type="button" class="btn chico" id="asisFert">Añadir a la receta</button></div></details></div>`;
   }
   function conectarAsistente() {
     const box = $("#asis"); if (!box) return;
@@ -3856,26 +3882,32 @@
     if ($("#asisBtn")) $("#asisBtn").addEventListener("click", () => {
       if (a.cultivo && a.etapa) { ui.etapa[a.cultivo] = a.etapa; guardarUI(); } // el plan completo abre en la misma etapa
       if (phaAsis(a) > 0) { ui.calc.pha = String(Math.round(phaAsis(a))); guardarUI(); }
-      const r = recomendarSemana(), res = $("#asisRes"), ha = Number(String(a.ha || "").replace(",", ".")), por = Number(String(a.porHa || "").replace(",", "."));
+      const agregar = box.dataset.fert === "1"; delete box.dataset.fert;
+      const r = recomendarSemana(agregar), res = $("#asisRes"), ha = Number(String(a.ha || "").replace(",", ".")), por = Number(String(a.porHa || "").replace(",", "."));
       if (ha > 0) ui.vol = ha < 1 ? "bomba" : "tanque";
       const nBombas = Number(String(a.bombas || "").replace(",", ".")), cargas = ha > 0 && ha < 1 ? (nBombas > 0 ? nBombas : null) : ha > 0 && por > 0 ? ha * por : null, eq = ui.vol === "tanque" ? "tanque" : "bomba", f = (ui.vol === "tanque" ? TANQUE() : BOMBA()) / TANQUE();
+      const bloqueFert = () => r.conFert ? fertAsis(r, a) : sugFert(r, a);
       if (!r.items.length && !r.fertLibre && !(a.cultivo && (r.fert || []).length)) { res.innerHTML = `<div class="aviso ambar">${ic.alerta}<div>${!a.cultivo && !r.prs.length ? "Escribe el problema que ves (plaga, enfermedad) o la fertilización que necesitas (inicio, desarrollo, engrose…)." : "No encontramos una recomendación con estos datos. Consulta a tu asesor."}</div></div>`; return; }
-      res.innerHTML = !r.items.length ? `${fertAsis(r, a)}<div class="acciones"><button class="btn" type="button" id="asisUsar">${ic.descarga}${esTecnico() ? "Recetar PDF" : "Descargar mi mezcla (PDF)"}</button></div>` : `<div class="etq">Recomendación para esta semana</div>
+      res.innerHTML = !r.items.length ? `${bloqueFert()}${r.conFert ? `<div class="acciones"><button class="btn" type="button" id="asisUsar">${ic.descarga}${esTecnico() ? "Recetar PDF" : "Descargar mi mezcla (PDF)"}</button></div>` : ""}` : `<div class="etq">Recomendación para esta semana</div>
         ${r.items.map((x, i) => `<div class="item" style="cursor:default"><div class="tx"><b>${h(x.p.nombre)}</b><span>${x.dosis !== null && !isNaN(x.dosis) ? h(L.cantidad(x.dosis * f, x.p.unidad)) + " por " + eq : "Dosis: ver etiqueta"} · ${h(x.motivo)}</span></div></div>`).join("")}
         ${cargas ? `<span class="mini">${eq === "bomba" ? `Para ${L.fmt(ha, 2)} ha (${L.fmt(ha * 10000, 0)} m²)` : `Para ${L.fmt(ha, 2)} ha a ${L.fmt(por)} tanques por ha`}: <b>${L.fmt(cargas, 1)} ${eq}s</b> en total.</span>` : `<span class="mini">Escribe las hectáreas y ${ha > 0 && ha < 1 ? "las bombas usadas" : "los tanques por hectárea"} para calcular cuánto comprar.</span>`}
         ${r.avisos.map((t) => `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>${t}</div></div>`).join("")}
-        ${fertAsis(r, a)}
+        ${bloqueFert()}
         <div class="acciones"><button class="btn" type="button" id="asisUsar">${ic.descarga}${esTecnico() ? "Recetar PDF" : "Descargar mi mezcla (PDF)"}</button>
         <a class="btn wa chico" target="_blank" rel="noopener" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", la app me sugiere para " + ((cultivo(a.cultivo) || {}).nombre || "") + (r.prs.length ? " (" + r.prs.map((p) => p.nombre + " daño " + nivelDe(a, p.id)).join(", ") + ")" : "") + ": " + r.items.map((x) => x.p.nombre).join(", ") + ". ¿Está bien?"))}">${ic.wa}Confirmar con mi asesor</a></div>`;
-      $("#asisUsar").addEventListener("click", () => { ui.recOrigen = "asesoria";
+      const bf = $("#asisFert"); if (bf) bf.addEventListener("click", () => { box.dataset.fert = "1"; $("#asisBtn").click(); });
+      const usar = $("#asisUsar"); if (usar) usar.addEventListener("click", () => { ui.recOrigen = "asesoria";
+        // la sugerencia del plan va en las indicaciones de la receta (el técnico puede editarla o borrarla)
+        if (esTecnico()) { const resto = String(ui.recInd || "").split("\n").filter((l) => !/^También te sugerimos el plan de fertilización/.test(l)).join("\n").trim();
+          ui.recInd = !r.conFert && a.etapa && (r.fert.length || r.fertLibre) ? [resto, textoSugFert(a)].filter(Boolean).join("\n") : resto; }
         // agroquímicos de la recomendación + fertilización de la etapa (al suelo y enmiendas por ha; foliares que no cupieron, por tanque)
         const mz = r.items.map((x) => Object.assign(itemMezcla(x.p, isNaN(x.dosis) ? null : x.dosis), x.motivo ? { para: String(x.motivo).split(" · ")[0] } : {})), pha = Number(String(ui.calc.pha || "").replace(",", ".")), sinPha = [];
-        (r.fert || []).forEach((x) => { const p = prodFert(x.producto_id); if (!p || mz.some((y) => String(y.producto_id) === String(p.id))) return;
+        (r.conFert ? r.fert || [] : []).forEach((x) => { const p = prodFert(x.producto_id); if (!p || mz.some((y) => String(y.producto_id) === String(p.id))) return;
           if (x.tipo === "foliar") { mz.push({ producto_id: Number(p.id), dosis_tanque: x.dosis_tanque !== null && x.dosis_tanque !== undefined ? Number(x.dosis_tanque) : L.dosisDe(p).min }); return; }
           const kgHa = x.dosis_kg_ha ? Number(x.dosis_kg_ha) : x.dosis_g_planta && pha > 0 ? Number(x.dosis_g_planta) * pha / 1000 : null;
           if (kgHa === null) { sinPha.push(p.nombre); return; }
           mz.push({ producto_id: String(p.id).startsWith("f:") ? p.id : Number(p.id), suelo: true, dosis_ha: Math.round(kgHa * 10) / 10 }); });
-        (r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: String(x.p.id).startsWith("f:") ? x.p.id : Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
+        (r.conFert && r.fertLibre ? r.fertLibre.items : []).forEach((x) => { if (!mz.some((y) => String(y.producto_id) === String(x.p.id))) mz.push({ producto_id: String(x.p.id).startsWith("f:") ? x.p.id : Number(x.p.id), suelo: true, dosis_ha: x.kgHa }); });
         S.set("mezcla", mz); S.set("recFert", a.cultivo && etapa(a.etapa) ? { cultivo: (cultivo(a.cultivo) || {}).nombre || "", cid: a.cultivo, etapa: etapaNom(a.etapa), appsEt: appsDe(etapa(a.etapa)), siguiente: "", proposito: propositoDe(a.cultivo, etapaNom(a.etapa)), frec: (frecPlan(a.cultivo) || {}).txt || "", apps: (frecPlan(a.cultivo) || {}).apps || 0, per: (frecPlan(a.cultivo) || {}).per || "" } : null);
         // la receta abre con todo lo que se escribió en la asesoría (cultivo, etapa, problemas, hectáreas, plantas, equipo y última aplicación)
         ui.recPha = phaAsis(a) > 0 ? String(Math.round(phaAsis(a))) : "";
@@ -5420,7 +5452,7 @@
           <label class="campo" ${esTecnico() ? "hidden" : ""}>Sector del cultivo<input name="sector" value="${h(p.sector || "")}"></label></div>
           <div class="grid2" ${esTecnico() ? "hidden" : ""}><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" value="${h(p.cultivo_texto || (cultivo(p.cultivo_id) || {}).nombre || "")}" autocomplete="off"></label>
           <label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(p.hectareas === null || p.hectareas === undefined ? "" : p.hectareas)}"></label></div>
-          <label style="display:${esTecnico() ? "none" : "flex"};gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Mi asesor puede ver mis registros y la ubicación de mi finca.</label>
+          <label style="display:${esTecnico() ? "none" : "flex"};gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Compartir la ubicación de mi lote y mis actividades para que mi asesor haga seguimiento del lote.</label>
           <button class="btn" type="submit">Guardar cambios</button></form>`)}
         ${sec("finca", IC.finca || ic.lotes, "Mi finca", "Ubicación de la finca", bloqueUbicacion(p))}
         ${sec("cuenta", ic.escudo, "Cuenta y seguridad", (p.tiene_clave ? "Clave creada" : "Sin clave") + " · " + rolTxt, `${cardTipoCuenta(p)}
