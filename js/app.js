@@ -1885,8 +1885,9 @@
       const tit = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
       const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
       const ico = tipos.find((t) => t[0] === est.clase);
+      const prD = pr || (escrito && est.prob.trim().length >= 4 ? conocidos.find((y) => y.como_actua && clasesProblema(y).includes(est.clase) && L.fonetica(sinTilde(y.nombre)).includes(L.fonetica(sinTilde(est.prob.trim())))) : null); // la especie escrita toma la descripción de su manual
       cabe = `<div class="card bp-ficha"><div>${IC[ico[3]] || ""}<b>${h(pr ? pr.nombre : escrito ? est.prob : ico[1] + " · " + ico[2])}</b></div>
-          <span class="mini">${h((pr && pr.como_actua) || info.resumen)}</span>${pr && pr.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr.ciclo)}</span>` : ""}${info.tipo === "enfermedad" ? (!pr && info.especiales ? `<span class="mini">${h(info.especiales)}</span>` : "") : `<span class="mini">${h(info.control)}</span>`}</div>`;
+          <span class="mini">${h((prD && prD.como_actua) || info.resumen)}</span>${prD && prD.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(prD.ciclo)}</span>` : ""}${info.tipo === "enfermedad" ? (!pr && info.especiales ? `<span class="mini">${h(info.especiales)}</span>` : "") : `<span class="mini">${h(info.control)}</span>`}</div>`;
       res = `${tit("Grupos químicos " + cod + " sugeridos")}<span class="mini">Del más eficiente (1) al menos. Toca un grupo para ver el detalle.</span>
         ${plaga ? LEY_LLEGA : maleza ? "" : LEY_CUANDO}${tarjetas.slice(0, 5).join("")}${mas(tarjetas, 5, "Ver más grupos")}
         ${multi.length ? tit("Aparte: multisitios (rotación)") + multi.join("") : ""}
@@ -1899,10 +1900,10 @@
     const ico0 = est.clase && !est.prob ? tipos.find((t) => t[0] === est.clase) : null;
     pintar(`${barra("Buscar problema", "Plagas, enfermedades y malezas", "#/consultas")}
       <main class="cont op2-cont">
-        <div class="bp-tipo" role="group" aria-label="Tipo de problema">${[["plaga", "Plagas", "por aparato bucal", IC.plaga], ["enfermedad", "Enfermedades", "por patógeno", IC.enfermedad], ["maleza", "Malezas", "por tipo de hoja", IC.maleza]].map(([k, t, s, i]) => `<button type="button" data-tipo="${k}" class="${est.tipo === k ? "sel" : ""}" aria-pressed="${est.tipo === k}">${i}<span><b>${t}</b><small>${s}</small></span></button>`).join("")}</div>
+        <div class="bp-tipo" role="group" aria-label="Tipo de problema">${[["plaga", "Plagas", "por aparato bucal", IC.plaga], ["enfermedad", "Enfermedades", "por patógeno", IC.enfermedad], ["maleza", "Malezas", "por tipo de hoja", IC.maleza]].filter(() => !est.clase).map(([k, t, s, i]) => `<button type="button" data-tipo="${k}" class="${est.tipo === k ? "sel" : ""}" aria-pressed="${est.tipo === k}">${i}<span><b>${t}</b><small>${s}</small></span></button>`).join("")}</div>
         <input id="bpTxt" class="op2-input" type="search" autocomplete="off" enterkeyhint="search" aria-label="Buscar plaga, enfermedad, maleza o clase de hongo" placeholder="Busca: deuteromiceto, roya, cogollero, Fusarium…" value="${h(est.prob || (ico0 ? ico0[1] : ""))}">
         <div id="bpSug" class="bp-sug"></div>
-        <div class="bp-clases">${tipos.map(([k, t, s, i]) => `<button type="button" data-clase="${h(k)}" class="${est.clase === k ? "sel" : ""}" aria-pressed="${est.clase === k}">${IC[i] || ""}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
+        <div class="bp-clases">${tipos.filter(() => !est.clase).map(([k, t, s, i]) => `<button type="button" data-clase="${h(k)}" class="${est.clase === k ? "sel" : ""}" aria-pressed="${est.clase === k}">${IC[i] || ""}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
         ${est.clase && deClase.length ? `<label class="campo">¿Cuál es el problema?<select id="bpProb"><option value="">Todos (general)</option>${deClase.map((p) => `<option ${p.nombre === est.prob ? "selected" : ""} value="${h(p.nombre)}">${h(p.nombre)}</option>`).join("")}</select></label>` : ""}
         ${est.clase && maleza ? `<label class="campo">¿Cuándo vas a aplicar?<select id="bpCuando">${[["", "Todos"], ["pre", "Preemergencia (antes de que nazca)"], ["post", "Postemergencia (ya nacida)"]].map(([v, t]) => `<option value="${v}" ${est.cuando === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
         <span class="mini" id="bpAviso"></span>
