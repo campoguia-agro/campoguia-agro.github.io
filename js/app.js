@@ -2451,7 +2451,7 @@
   // regla de costo: un producto que se aplica con tanque no debe pasar de $30 por tanque (sin dosis: su presentación más pequeña)
   const TOPE_TANQUE = 30;
   function cabeEnTope(p, rec) {
-    const d = L.dosisDe(p, rec); if (d.modo !== "tanque" || /^sunjet$/i.test(p.nombre || "")) return true; // Sunjet: excepción pedida por el asesor
+    const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return true;
     const lha = Number(aj("litros_agua_ha", 400)) || 400, hh = L.dosisHaDe(p, lha, TANQUE(), rec);
     const dm = d.max !== null ? d.max : d.min !== null ? d.min : hh.max !== null ? hh.max * TANQUE() / lha : null;
     const pr = (p.presentaciones || []).filter((x) => Number(x.precio) > 0 && Number(x.cantidad) > 0).map((x) => ({ q: Number(x.cantidad), c: Number(x.precio) }));
