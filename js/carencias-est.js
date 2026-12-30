@@ -13,13 +13,16 @@ window.CarenciasEst = {
   "abamectina": 14, "tiametoxam": 14, "thiametoxan": 14, "acefato": 14, "azadirachtina": 14, "ciantraniliprol": 14, "clorantraniliprol": 14,
   "cipermetrina": 21, "clorpirifos": 21, "ciromazina": 14, "diafentiuron": 21, "diazinon": 14, "emamectina": 14, "lufenuron": 21,
   "flonicamid": 14, "imidacloprid": 14, "tiodicarb": 21, "isocicloseram": 21, "lambdachialotrina": 14, "lambda": 21, "malation": 14,
-  "profenofos": 14, "thiocyclam": 14, "bifenazate": 14, "cyenopyrafen": 14, "propargite": 21, "tetradifon": 28, "metaldehido": 14,
-  // herbicidas (uso dirigido a la maleza; en preemergencia no aplica)
-  "2,4": 30, "ametrina": 30, "atrazina": 60, "bispyribac": 60, "diquat": 14, "glifosato": 14, "glufosinato": 14, "metsulfuron": 30,
-  "nicosulfuron": 45, "oxifluorfen": 30, "paraquat": 14, "propanil": 45, "quinclorac": 45
+  "profenofos": 14, "thiocyclam": 14, "bifenazate": 14, "cyenopyrafen": 14, "propargite": 21, "tetradifon": 28, "metaldehido": 14
 };
 // productos que no se aplican al follaje de la planta en producción (semilla, suelo o preemergencia): no llevan carencia estimada
 // Factor por cultivo (base = pitahaya, mínimo 14 d). Criterio agronómico: cultivos de fruto o grano protegido y de crecimiento rápido bajan la carencia.
+// Herbicidas: en pitahaya, cacao, malanga y otros se aplican dirigidos a la maleza (etiquetas: carencia "no aplica"). Solo hay dato en maíz (la malanga usa el de maíz/papa).
+window.CarenciasHerbMaiz = { paraquat: 7, diquat: 7 };
+window.CarenciasHerbCultivos = ["maiz", "malanga"]; // cíclicos: el herbicida puede tocar el cultivo (malanga se trata como maíz/papa)
+window.CarenciasHerbPre = ["atrazina", "metolacloro", "isoxaflutol", "pretilacloro", "ametrina"];
+// AL AGREGAR UN CULTIVO NUEVO A LOS MANUALES: definir aquí su factor de carencia (clave = id del cultivo) y revisar si algún herbicida
+// tiene dato propio para ese cultivo (CarenciasHerbMaiz). Sin factor se usa la base de pitahaya (×1, la más prudente).
 window.CarenciasFactor = { pitahaya: 1, malanga: 1, cacao: 0.7, maiz: 0.5 };
 window.CarenciasEscala = [3, 7, 14, 21, 28, 30];
 window.CarenciasExcluir = ["carbovax", "helix adva", "curanza", "adengo", "dual gold", "rifit", "attakill"];

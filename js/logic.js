@@ -384,11 +384,18 @@
   }
 
   /** Carencia en días de un producto: la de su ficha; si no tiene, una estimada por ingrediente activo (tabla CarenciasEst, la más larga si es mezcla). */
+  // cultivos cíclicos donde el herbicida puede tocar el cultivo (maíz, malanga): llevan carencia según etiqueta o estimada
+  const herbAnual = (c) => ((typeof window !== "undefined" && window.CarenciasHerbCultivos) || ["maiz"]).includes(c);
   function carenciaDe(p, cultivoId) {
     if (!p) return null;
     if (p.carencia_dias !== null && p.carencia_dias !== undefined && p.carencia_dias !== "") return { dias: Number(p.carencia_dias), estimada: false };
     const T = (typeof window !== "undefined" && window.CarenciasEst) || null; if (!T) return null;
     const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (/herbic/.test(norm(p.categoria))) {
+      const HM = (typeof window !== "undefined" && window.CarenciasHerbMaiz) || {}, iah = norm(p.ingrediente_activo || p.concentracion || "");
+      const k = herbAnual(cultivoId) ? Object.keys(HM).filter((x) => iah.includes(x)) : [];
+      return k.length ? { dias: Math.max.apply(null, k.map((x) => HM[x])), estimada: true } : null;
+    }
     const ex = (typeof window !== "undefined" && window.CarenciasExcluir) || []; if (ex.some((x) => norm(p.nombre).includes(x))) return null;
     const ia = norm(p.ingrediente_activo || p.concentracion || ""); if (!ia) return null;
     let mx = null; Object.keys(T).forEach((k) => { if (ia.includes(k) && (mx === null || T[k] > mx)) mx = T[k]; });
@@ -396,6 +403,16 @@
     const FC = (typeof window !== "undefined" && window.CarenciasFactor) || {}, f = cultivoId && FC[cultivoId] !== undefined ? FC[cultivoId] : 1;
     if (f !== 1) { const esc = (typeof window !== "undefined" && window.CarenciasEscala) || [3, 7, 14, 21, 28, 30], v = mx * f; mx = esc.find((x) => x >= v - 1e-9) || mx; }
     return { dias: mx, estimada: true };
+  }
+
+  /** Nota para herbicidas: no llevan carencia numérica salvo paraquat/diquat en maíz */
+  function notaHerbicida(p, cultivoId) {
+    if (!p || !/herbic/i.test(String(p.categoria || ""))) return "";
+    if (carenciaDe(p, cultivoId)) return "";
+    const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), ia = norm(p.ingrediente_activo || p.concentracion || "");
+    const PRE = (typeof window !== "undefined" && window.CarenciasHerbPre) || [];
+    if (herbAnual(cultivoId)) return PRE.some((x) => ia.includes(x)) ? "Aplicar antes de la siembra o en preemergencia: sin carencia, respeta el intervalo hasta la siembra de la etiqueta." : "Carencia según etiqueta: confírmala antes de cosechar.";
+    return "Aplicar dirigido a la maleza, sin tocar el cultivo ni la fruta. Carencia: no aplica según etiquetas; confirma en la etiqueta.";
   }
 
   /** Alertas de carencia y recordatorios para hoy */
@@ -1235,7 +1252,7 @@
       .map((x) => x.p);
   }
   const api = { mecanismos, gruposRepetidos, sugerirCambio, fraccionSacos, textoSacos, ORDEN_FORMULACION, num, fmt, cantidad, rango, dosisDe, porVolumen, calcularFinca, calcularFertSuelo, nombresGrupo, textoBusquedaGrupo, compraOptima, precioUnitario, nombrePresentacion,
-    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, carenciaDe, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
+    redondearEquipos, textoEquipos, dosisHaDe, ordenMezcla, revisarMezcla, sumarDias, diasEntre, carenciaDe, notaHerbicida, resumenCostos, cuentas, usoPorCargas, envasesCompletos, totalCargas, costoManoObra, grupoActividad, alertas, grupoResistencia,
     distancia, fonetica, fallaElemento, CLASES, OPC_CLASE, CLASES_HONGO, clasePractica, traducir, clasesFuncionales, claseDeBusqueda, rankearPorClase, interpretarConsulta, coincideTexto, npkDe, azufreDe, kgSacoDe, repartirNPK, REGLAS_FERT, reglaDeEtapa, mezclaPorRegla, etapaCritica, repartoGuia, mgoDe, alertaKMg, KMG_MAX, reglasConfig, configurarReglas, textoRegla, txtNK, mgKg: () => MG_KG, costoTope: () => COSTO_TOPE, costoMargen: () => COSTO_MARGEN, tolKg: () => TOL_KG, promedioSaco, mezclaAjustada, completarMezcla, armarMezcla, claveMezcla, compararClave, palabrasDe: (t) => palabras(t), fonetica: (t) => fonetica(t).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim(), esMultisitio, tieneMultisitio, esTriazol, esFusarium, clasesDe, gruposFuncionales, codigosGrupo, coincideGrupos, sugerirAlternativas, ordenarPorEficiencia, gruposDelProblema };
   if (typeof module !== "undefined") module.exports = api; else root.Logic = api;
 })(typeof window !== "undefined" ? window : globalThis);
