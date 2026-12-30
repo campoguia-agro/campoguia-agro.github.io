@@ -2511,10 +2511,14 @@
       const v = ["pr", "ci", "cu", "vf", "ae"].filter((t) => tags.has(t)); return v.length ? [["Acción", unirTxt(v.map((t) => N[t]))]] : []; }
     if (/herbic/i.test(cat)) { const cp = controlProd(p); if (!cp.length) return []; const out = [], mo = ["pre", "post"].filter((t) => cp.some((c) => (c.momento || []).includes(t))), us = ["anc", "gra", "cyp"].filter((t) => cp.some((c) => (c.usos || []).includes(t)));
       if (mo.length) out.push(["Se aplica en", unirTxt(mo.map((t) => (t === "pre" ? "preemergencia" : "posemergencia")))]);
-      if (us.length || cp.some((c) => (c.usos || []).includes("nsel"))) out.push(["Controla", (us.length ? unirTxt(us.map((t) => ({ anc: "hoja ancha", gra: "gramíneas", cyp: "ciperáceas" })[t])) : "") + (cp.some((c) => (c.usos || []).includes("nsel")) ? (us.length ? ". " : "") + "No selectivo" : "")]);
+      if (us.length) out.push(["Controla", unirTxt(us.map((t) => ({ anc: "hoja ancha", gra: "gramíneas", cyp: "ciperáceas" })[t]))]);
+      const nt = [...new Set(cp.map((c) => c.nota).filter(Boolean))].join(" · ");
+      if (nt) out.push(/^Selectivo en /.test(nt) ? ["Selectivo en", nt.replace(/^Selectivo en /, ""), 1] : ["Selectividad", nt.replace(/^No selectivo( de contacto)?:\s*/, (m, c) => "No selectivo" + (c || "") + ", "), 1]);
+      else if (cp.some((c) => (c.usos || []).includes("nsel"))) out.push(["Selectividad", "no selectivo", 1]);
       return out; }
     return []; } catch (e) { return []; } };
-  const viaHtml = (p) => viaLineas(p).map(([a, b]) => `<div class="mini"><b>${h(a)}:</b> ${h(b)}</div>`).join("");
+  // modo: "corto" solo las líneas breves, "largo" solo la selectividad; sin modo, todas
+  const viaHtml = (p, modo) => viaLineas(p).filter((l) => !modo || (modo === "largo") === !!l[2]).map(([a, b]) => `<div class="mini"><b>${h(a)}:</b> ${h(b)}</div>`).join("");
   // grupos del producto, uno por componente y en el mismo orden que el I.A.: [{n: "Neonicotinoides", c: "IRAC 4A"}]
   const IA_GRUPO = { "IRAC 4A": ["tiameto", "thiameto", "imidaclo"], "IRAC 3A": ["lambda", "cipermetrin"], "IRAC 28": ["clorantranil", "ciantranil"], "IRAC 6": ["abamectin"], "IRAC 1B": ["clorpirifos"], "IRAC 1A": ["tiodicarb"],
     "FRAC 11": ["azoxistrob", "piraclostrob", "pyraclostrob"], "FRAC 4": ["metalaxil", "mefenoxam"], "FRAC 3": ["epoxiconazol", "epoxiconazole", "difenoconazol", "ciproconazol", "penconazol"], "FRAC 7": ["boscalid", "pidiflumetofen", "carboxin"], "FRAC 9": ["ciprodinil"], "FRAC M03": ["mancozeb", "thiram", "tiram"],
@@ -2590,7 +2594,7 @@
       <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
         <b style="font-size:18px">${h(p.nombre)}</b>
-        ${p.control ? `<span class="mini">${h(p.control)}</span>` : ""}${viaHtml(p)}</div>
+        ${p.control ? `<span class="mini">${h(p.control)}</span>` : ""}${viaHtml(p, "corto")}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
         <div class="mini">${h(otro)}</div>${it.lhaTxt ? `<div class="mini" style="font-size:11px;opacity:.85">Calculado con ${h(it.lhaTxt)} L de agua por hectárea</div>` : ""}<div class="mini" style="border-top:1px solid var(--borde,#0001);margin-top:8px;padding-top:8px;font-size:13px">Dosis por hectárea: <b>${h(it.haGrande)}</b></div></div>
@@ -2601,7 +2605,7 @@
         <div class="dato"><span>Carencia</span><b>${car ? h(car.dias) + " días" + (car.estimada ? " (estimada)" : "") : "Ver etiqueta"}</b></div>
         <div class="dato"><span>Reingreso</span><b>${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? h(p.reingreso_horas) + " h" : "Ver etiqueta"}</b></div></div>`}
       ${notaCarencia(p, ui.cultivo)}
-      <details class="op2-para"><summary>Datos técnicos, presentaciones y precios</summary>${tecn}${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>
+      <details class="op2-para"><summary>Datos técnicos, presentaciones y precios</summary>${viaHtml(p, "largo").replace(/<div class="mini">/g, '<div class="mini" style="margin-top:6px">')}${tecn}${(p.presentaciones || []).length ? `<div class="mini" style="margin-top:6px"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>
       <div class="acciones">
         <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">Calcular para mi finca</a>
         ${d.modo === "tanque" ? `<button class="btn sec chico" data-mez="${p.id}" data-d="${d.min !== null ? d.min : ""}">Agregar a mi mezcla</button>` : `<a class="btn sec chico" href="#/registrar?p=${p.id}">Registrar</a>`}
