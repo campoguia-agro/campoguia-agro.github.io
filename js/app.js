@@ -2495,6 +2495,26 @@
     return ctlDet(pills.length === 1 ? pills[0].replace(/^Multisitio: t/, "T") : c.multi || c.mixto ? "Todas las clases" : pills.length + (c.plagas.length && !c.hongos.length ? " tipos de plaga" : c.malezas.length && !c.hongos.length ? " tipos de maleza" : " grupos"), pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join(""));
   }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
+  // cómo actúa un producto, según sus ingredientes activos: insecticidas (vía de entrada), fungicidas (preventivo/curativo/antiesporulante), herbicidas (cuándo se aplica y qué controla)
+  const unirTxt = (a) => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + (/^(i|hi)/i.test(a[a.length - 1]) ? " e " : " y ") + a[a.length - 1];
+  const viaLineas = (p) => { try {
+    const cat = String((p && p.categoria) || ""), G = window.Grupos, ias = String(p.ingrediente_activo || "").split(/\+|,/).map((x) => x.trim()).filter(Boolean);
+    if (!G || !ias.length) return [];
+    if (/insectic|acaric|nematic|cebo/i.test(cat)) { const ms = ias.map((x) => G.movIA(x)); if (ms.some((m) => !m)) return [];
+      const v = ["co", "in", "ih"].filter((t) => ms.some((m) => m.includes(t))), N = { co: "contacto", in: "ingestión", ih: "inhalación" };
+      return v.length ? [["Actúa" + (v.length === 1 ? " solo" : "") + " por", unirTxt(v.map((t) => N[t]))]] : []; }
+    if (/fungic/i.test(cat)) { const fam = G.familias.find((f) => f.id === "frac"), cods = codigosProd(p).filter((c) => c.startsWith("frac ")), N = { pr: "preventivo", ci: "curativo inicial", cu: "curativo", vf: "curativo por verificar", ae: "antiesporulante" };
+      const nrm = (t) => sinTilde(String(t)).toLowerCase().replace(/[^a-z]/g, "").replace(/y/g, "i").replace(/k/g, "c").replace(/th/g, "t").slice(0, 5), tags = new Set();
+      ias.forEach((ia, i) => { const gs = (cods.length === ias.length ? [cods[i]] : cods).map((c) => fam.grupos.find((x) => normCod("frac", x.cod) === c)).filter(Boolean);
+        gs.forEach((g) => { const en = porIngrediente_("frac", g), e = en.find((y) => nrm(y.n) === nrm(ia)) || (en.length === 1 ? en[0] : null);
+          (e ? e.otros : g.mov.filter((t) => ["pr", "ci", "cu", "vf"].includes(t))).forEach((t) => tags.add(t)); }); });
+      const v = ["pr", "ci", "cu", "vf", "ae"].filter((t) => tags.has(t)); return v.length ? [["Acción", unirTxt(v.map((t) => N[t]))]] : []; }
+    if (/herbic/i.test(cat)) { const cp = controlProd(p); if (!cp.length) return []; const out = [], mo = ["pre", "post"].filter((t) => cp.some((c) => (c.momento || []).includes(t))), us = ["anc", "gra", "cyp"].filter((t) => cp.some((c) => (c.usos || []).includes(t)));
+      if (mo.length) out.push(["Se aplica en", unirTxt(mo.map((t) => (t === "pre" ? "preemergencia" : "posemergencia")))]);
+      if (us.length || cp.some((c) => (c.usos || []).includes("nsel"))) out.push(["Controla", (us.length ? unirTxt(us.map((t) => ({ anc: "hoja ancha", gra: "gramíneas", cyp: "ciperáceas" })[t])) : "") + (cp.some((c) => (c.usos || []).includes("nsel")) ? (us.length ? ". " : "") + "No selectivo" : "")]);
+      return out; }
+    return []; } catch (e) { return []; } };
+  const viaHtml = (p) => viaLineas(p).map(([a, b]) => `<div class="mini"><b>${h(a)}:</b> ${h(b)}</div>`).join("");
   // grupos del producto, uno por componente y en el mismo orden que el I.A.: [{n: "Neonicotinoides", c: "IRAC 4A"}]
   const IA_GRUPO = { "IRAC 4A": ["tiameto", "thiameto", "imidaclo"], "IRAC 3A": ["lambda", "cipermetrin"], "IRAC 28": ["clorantranil", "ciantranil"], "IRAC 6": ["abamectin"], "IRAC 1B": ["clorpirifos"], "IRAC 1A": ["tiodicarb"],
     "FRAC 11": ["azoxistrob", "piraclostrob", "pyraclostrob"], "FRAC 4": ["metalaxil", "mefenoxam"], "FRAC 3": ["epoxiconazol", "epoxiconazole", "difenoconazol", "ciproconazol", "penconazol"], "FRAC 7": ["boscalid", "pidiflumetofen", "carboxin"], "FRAC 9": ["ciprodinil"], "FRAC M03": ["mancozeb", "thiram", "tiram"],
@@ -2537,7 +2557,7 @@
   // ficha del producto para el panel técnico: dosis por hectárea primero, dosis por tanque debajo y el detalle plegado
   function tarjetaTec(p, rec, etiqueta, it, d) {
     const car = L.carenciaDe(p, ui.cultivo), pres = (p.presentaciones || []).length ? p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ") : (p.pvp !== null && p.pvp !== undefined ? dinero(p.pvp) : "");
-    const detalle = [p.control ? `<div class="mini">${h(p.control)}</div>` : "", cajaMecanismo(p), cajaPropsIA(p)].filter(Boolean).join("");
+    const detalle = [p.control ? `<div class="mini">${h(p.control)}</div>` : "", viaHtml(p), cajaMecanismo(p), cajaPropsIA(p)].filter(Boolean).join("");
     return `<article class="card">
       <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
@@ -2570,7 +2590,7 @@
       <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
         <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
         <b style="font-size:18px">${h(p.nombre)}</b>
-        ${p.control ? `<span class="mini">${h(p.control)}</span>` : ""}</div>
+        ${p.control ? `<span class="mini">${h(p.control)}</span>` : ""}${viaHtml(p)}</div>
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
         <div class="mini">${h(otro)}</div>${it.lhaTxt ? `<div class="mini" style="font-size:11px;opacity:.85">Calculado con ${h(it.lhaTxt)} L de agua por hectárea</div>` : ""}<div class="mini" style="border-top:1px solid var(--borde,#0001);margin-top:8px;padding-top:8px;font-size:13px">Dosis por hectárea: <b>${h(it.haGrande)}</b></div></div>
@@ -2601,7 +2621,7 @@
         ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
       ${it.ha}${it.costo}
-      ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}
+      ${p.control ? `<div class="mini">${h(p.control)}</div>` : ""}${viaHtml(p)}
       ${cajaPropsIA(p)}
       ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
       ${notaPublica(p) ? `<div class="aviso ${/^⚠/.test(notaPublica(p)) ? "rojo" : "verde"}" style="padding:8px 10px">${h(notaPublica(p))}</div>` : ""}

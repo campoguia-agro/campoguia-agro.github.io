@@ -146,7 +146,8 @@
     ["fosmet|fention|etoprofos|cadusafos", "co in"],
     ["bifentrina|ciflutrina|esfenvalerato|fenpropatrina|fluvalinato|etofenprox|cihalotrina", "co in"], ["teflutrina", "co in ih"],
     ["nitenpiram|tiacloprid", "si tl co in"], ["milbemectina", "tl co in"], ["novaluron|teflubenzuron|triflumuron|clorfluazuron|flufenoxuron|hexaflumuron", "co in"],
-    ["halofenozida|cromafenozida", "co in"], ["tebufenpirad|fenazaquin|tolfenpirad|spiromesifen", "co"], ["tetraniliprol", "si tl in"], ["bensultap", "si co in"], ["piridalil", "co in"]];
+    ["halofenozida|cromafenozida", "co in"], ["tebufenpirad|fenazaquin|tolfenpirad|spiromesifen", "co"], ["tetraniliprol", "si tl in"], ["bensultap", "si co in"], ["piridalil", "co in"],
+    ["bifenazat", "co"], ["cyenopyraf|ciflumetofen", "co"], ["bacillus|thuringiens", "in"]];
   const movIA = (ia) => { const t = String(ia || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); const x = IA.find(([re]) => new RegExp(re).test(t)); return x ? x[1].split(" ") : null; };
   // el grupo reúne lo que hacen sus ingredientes
   IRAC.forEach((x) => { const partes = x.ia.replace(/\(.*?\)/g, "").split(", "), m = partes.map(movIA);
