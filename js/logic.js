@@ -282,7 +282,7 @@
   }
 
   /** Revisión de compatibilidad */
-  function revisarMezcla(productos, reglas) {
+  function revisarMezcla(productos, reglas, via) {
     const out = [];
     const ids = productos.map((p) => Number(p.id));
     (reglas || []).forEach((r) => {
@@ -297,7 +297,7 @@
         out.push({ mismoGrupo: true, nivel: "precaucion", nota: `Mismo grupo de modo de acción (${productos[i].grupo}): no suman control y favorecen la resistencia.`, a: Number(productos[i].id), b: Number(productos[j].id) });
     }
     const enTanque = productos.filter((p) => !["granulado", "cebo"].includes(p.formulacion));
-    if (enTanque.length > 4) out.push({ nivel: "precaucion", nota: "Más de 4 productos en un tanque aumenta el riesgo de incompatibilidad y quemaduras.", a: null, b: null });
+    if (enTanque.length > 4) out.push({ nivel: "precaucion", nota: via === "drench" ? "Más de 4 productos en el drench aumenta el riesgo de incompatibilidad y de dañar la raíz." : "Más de 4 productos foliares en un tanque aumenta el riesgo de incompatibilidad y quemaduras.", a: null, b: null });
     const peso = { incompatible: 0, precaucion: 1, compatible: 2 };
     out.sort((x, y) => peso[x.nivel] - peso[y.nivel]);
     return out;

@@ -159,18 +159,21 @@
 
   // comparte el PDF (WhatsApp, etc.); si el teléfono no puede compartir archivos, lo descarga y abre WhatsApp con el texto
   const telWa = (t) => { const n = String(t || "").replace(/\D/g, ""); return !n ? "" : n.startsWith("593") && n.length >= 12 ? n : n.startsWith("0") && n.length === 10 ? "593" + n.slice(1) : n.length === 9 && n[0] === "9" ? "593" + n : n.length >= 11 ? n : ""; };
+  // el PDF se guarda listo: si el teléfono pide un toque nuevo para compartir (tardó en armarse), el segundo toque lo comparte al instante
+  let _listo = { k: "", archivo: null };
   async function compartir(d, nombre, textoPlano, tel, mensaje) {
-    const blob = crear(d).output("blob"), msg = mensaje || textoPlano || "", numero = telWa(tel);
-    const archivo = new File([blob], nombre, { type: "application/pdf" });
+    const msg = mensaje || textoPlano || "", numero = telWa(tel), k = nombre + "|" + JSON.stringify(d).length + "|" + msg.length;
+    let archivo = _listo.k === k ? _listo.archivo : null, blob = null;
+    if (!archivo) { blob = crear(d).output("blob"); archivo = new File([blob], nombre, { type: "application/pdf" }); _listo = { k, archivo }; }
     // 1) compartir el PDF junto con el mensaje (adjunto real); se copia el mensaje por si WhatsApp ignora el texto
     try {
       if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
         if (msg && navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
-        await navigator.share({ files: [archivo], title: d.titulo, text: msg || "Receta técnica" }); return "pdf";
+        await navigator.share({ files: [archivo], text: msg || "Receta técnica" }); return "pdf";
       }
-    } catch (e) { if (e && e.name === "AbortError") return "cancelado"; }
+    } catch (e) { if (e && e.name === "AbortError") return "cancelado"; if (e && e.name === "NotAllowedError") return "reintentar"; }
     // 2) sin compartir archivos: se descarga el PDF y se abre WhatsApp (chat del agricultor si hay celular) con el mensaje
-    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    const url = URL.createObjectURL(archivo), a = document.createElement("a");
     a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     if (msg) window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
     return numero ? "chat" : "descargado";
