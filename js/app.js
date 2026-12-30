@@ -1221,7 +1221,7 @@
         <div class="tc-semana">${["L", "M", "M", "J", "V", "S", "D"].map((x) => `<small class="tc-dl">${x}</small>`).join("")}${"<span></span>".repeat(hueco)}${Array.from({ length: total }, (_, i) => celda(L.sumarDias(ini, i), false)).join("")}</div>`; }
     const cita = (x) => { const wa = telWa(x.l.agricultor_telefono), msg = "Hola " + (agrLote(x.l).split(" ")[0] || "") + ", le saluda " + (D.sesion.perfil.nombres || "su técnico") + ". Le recuerdo la visita a su " + (cultLote(x.l) ? "cultivo de " + cultLote(x.l) : "lote") + " el " + fechaLarga(x.p.fecha) + ".";
       return `<div class="card" style="gap:8px">${filaTec(agrDeLote(x.l), x.l.cultivo_id ? icoCult(x.l.cultivo_id) : IC.finca, h(nomAgr(x.l)), h([x.l.nombre, cultLote(x.l), x.p.ult.objetivo === "Agendada" ? x.p.ult.observaciones : ""].filter(Boolean).join(" · ")), pillVis(x.p.dias))}
-        <div class="ag-botones"><a class="btn chico" href="#/visita?lote=${encodeURIComponent(x.l.id)}">Registrar visita</a><a class="btn sec chico" href="#/agendar?lote=${encodeURIComponent(x.l.id)}">Reprogramar</a></div>${x.p.ult.objetivo === "Agendada" ? `<button type="button" class="enlace peligro-txt" data-quitar="${h(x.p.ult.id)}">Cancelar visita</button>` : ""}${wa ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}?text=${encodeURIComponent(msg)}">${ic.wa}Avisar por WhatsApp</a>` : ""}</div>`; };
+        <div class="ag-botones"><a class="btn chico" href="#/visita?lote=${encodeURIComponent(x.l.id)}">Registrar visita</a><a class="btn sec chico" href="#/agendar?lote=${encodeURIComponent(x.l.id)}">Reprogramar</a></div><button type="button" class="enlace peligro-txt" data-quitar="${h(x.p.ult.id)}" data-tipo="${x.p.ult.objetivo === "Agendada" ? "borrar" : "fecha"}">Cancelar visita</button>${wa ? `<a class="btn sec chico" target="_blank" rel="noopener" href="https://wa.me/${h(wa)}?text=${encodeURIComponent(msg)}">${ic.wa}Avisar por WhatsApp</a>` : ""}</div>`; };
     const sel = porDia(agDia), atr = pend.filter((x) => x.p.dias < 0 && x.p.fecha !== agDia), despues = pend.filter((x) => x.p.dias > 0 && x.p.fecha !== agDia).slice(0, 5);
     pintar(`${cabTec("Agenda", "Visitas técnicas")}
       <main class="cont op2-cont">
@@ -1230,11 +1230,11 @@
         <div class="op2-sec"><span>${agDia === h0 ? "Hoy" : h(fechaLarga(agDia))}</span></div>
         ${sel.map(cita).join("") || `<div class="vacio">No hay visitas este día.</div>`}
         ${atr.length ? `<div class="op2-sec rojo"><span>Atrasadas · ${atr.length}</span></div>${atr.map(cita).join("")}` : ""}
-        ${despues.length ? `<div class="op2-sec"><span>Próximas</span></div>${despues.map((x) => filaTec(agrDeLote(x.l), x.l.cultivo_id ? icoCult(x.l.cultivo_id) : IC.finca, h(nomAgr(x.l)), h(fechaLarga(x.p.fecha)), pillVis(x.p.dias))).join("")}` : ""}
+        ${despues.length ? `<div class="op2-sec"><span>Próximas</span></div>${despues.map(cita).join("")}` : ""}
         <a class="btn op2-grande" href="#/agendar${agDia > h0 ? "?f=" + agDia : ""}">${ic.mas}Agendar visita</a>
       </main>`, "agenda");
     conectarMenu();
-    $$("[data-quitar]").forEach((b) => b.addEventListener("click", async () => { if (!(await UI.confirmar("¿Cancelar esta visita agendada?", { ok: "Cancelar visita", peligro: true }))) return; D.borrarRegistro(b.dataset.quitar); toast("Visita cancelada"); vAgenda(); }));
+    $$("[data-quitar]").forEach((b) => b.addEventListener("click", async () => { if (!(await UI.confirmar("¿Cancelar esta visita agendada?", { ok: "Cancelar visita", peligro: true }))) return; if (b.dataset.tipo === "fecha") { const r0 = D.registros().find((x) => String(x.id) === String(b.dataset.quitar)); if (r0) D.guardarRegistros([Object.assign({}, r0, { proxima_fecha: null })]); } else D.borrarRegistro(b.dataset.quitar); toast("Visita cancelada"); vAgenda(); }));
     $("#agVer").addEventListener("change", (e) => { agModo = e.target.value; agDia = h0; vAgenda(); });
     const re = (d) => { const y = window.scrollY; agDia = d; vAgenda(); window.scrollTo(0, y); };
     $$("[data-dia]").forEach((b) => b.addEventListener("click", () => re(b.dataset.dia)));
@@ -1246,6 +1246,7 @@
     pintar(`${barra("Agendar visita", "La verás en tu agenda", "#/agenda")}
       <form class="cont" id="fa" novalidate><div class="ag-cab-ico">${IC.hoy}</div>
         ${lotes.length > 3 ? `<label class="campo">Buscar agricultor o lote<input id="agBus" type="search" autocomplete="off" placeholder="Nombre, lote o cultivo"></label>` : ""}
+        <button type="button" class="btn sec chico" id="agNuevoBtn">+ Agricultor nuevo</button>
         <label class="campo">Agricultor y lote<select name="lote"><option value="">Elige…</option><option value="__nuevo" ${q.lote === "__nuevo" || !lotes.length ? "selected" : ""}>+ Crear agricultor nuevo</option>${lotes.map((l) => `<option value="${h(l.id)}" ${q.lote === l.id ? "selected" : ""}>${h([nomAgr(l), l.nombre, cultLote(l)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
         <div class="card agr-lote" id="agNuevo" style="gap:8px" hidden><span class="etq">Datos del agricultor nuevo</span>
           <label class="campo">Nombres del agricultor<input name="n_nombre" autocomplete="off" maxlength="80" placeholder="Nombres y apellidos"></label>
@@ -1269,6 +1270,7 @@
         const hay = todas.filter((o) => !o.value || o.value === "__nuevo" || pal.every((w) => sinTilde(o.textContent).includes(w)));
         f.lote.replaceChildren(...hay); const lotesH = hay.filter((o) => o.value && o.value !== "__nuevo");
         f.lote.value = pal.length && lotesH.length === 1 ? lotesH[0].value : hay.some((o) => o.value === act) ? act : ""; mostrarNuevo(); }); }
+    $("#agNuevoBtn").addEventListener("click", () => { f.lote.value = "__nuevo"; mostrarNuevo(); setTimeout(() => { pNuevo.scrollIntoView({ block: "center" }); f.n_nombre.focus(); }, 50); });
     f.lote.addEventListener("change", () => { mostrarNuevo(); if (f.lote.value === "__nuevo") setTimeout(() => f.n_nombre.focus(), 50); }); mostrarNuevo();
     // crea el agricultor con su lote (si ya existe uno con ese nombre, el lote se suma a él) y devuelve el lote
     const crearAgricultorNuevo = () => {
@@ -5702,6 +5704,7 @@
           <label class="campo">Celular<input name="telefono" type="tel" value="${h(p.telefono || "")}"></label></div>
           <div class="grid2"><label class="campo">Provincia<select name="provincia"><option value="">—</option>${PROVINCIAS.map((x) => `<option ${x === p.provincia ? "selected" : ""}>${h(x)}</option>`).join("")}</select></label>
           <label class="campo" ${esTecnico() ? "hidden" : ""}>Sector del cultivo<input name="sector" value="${h(p.sector || "")}"></label></div>
+          ${esTecnico() ? `<label class="campo">Empresa o institución<input name="institucion" maxlength="150" value="${h(p.institucion || "")}" placeholder="Ej. MAG, GAD, empresa, almacén" autocomplete="off"><small>Aparece en tus recetas en PDF. Puedes cambiarla cuando quieras.</small></label>` : ""}
           <div class="grid2" ${esTecnico() ? "hidden" : ""}><label class="campo">Cultivo principal<input name="cultivo_texto" maxlength="80" value="${h(p.cultivo_texto || (cultivo(p.cultivo_id) || {}).nombre || "")}" autocomplete="off"></label>
           <label class="campo">Hectáreas<input name="hectareas" inputmode="decimal" value="${h(p.hectareas === null || p.hectareas === undefined ? "" : p.hectareas)}"></label></div>
           <label style="display:${esTecnico() ? "none" : "flex"};gap:10px;align-items:flex-start;font-size:13px;color:var(--suave)"><input type="checkbox" name="acepta" ${p.acepta_seguimiento !== false ? "checked" : ""} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> Compartir la ubicación de mi lote y mis actividades para que mi asesor haga seguimiento del lote.</label>
@@ -5755,7 +5758,7 @@
     }));
     $("#fp").addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target;
-      try { await D.actualizarPerfil({ nombres: f.nombres.value, edad: f.elements.namedItem("edad").value, telefono: f.telefono.value, provincia: f.provincia.value, sector: f.sector.value, cultivo_texto: f.elements.namedItem("cultivo_texto").value.trim(), cultivo_id: cultivoDeTexto(f.elements.namedItem("cultivo_texto").value) || "", hectareas: f.hectareas.value.replace(",", "."), acepta_seguimiento: f.acepta.checked }); toast("Datos guardados"); }
+      try { await D.actualizarPerfil({ nombres: f.nombres.value, edad: f.elements.namedItem("edad").value, telefono: f.telefono.value, provincia: f.provincia.value, sector: f.sector.value, cultivo_texto: f.elements.namedItem("cultivo_texto").value.trim(), cultivo_id: cultivoDeTexto(f.elements.namedItem("cultivo_texto").value) || "", hectareas: f.hectareas.value.replace(",", "."), acepta_seguimiento: f.acepta.checked, ...(f.elements.namedItem("institucion") ? { institucion: f.elements.namedItem("institucion").value.trim() } : {}) }); toast("Datos guardados"); }
       catch (er) { toast(er.codigo === "red" ? "Necesitas internet para cambiar tus datos." : er.message); }
     });
     $("#sync").addEventListener("click", async () => { if (navigator.onLine === false) return toast("Sin conexión"); await D.actualizarCatalogo(); await D.sincronizar(); toast("Todo sincronizado"); vPerfil(); });
