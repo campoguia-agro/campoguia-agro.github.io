@@ -16,11 +16,12 @@
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const W = 210, H = 297, M = 15, AN = W - M * 2;
     let y = 0;
+    const K = 1.15; // letra más grande en toda la receta
     const color = (c) => doc.setTextColor(c[0], c[1], c[2]);
     const fill = (c) => doc.setFillColor(c[0], c[1], c[2]);
-    const fuente = (peso, tam) => { doc.setFont("helvetica", peso); doc.setFontSize(tam); };
+    const fuente = (peso, tam) => { doc.setFont("helvetica", peso); doc.setFontSize(tam * K); };
     const lineas = (t, ancho) => doc.splitTextToSize(limpio(t), ancho);
-    const alto = (n, tam) => n * tam * 0.3528 * 1.25;
+    const alto = (n, tam) => n * tam * K * 0.3528 * 1.25;
     const espacio = (mm) => { if (y + mm > H - 16) { doc.addPage(); y = M; } };
 
     // cabecera
@@ -49,13 +50,14 @@
     const titulo = (t) => { espacio(14); fuente("bold", 12); color(VERDE); doc.text(limpio(t), M, y); y += 2; doc.setDrawColor(VERDE[0], VERDE[1], VERDE[2]); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); y += 5; };
 
     // cuerpo de la receta: tabla de productos (mezcla al tanque y/o fertilización al suelo)
-    const tabla = (tit, lista, colTotal, colDosis) => {
+    const tabla = (tit, lista, colTotal, colDosis, suelo) => {
       titulo(tit);
       const conTipo = lista.some((p) => p.tipo);
       const cols = conTipo ? [{ k: "n", t: "#", w: 6 }, { k: "p", t: "Producto e ingrediente activo", w: 46 }, { k: "t", t: "Tipo / uso", w: 36 }, { k: "d", t: colDosis || "Dosis", w: 33 }, { k: "v", t: "Vía de aplicación", w: 24 }, { k: "o", t: colTotal, w: AN - 145 }]
         : [{ k: "n", t: "#", w: 7 }, { k: "p", t: "Producto e ingrediente activo", w: 60 }, { k: "d", t: colDosis || "Dosis", w: 44 }, { k: "v", t: "Vía de aplicación", w: 32 }, { k: "o", t: colTotal, w: AN - 143 }];
+      if (suelo) cols.forEach((cc) => { if (cc.k === "v") cc.t = "Por planta"; });
       const c = {}; cols.forEach((cc) => { c[cc.k] = cc; });
-      fuente("bold", 9); const lh = cols.map((cc) => lineas(cc.t, cc.w - 3)), hh = Math.max(...lh.map((l) => l.length)) * 3.9 + 3.4;
+      fuente("bold", 9); const lh = cols.map((cc) => lineas(cc.t, cc.w - 3)), hh = Math.max(...lh.map((l) => l.length)) * 3.9 * K + 3.4;
       espacio(10 + hh); fill(CLARO); doc.rect(M, y - 4, AN, hh, "F"); color(TEXTO);
       let x = M; cols.forEach((cc, i) => { doc.text(lh[i], x + 2, y + 0.5); x += cc.w; }); y += hh - 1;
       lista.forEach((p, i) => {
@@ -112,7 +114,10 @@
 
     // 2) fertilización al suelo y, debajo, el resumen: total de sacos, gramos por planta y próxima aplicación
     if ((d.fertilizantes || []).length) {
-      tabla(`${++nSec}. Fertilización al suelo`, d.fertilizantes, "Total para la finca", "Dosis");
+      espacio(Math.min(70 + d.fertilizantes.length * 14, 200)); // el cuadro de fertilización no se parte en dos páginas
+      tabla(`${++nSec}. Fertilización al suelo`, d.fertilizantes.map((p) => Object.assign({}, p, { via: p.porPlanta || p.via })), "Total" + (d.haTxt ? " (" + d.haTxt + ")" : ""), "Dosis", !!d.totalSuelo);
+      if (d.totalSuelo) { fuente("bold", 10.5); const lt = lineas(d.totalSuelo.total, 30), hF = alto(lt.length, 10.5) + 3; espacio(hF + 2); y -= 4; fill(CLARO); doc.rect(M, y - 4, AN, hF, "F"); color(VERDE);
+        doc.text("TOTAL MEZCLA", M + 9, y + 1); doc.text(d.totalSuelo.porPlanta, M + 123, y + 1); doc.text(lt, M + 147, y + 1); y += hF + 3; }
       if ((d.resumenSuelo || []).length) recuadro(d.resumenSuelo); else if (limpio(d.notaSuelo)) recuadro([d.notaSuelo]);
       if (limpio(d.obsSuelo)) { sub("Detalles de la mezcla"); texto(d.obsSuelo, 10, "normal", TEXTO, 3); }
       y += 2;
