@@ -2495,6 +2495,13 @@
     return ctlDet(pills.length === 1 ? pills[0].replace(/^Multisitio: t/, "T") : c.multi || c.mixto ? "Todas las clases" : pills.length + (c.plagas.length && !c.hongos.length ? " tipos de plaga" : c.malezas.length && !c.hongos.length ? " tipos de maleza" : " grupos"), pills.map((x) => `<span class="pill blanca">${h(x)}</span>`).join(""));
   }
   // «Organofosforados · IRAC 1B»: primero el nombre del grupo químico y al lado el código
+  // grupos del producto, uno por componente y en el mismo orden que el I.A.: [{n: "Neonicotinoides", c: "IRAC 4A"}]
+  const IA_GRUPO = { "IRAC 4A": ["tiameto", "thiameto", "imidaclo"], "IRAC 3A": ["lambda", "cipermetrin"], "IRAC 28": ["clorantranil", "ciantranil"], "IRAC 6": ["abamectin"], "IRAC 1B": ["clorpirifos"], "IRAC 1A": ["tiodicarb"],
+    "FRAC 11": ["azoxistrob", "piraclostrob", "pyraclostrob"], "FRAC 4": ["metalaxil", "mefenoxam"], "FRAC 3": ["epoxiconazol", "epoxiconazole", "difenoconazol", "ciproconazol", "penconazol"], "FRAC 7": ["boscalid", "pidiflumetofen", "carboxin"], "FRAC 9": ["ciprodinil"], "FRAC M03": ["mancozeb", "thiram", "tiram"],
+    "FRAC 27": ["cimoxanil"], "FRAC 40": ["mandipropamid"], "FRAC 49": ["oxatiapiprolina"], "FRAC M01": ["cobre"], "FRAC M05": ["clorotalonil"], "FRAC 12": ["fludioxonil"], "FRAC 24": ["kasugamicina"], "FRAC 5": ["fenpropidina"], "FRAC 1": ["tiabendazol"], "HRAC 27": ["isoxaflutol"], "HRAC 2": ["tiencarbazona"] };
+  const grupoFilas = (p) => { const out = [], txt = String(p.concentracion || p.ingrediente_activo || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    String(p.grupo || "").split("·").forEach((seg) => { const m = seg.trim().match(/^(FRAC|IRAC|HRAC)\s+(.+)$/); if (!m) return; m[2].split("+").forEach((c) => { c = c.trim(); if (!c) return; const cod = m[1] + " " + c, pos = (IA_GRUPO[cod] || []).map((k) => txt.indexOf(k)).filter((x) => x >= 0); out.push({ n: (L.nombresGrupo(cod)[0] || "").replace(/\s*\(.*\)\s*$/, ""), c: cod, pos: pos.length ? Math.min(...pos) : -1 }); }); });
+    return out.length > 1 && out.every((x) => x.pos >= 0) ? out.sort((a, b) => a.pos - b.pos) : out; };
   const grupoTxt = (p) => { const nom = L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + "); return nom ? nom + " · " + p.grupo : (/^(IRAC|FRAC|HRAC)/.test(p.grupo || "") ? "Grupo " : "") + (p.grupo || ""); };
   // solo técnico: mecanismo de acción de cada ingrediente, corto y ampliable al tocar
   const cajaMecanismo = (p) => !esTecnico() || !p ? "" : L.mecanismos(p.grupo).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item"><b>${h(m.codigo)}:</b> ${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("");
@@ -2511,16 +2518,79 @@
     return Math.min(...pr.map((x) => Math.ceil(dm / x.q) * x.c)) <= TOPE_TANQUE;
   }
   function infoTanque(p, rec) {
-    const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return { ha: "", costo: "" };
+    const d = L.dosisDe(p, rec); if (d.modo !== "tanque") return { ha: "", costo: "", haGrande: "" };
     const lha = Number(aj("litros_agua_ha", 400)) || 400, hh = L.dosisHaDe(p, lha, TANQUE(), rec);
     const ha = hh.min !== null ? `<span class="mini">Dosis por hectárea: <b>${h(L.rango(hh.min, hh.max, hh.unidad))}/ha</b>${hh.derivada ? ` (calculada con ${h(L.fmt(lha))} L de agua por ha)` : ""}</span>` : "";
     const dm = d.max !== null ? d.max : d.min !== null ? d.min : hh.max !== null ? hh.max * TANQUE() / lha : null, pr = (p.presentaciones || []).filter((x) => Number(x.precio) > 0 && Number(x.cantidad) > 0).map((x) => ({ q: Number(x.cantidad), c: Number(x.precio), n: x }));
-    if (dm === null || !pr.length) return { ha, costo: "" };
+    if (dm === null || !pr.length) return { ha, costo: "", haGrande: "" };
     const mejor = pr.reduce((m, x) => { const c = Math.ceil(dm / x.q) * x.c; return !m || c < m.c ? { c, x } : m; }, null), menor = pr.slice().sort((x, y) => x.c - y.c)[0];
-    return { ha, costo: `<span style="font-size:15px">Por tanque de ${h(L.fmt(TANQUE()))} L: <b>${h(L.cantidad(dm, p.unidad || "cc"))}</b></span><span class="mini">Cuesta unos <b>${h(dinero(mejor.c))}</b> por tanque de ${h(L.fmt(TANQUE()))} L · lo encuentras desde <b>${h(dinero(menor.c))}</b> (${h(L.nombrePresentacion(menor.n))})</span>` };
+    const haGrande = hh.min !== null ? L.rango(hh.min, hh.max, hh.unidad) : "", tanqueTxt = d.min !== null || d.max !== null ? L.rango(d.min, d.max, d.unidad) : L.cantidad(dm, p.unidad || "cc"), lhaTxt = hh.derivada ? L.fmt(lha) : "";
+    return { haGrande, tanqueTxt, lhaTxt, costoVal: dinero(mejor.c), ha, costo: `<span style="font-size:15px">Por tanque de ${h(L.fmt(TANQUE()))} L: <b>${h(L.cantidad(dm, p.unidad || "cc"))}</b></span><span class="mini">Cuesta unos <b>${h(dinero(mejor.c))}</b> por tanque de ${h(L.fmt(TANQUE()))} L · lo encuentras desde <b>${h(dinero(menor.c))}</b> (${h(L.nombrePresentacion(menor.n))})</span>` };
+  }
+  const notaCarencia = (p, cult) => {
+    if (esNutri(p)) return "";
+    const nh = L.notaHerbicida(p, cult), c = L.carenciaDe(p, cult);
+    if (nh) return `<span class="mini">${h(nh)}</span>`;
+    if (c && c.estimada) return `<span class="mini">Carencia estimada según el ingrediente activo (se toma la más prudente): confírmala en la etiqueta.</span>`;
+    return esReferencial(p) && (p.carencia_dias !== null || p.reingreso_horas !== null) ? `<span class="mini">Carencia y reingreso referenciales de fichas técnicas: confírmalos en la etiqueta.</span>` : "";
+  };
+  // ficha del producto para el panel técnico: dosis por hectárea primero, dosis por tanque debajo y el detalle plegado
+  function tarjetaTec(p, rec, etiqueta, it, d) {
+    const car = L.carenciaDe(p, ui.cultivo), pres = (p.presentaciones || []).length ? p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ") : (p.pvp !== null && p.pvp !== undefined ? dinero(p.pvp) : "");
+    const detalle = [p.control ? `<div class="mini">${h(p.control)}</div>` : "", cajaMecanismo(p), cajaPropsIA(p)].filter(Boolean).join("");
+    return `<article class="card">
+      <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
+        <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
+        <b style="font-size:18px">${h(p.nombre)}</b>
+        ${p.concentracion || p.ingrediente_activo ? `<span class="mini">${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}</div>
+        ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
+      <div><span class="mini">Dosis por hectárea</span>
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(it.haGrande)}</span><span class="mini" style="font-size:14px">/ ha</span></div>
+        <span style="font-size:15px;display:block">Por tanque de ${h(L.fmt(TANQUE()))} L: <b>${h(it.tanqueTxt)}</b></span>
+        ${it.lhaTxt ? `<span class="mini">Calculada con ${h(it.lhaTxt)} L de agua por ha</span>` : ""}</div>
+      ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
+      ${notaPublica(p) ? `<div class="aviso ${/^⚠/.test(notaPublica(p)) ? "rojo" : "verde"}" style="padding:8px 10px">${h(notaPublica(p))}</div>` : ""}
+      ${esNutri(p) ? "" : `<div class="grid3" style="grid-template-columns:1fr 1fr">
+        <div class="dato"><span>Carencia</span><b>${car ? h(car.dias) + " días" + (car.estimada ? " (estimada)" : "") : "Ver etiqueta"}</b></div>
+        <div class="dato"><span>Reingreso</span><b>${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? h(p.reingreso_horas) + " h" : "Ver etiqueta"}</b></div></div>`}
+      ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}
+      ${notaCarencia(p, ui.cultivo)}
+      ${detalle ? `<details class="op2-para"><summary>Cómo actúa y propiedades</summary>${detalle}</details>` : ""}
+      ${pres ? `<details class="op2-para"><summary>Presentaciones y precios</summary><div class="mini">${pres}</div></details>` : ""}
+      <div class="acciones">
+        <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">Calcular dosis</a>
+        ${d.modo === "tanque" ? `<button class="btn sec chico" data-mez="${p.id}" data-d="${d.min !== null ? d.min : ""}">Enviar a la receta</button>` : `<a class="btn sec chico" href="#/registrar?p=${p.id}">Registrar</a>`}
+      </div></article>`;
+  }
+  // ficha del producto para el panel del agricultor (estilo opción 2): dosis por bomba o tanque primero, el resto resumido
+  function tarjetaAgr(p, rec, etiqueta, it, d, dv) {
+    const car = L.carenciaDe(p, ui.cultivo), bomba = ui.vol === "bomba", otro = bomba ? "Por tanque de " + L.fmt(TANQUE()) + " L: " + it.tanqueTxt : "Por bomba de " + L.fmt(BOMBA()) + " L: " + L.rango(d.min, d.max, d.unidad, BOMBA() / TANQUE());
+    const tecn = `${p.concentracion || p.ingrediente_activo ? `<div class="mini" style="margin-top:6px"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</div>` : ""}${(() => { const gf = grupoFilas(p); return gf.length ? `<div class="mini" style="margin-top:6px"><b>Grupo químico:</b> ${gf.map((g) => (g.n ? h(g.n) + " " : "") + "<b>(" + h(g.c) + ")</b>").join(" + ")}</div>` : p.grupo ? `<div class="mini" style="margin-top:6px">${h(grupoTxt(p))}</div>` : ""; })()}`;
+    return `<article class="card">
+      <div class="fila" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:3px;min-width:0">
+        <span style="font-size:12px;font-weight:600;color:var(--verde)">${h(etiqueta)}</span>
+        <b style="font-size:18px">${h(p.nombre)}</b>
+        ${p.control ? `<span class="mini">${h(p.control)}</span>` : ""}</div>
+        ${p.categoria_tox ? `<span class="pill claro-ambar">Cat. ${h(p.categoria_tox)}</span>` : ""}</div>
+      <div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="grande">${h(dv.grande)}</span><span class="mini" style="font-size:14px">${h(dv.sub)}</span></div>
+        <div class="mini">${h(otro)}</div>${it.lhaTxt ? `<div class="mini" style="font-size:11px;opacity:.85">Calculado con ${h(it.lhaTxt)} L de agua por hectárea</div>` : ""}<div class="mini" style="border-top:1px solid var(--borde,#0001);margin-top:8px;padding-top:8px;font-size:13px">Dosis por hectárea: <b>${h(it.haGrande)}</b></div></div>
+      <span style="font-size:15px">Aplicarlo cuesta unos <b>${h(it.costoVal)}</b> por tanque de ${h(L.fmt(TANQUE()))} L</span>
+      ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
+      ${notaPublica(p) ? `<div class="aviso ${/^⚠/.test(notaPublica(p)) ? "rojo" : "verde"}" style="padding:8px 10px">${h(notaPublica(p))}</div>` : ""}
+      ${esNutri(p) ? "" : `<div class="grid3" style="grid-template-columns:1fr 1fr">
+        <div class="dato"><span>Carencia</span><b>${car ? h(car.dias) + " días" + (car.estimada ? " (estimada)" : "") : "Ver etiqueta"}</b></div>
+        <div class="dato"><span>Reingreso</span><b>${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? h(p.reingreso_horas) + " h" : "Ver etiqueta"}</b></div></div>`}
+      ${notaCarencia(p, ui.cultivo)}
+      <details class="op2-para"><summary>Datos técnicos, presentaciones y precios</summary>${tecn}${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>
+      <div class="acciones">
+        <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">Calcular para mi finca</a>
+        ${d.modo === "tanque" ? `<button class="btn sec chico" data-mez="${p.id}" data-d="${d.min !== null ? d.min : ""}">Agregar a mi mezcla</button>` : `<a class="btn sec chico" href="#/registrar?p=${p.id}">Registrar</a>`}
+      </div></article>`;
   }
   function tarjetaProducto(p, rec, etiqueta) {
     const dv = dosisVol(p, rec), d = L.dosisDe(p, rec), ag = op2Ag(), it = infoTanque(p, rec);
+    if (esTecnico() && it.haGrande) return tarjetaTec(p, rec, etiqueta, it, d);
+    if (ag && it.haGrande && it.costoVal) return tarjetaAgr(p, rec, etiqueta, it, d, dv);
     const tecnicos = `${p.concentracion || p.ingrediente_activo ? `<span class="mini"><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo)}</span>` : ""}
         ${p.grupo ? `<span class="mini">${h(grupoTxt(p))}</span>` : ""}${cajaMecanismo(p)}`;
     return `<article class="card">
@@ -2541,7 +2611,7 @@
         <div class="dato"><span>Precio${p.presentacion ? " (" + h(p.contenido ? L.nombrePresentacion({ cantidad: p.contenido, unidad: p.contenido_unidad }) : p.presentacion) + ")" : ""}</span><b>${p.pvp !== null && p.pvp !== undefined ? dinero(p.pvp) : "—"}</b></div>
       </div>
       ${!ag && (p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}
-      ${!esNutri(p) && L.notaHerbicida(p, ui.cultivo) ? `<span class="mini">${h(L.notaHerbicida(p, ui.cultivo))}</span>` : !esNutri(p) && esReferencial(p) && (p.carencia_dias !== null || p.reingreso_horas !== null) ? `<span class="mini">Carencia y reingreso referenciales de fichas técnicas: confírmalos en la etiqueta.</span>` : !esNutri(p) && (L.carenciaDe(p, ui.cultivo) || {}).estimada ? `<span class="mini">Carencia estimada según el ingrediente activo (se toma la más prudente): confírmala en la etiqueta.</span>` : ""}
+      ${notaCarencia(p, ui.cultivo)}
       ${ag ? `<details class="op2-para"><summary>Datos técnicos y presentaciones</summary>${tecnicos}${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>` : ""}
       <div class="acciones">
         <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">${esTecnico() ? "Calcular dosis" : "Calcular para mi finca"}</a>
