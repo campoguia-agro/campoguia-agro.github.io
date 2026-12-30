@@ -950,6 +950,7 @@
         <a class="op2-redondo" href="#/perfil" aria-label="Mi cuenta">${ic.persona}</a></header>
       <main class="cont op2-cont">
         ${lotes.length ? "" : `<a class="ag-resumen vacia" href="#/lotes?nuevo=1">${IC.finca}<span><b>Empieza aquí: crea tu primer lote</b><small>Así puedes anotar gastos y ventas</small></span>${ic.flecha}</a>`}
+        <div id="misVis"></div>
         ${car.map((a) => `<a href="#/lotes" class="op2-alerta rojo"><b>${h(a.lote)}: no cosechar</b><span>Espera hasta el ${fechaCorta(a.fecha)}</span></a>`).join("")}
         ${toca ? `<a class="ag-hoy" href="#/lote/${h(toca.lote_id)}?v=prox">${IC.actividad(toca.actividad)}<span><small>${toca.dias === 0 ? "HOY TOCA" : toca.dias > 0 ? "TOCA EN " + toca.dias + (toca.dias === 1 ? " DÍA" : " DÍAS") : "ATRASADA"}</small><b>${h(toca.actividad)}</b><i>${h(toca.lote)}${toca.producto ? " · " + h(toca.producto) : ""}</i></span>${ic.flecha}</a>` : ""}
         <div class="ag-grid">
@@ -966,7 +967,7 @@
         <a class="ag-plata" href="#/cuentas"><div><small>Invertido este mes</small><b>${dinero(mes.gasto)}</b></div><div><small>${anio.ingreso ? (anio.ganancia >= 0 ? "Ganancia del año" : "Falta recuperar") : "Ventas del año"}</small><b class="${anio.ingreso && anio.ganancia < 0 ? "neg" : "pos"}">${anio.ingreso ? dinero(Math.abs(anio.ganancia)) : "Anotar"}</b></div></a>
         ${cardClave()}${cardInstalar()}
       </main>`, "inicio");
-    conectarMenu();
+    conectarMenu(); avisoMisVisitas();
   }
 
   // Tengo un problema: cultivo → tipo de problema (con foto) → ficha con productos y dosis
@@ -1150,8 +1151,10 @@
         ${vis.map((a) => filaTec(fichaHref(a.k), icoLotes(a), h(a.nombre || "Sin agricultor"), h(detLotes(a)), pillAgr(a))).join("") || `<div class="vacio">${ags.length ? "Ningún agricultor coincide." : "Aún no hay agricultores."}</div>`}
         ${!bus ? (mios ? filaTec(fichaHref("__mios"), IC.finca, "Mis lotes propios", h(detLotes(mios))) : filaTec("#/lotes?nuevo=1&propio=1", IC.finca, "Mis lotes propios", "Aún no tienes: toca para agregar tu finca")) : ""}
         <a class="btn op2-grande" href="#/lotes?nuevo=1">${ic.mas}Nuevo agricultor</a>
+        ${ags.length ? `<button type="button" class="btn sec" id="excelAgs">${ic.descarga}Descargar mis agricultores (Excel)</button>` : ""}
       </main>`, "lotes");
     conectarMenu(); cargarSolicitudesVisita();
+    const bx = $("#excelAgs"); if (bx) bx.addEventListener("click", excelAgricultores);
     [["#agCult", "agCult"], ["#agSec", "agSec"], ["#agFil", "agFiltro"]].forEach(([id, k]) => $(id).addEventListener("change", (e) => { ui[k] = e.target.value; guardarUI(); if (q.f) location.hash = "#/agricultores"; else vAgricultores({}); }));
     const bi = $("#buscaAgr"); let t; bi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { ui.buscaAgr = bi.value; guardarUI(); vAgricultores({}); const i = $("#buscaAgr"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
   }
@@ -1178,13 +1181,14 @@
           <a class="btn sec op2-grande" href="#/cosecha">${ic.mas}Anotar cosecha o venta</a>`; })() : ""}
         <div class="ag-grid tres">${tileAg("#/visita?lote=" + encodeURIComponent(l0.id), IC.anotar, "Registrar visita", "")}<button type="button" class="ag-tile dest" data-recetar="${h(l0.id)}">${IC.fumigar}<b>Recetar</b></button>${tileAg("#/registrar?lote=" + encodeURIComponent(l0.id), IC.actividad("Labor cultural"), "Anotar", "")}</div>
         <a class="btn sec" href="#/agendar?lote=${encodeURIComponent(l0.id)}">Agendar visita</a>
+        ${propio ? "" : formCompartir()}
         <div class="op2-sec"><span>Sus lotes</span><a href="#/lotes?nuevo=1${propio ? "" : "&agr=" + encodeURIComponent(a.nombre) + (a.cedula ? "&ced=" + encodeURIComponent(a.cedula) : "") + (a.telefono ? "&tel=" + encodeURIComponent(a.telefono) : "")}">+ Lote</a></div>
         ${a.lotes.map((l) => deslizable(l.id, filaTec("#/lote/" + h(l.id), l.cultivo_id ? icoCult(l.cultivo_id) : IC.finca, h(l.nombre + (cultLote(l) ? " · " + cultLote(l) : "")), h([l.hectareas ? L.fmt(Number(l.hectareas)) + " ha" : "", plantasLote(l), etLote(l)].filter(Boolean).join(" · ")))) + (l.latitud ? bloqueUbicLote(l) : "")).join("")}
         <span class="desl-pista">Desliza un lote a la izquierda para eliminarlo</span>
         <div class="op2-sec"><span>Historial</span></div>
         ${hist.slice(0, 12).map((x) => filaTec(h(x.href), x.i, h(x.t), h(x.s), x.x)).join("") || `<div class="vacio">Aún no hay visitas, recetas ni actividades.</div>`}
       </main>`, "lotes");
-    conectarMenu(); activarDeslizar(() => router()); traerRecetas({ hash: location.hash, fn: () => vAgricultor(q) });
+    conectarMenu(); activarDeslizar(() => router()); traerRecetas({ hash: location.hash, fn: () => vAgricultor(q) }); conectarCompartir(a);
     $$("[data-recetar]").forEach((b) => b.addEventListener("click", () => { ui.recPaso = 2; recetarLote(b.dataset.recetar); }));
   }
 
@@ -1239,6 +1243,7 @@
         <label class="campo">Fecha de la visita<input type="date" name="fecha" value="${h(fIni)}" min="${h(hoy())}"></label>
         <label class="campo">Motivo (opcional)<input name="motivo" maxlength="200" placeholder="Ej. Revisar manchas en tallo"></label>
         <label class="campo" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="avisar" checked style="width:auto"> Avisar al agricultor por WhatsApp (si tiene celular guardado)</label>
+        ${casillaVerVisita()}
         <p class="mini" id="err" role="alert" style="color:var(--rojo);margin:0"></p>
         <button class="btn op2-grande" type="submit">Guardar en la agenda</button></form>`, "agenda");
     const f = $("#fa"), pNuevo = $("#agNuevo");
@@ -1264,7 +1269,7 @@
       if (!esFecha(f.fecha.value) || f.fecha.value < hoy()) { $("#err").textContent = "Elige una fecha desde hoy."; return; }
       let loteId = f.lote.value, nuevoLote = null;
       if (loteId === "__nuevo") { nuevoLote = crearAgricultorNuevo(); if (!nuevoLote) return; loteId = nuevoLote.id; }
-      D.guardarRegistros([{ id: nuevoId(), lote_id: loteId, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: f.motivo.value.trim() || null, proxima_fecha: f.fecha.value }]);
+      D.guardarRegistros([{ id: nuevoId(), lote_id: loteId, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: f.motivo.value.trim() || null, proxima_fecha: f.fecha.value, clima: marcaVisita() }]);
       const lt = nuevoLote || lotes.find((x) => x.id === loteId), tl = lt && String(lt.agricultor_telefono || "").replace(/\D/g, ""), nw = tl ? (tl.startsWith("593") ? tl : tl.startsWith("0") ? "593" + tl.slice(1) : tl.length === 9 ? "593" + tl : tl) : "";
       if (f.avisar && f.avisar.checked && nw) window.open("https://wa.me/" + nw + "?text=" + encodeURIComponent(msgWa("visita", { agricultor: primerNombre(agrLote(lt)), asesor: nombreAsesor(), fecha: fechaMedia(f.fecha.value), motivo: f.motivo.value.trim() ? " (" + f.motivo.value.trim() + ")" : "" })), "_blank", "noopener");
       agDia = f.fecha.value; toast(nuevoLote ? "Agricultor nuevo guardado y visita agendada" : "Visita agendada"); location.hash = "#/agenda"; });
@@ -1647,7 +1652,7 @@
         <div class="fila"><p>Hola, ${h(nombre)}. ¿Qué cultivo vas a trabajar hoy?</p>
         <span class="estado ${online ? "" : "off"}"><i></i>${estadoTxt}</span></div></div>`}
       <main class="cont">
-        ${esTecnico() ? avisoVisitas() : ""}
+        ${esTecnico() ? avisoVisitas() : `<div id="misVis"></div>`}
         ${al.map((a) => a.tipo === "carencia"
           ? `<a href="#/lotes" class="aviso rojo" style="text-decoration:none"><span class="pill rojo">CARENCIA</span><div><b>${h(a.lote)}:</b> no cosechar hasta el <b>${fechaCorta(a.fecha)}</b> (${a.dias} días)</div></a>`
           : `<a href="#/lotes" class="aviso ambar" style="text-decoration:none"><span class="pill ambar">RECORDATORIO</span><div><b>${h(a.lote)}:</b> ${h(a.actividad)} ${a.dias === 0 ? "hoy" : a.dias > 0 ? "en " + a.dias + " días" : "atrasada " + -a.dias + " días"}</div></a>`).join("")}
@@ -1672,7 +1677,7 @@
         </div>
         <a class="btn wa" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Necesito asesoría para mi cultivo."))}" target="_blank" rel="noopener">${ic.wa}Hablar con mi asesor</a>
       </main>`, "inicio");
-    conectarMenu();
+    conectarMenu(); avisoMisVisitas();
     $$("[data-c]").forEach((a) => a.addEventListener("click", () => { ui.cultivo = a.dataset.c; guardarUI(); }));
     let tq; const inp = $("#consulta");
     inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); });
@@ -4179,7 +4184,7 @@
         ${prodsT.length ? `<details class="op2-det"><summary>Orden de mezcla</summary>${orden.pasos.filter((p) => p.productos.length || p === orden.pasos[0] || p === orden.pasos[orden.pasos.length - 1]).map((p) => `<div class="paso"><span class="num">${++nOrd.v}</span><div>${p.productos.length ? `<b>${p.productos.map((x) => h(x.nombre)).join(", ")}</b> · ${h(p.texto)}` : h(p.texto)}</div></div>`).join("")}</details>` : ""}
         ${m.length && !faltaTq ? `<details class="op2-det"><summary>Para comprar · ${faltaTq ? "falta el número de tanques" : dinero(costoCompra)}</summary>${compra.map((c) => `<div class="fila" style="font-size:14px"><span><b>${h(c.p.nombre)}</b></span><span style="text-align:right">${c.texto ? h(c.texto) : "Ver etiqueta"}${c.costo !== null && c.costo !== undefined ? "<br><b>" + dinero(c.costo) + "</b>" : ""}</span></div>`).join("")}</details>` : ""}
         <div class="op2-total"><span>Total${hayTanque && !faltaTq ? ` <small>· para ${L.fmt(cargas, 1)} ${esTq ? (cargas === 1 ? "tanque" : "tanques") : (cargas === 1 ? "bomba" : "bombas")}</small>` : ""}</span><b>${faltaTq ? "—" : dinero(costoCompra)}</b></div>
-        ${casillaCostos()}
+        ${casillaCostos()}${casillaVerVisita()}
         <div class="rec-acc"><button class="btn wa" id="recetar" ${m.length && !faltaTq ? "" : "disabled"}>${ic.wa}Enviar receta${agrTxt ? " a " + h(agrTxt.split(" ")[0]) : ""}</button><button class="btn sec" id="vaciar">Nueva receta</button></div>`;
       return `${cab}<main class="cont op2-cont">${pasos}${cuerpo}</main>`;
     }
@@ -4268,7 +4273,7 @@
           <label class="campo">Indicaciones y recomendaciones<textarea id="recInd" rows="3" placeholder="Ej. Aplicar en la tarde, cubrir bien el envés. Repetir a los 8 días.">${h(ui.recInd || "")}</textarea></label>
           ${bloqueProx}
           <span class="mini">Se crea un PDF con la receta, el orden, las dosis y tus indicaciones para enviarlo por WhatsApp.</span>
-          ${casillaCostos()}
+          ${casillaCostos()}${casillaVerVisita()}
           <div class="rec-acc"><button class="btn wa" id="recetar">${ic.wa}Enviar receta</button><button class="btn sec" id="vaciar">Nueva receta</button></div>` : `
           <button class="btn" id="recBajar">${ic.descarga}Descargar mi mezcla (PDF)</button>
           <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink("Hola, quiero validar esta mezcla: " + m.map((x) => PR(x.producto_id).nombre + " " + fmtD(x) + (esSuelo(x) ? "" : " por " + volTxt())).join(", ") + ". ¿Está bien?"))}">${ic.wa}Validar mezcla con mi asesor</a>
@@ -4421,9 +4426,9 @@
       if (falta) { toast(falta); if (op2Tec()) ui.recPaso = 1; guardarUI(); re(); setTimeout(() => { const v = $(".lote-nuevo") || $("#visBlq"); if (v) v.scrollIntoView({ block: "center" }); }, 80); return; }
       const loteV = loteNuevo ? crearLoteNuevo() : lote;
       if (visSi && loteV) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
-        D.guardarRegistros([{ id, lote_id: loteV.id, fecha: hoy(), actividad: VISITA, objetivo: "Receta", producto_nombre: m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ").slice(0, 150) || null, observaciones: (ui.recInd || "").trim().slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
+        D.guardarRegistros([{ id, lote_id: loteV.id, fecha: hoy(), actividad: VISITA, objetivo: "Receta", producto_nombre: m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ").slice(0, 150) || null, observaciones: (ui.recInd || "").trim().slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF), clima: marcaVisita() }]); }
       else if (!visSi && lote && proxFechaDe(ui.recProx, ui.recProxF)) { const id = ui.recVisitaId || nuevoId(); ui.recVisitaId = id; guardarUI();
-        D.guardarRegistros([{ id, lote_id: lote.id, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: ("Receta: " + (m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ") || "seguimiento")).slice(0, 300), proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF) }]); }
+        D.guardarRegistros([{ id, lote_id: lote.id, fecha: hoy(), actividad: VISITA, objetivo: "Agendada", observaciones: ("Receta: " + (m.map((x) => (PR(x.producto_id) || {}).nombre).filter(Boolean).join(" + ") || "seguimiento")).slice(0, 300), proxima_fecha: proxFechaDe(ui.recProx, ui.recProxF), clima: marcaVisita() }]); }
       const d = armar(); bRec.disabled = true;
       logReceta(d, "recetar", loteV);
       try { const tAg = (ui.recTel || (lote && lote.agricultor_telefono) || "").trim(), r = await Receta.compartir(d, nomArch(d), texto(), tAg, msgWa("receta", { agricultor: primerNombre(ui.recAgr), asesor: nombreAsesor(), cultivo: (ui.recCult || "").trim() })); if (r === "descargado") toast("PDF descargado. Adjúntalo en el chat de WhatsApp del agricultor."); else if (r === "chat") toast("Se abrió el chat del agricultor. Adjunta el PDF descargado (clip → Documento)."); else if (r === "pdf") toast("Elige el chat del agricultor para enviarle la receta."); }
@@ -4578,6 +4583,7 @@
         <div class="campo">¿Qué viste? <span class="mini">(opcional)</span><div class="ag-acts">${[["Plaga", "plaga"], ["Enfermedad", "enfermedad"], ["Maleza", "maleza"], ["Nutrición", "nutricion"], ["Todo bien", "plan"], ["Otro", "otra"]].map(([t, i]) => `<button type="button" class="ag-tile ${(ui.visVio || []).includes(t) ? "sel" : ""}" data-vio="${t}" aria-pressed="${(ui.visVio || []).includes(t)}">${Iconos[i]}${t}</button>`).join("")}</div></div>
         <label class="campo">Nota de la visita <span class="mini">(opcional)</span><textarea id="visNota" rows="3" maxlength="1000" placeholder="Ej. Plantas sanas, sin plagas. Revisar drenaje.">${h(ui.visNota || "")}</textarea></label>
         ${selProxVisita(ui.visProx || "", ui.visProxF || "", fecha)}
+        ${casillaVerVisita()}
         <button type="button" class="btn" id="visGuardar">Guardar visita</button></section></main>`, "lotes");
     const box = $("#visForm"), re = () => vVisita(q);
     $("#visFecha").addEventListener("change", (e) => { ui.visFecha = e.target.value; guardarUI(); re(); });
@@ -4586,11 +4592,61 @@
     $$("[data-vio]").forEach((b) => b.addEventListener("click", () => { const t = b.dataset.vio, v = ui.visVio || []; ui.visVio = v.includes(t) ? v.filter((x) => x !== t) : v.concat(t); guardarUI(); b.classList.toggle("sel"); b.setAttribute("aria-pressed", b.classList.contains("sel")); }));
     $("#visGuardar").addEventListener("click", () => {
       const f = esFecha(ui.visFecha) ? ui.visFecha : hoy();
-      D.guardarRegistros([{ id: nuevoId(), lote_id: l.id, fecha: f, actividad: VISITA, objetivo: "Sin receta", observaciones: [(ui.visVio || []).join(", "), (ui.visNota || "").trim()].filter(Boolean).join(". ").slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.visProx, ui.visProxF, f) }]);
+      D.guardarRegistros([{ id: nuevoId(), lote_id: l.id, fecha: f, actividad: VISITA, objetivo: "Sin receta", observaciones: [(ui.visVio || []).join(", "), (ui.visNota || "").trim()].filter(Boolean).join(". ").slice(0, 1000) || null, proxima_fecha: proxFechaDe(ui.visProx, ui.visProxF, f), clima: marcaVisita() }]);
       ["visFecha", "visNota", "visProx", "visProxF", "visVio"].forEach((k) => { delete ui[k]; }); guardarUI();
       toast("Visita guardada"); location.hash = "#/lote/" + encodeURIComponent(l.id);
     });
   }
+  // técnico: descargar en Excel sus agricultores, lotes, actividades y visitas (sin costos ni ventas)
+  function excelAgricultores() {
+    const ags = carteraTec().ags; if (!ags.length) return toast("Aún no hay agricultores para descargar.");
+    const hojas = { Agricultores: [], Lotes: [], Actividades: [], Visitas: [] };
+    ags.forEach((a) => { const nom = a.nombre || "Sin agricultor";
+      hojas.Agricultores.push({ Agricultor: nom, "Cédula": a.cedula || "", Celular: a.telefono || "", Lotes: a.lotes.length, "Hectáreas": a.lotes.reduce((t, l) => t + (Number(l.hectareas) || 0), 0) });
+      a.lotes.forEach((l) => {
+        hojas.Lotes.push({ Agricultor: nom, Lote: l.nombre, Cultivo: cultLote(l), "Hectáreas": l.hectareas || "", Plantas: l.plantas || "", Provincia: l.provincia || "", Sector: l.sector || "", Latitud: l.latitud || "", Longitud: l.longitud || "" });
+        D.registros().filter((r) => !r.borrado && r.lote_id === l.id).forEach((r) => hojas.Actividades.push({ Agricultor: nom, Lote: l.nombre, Fecha: r.fecha, Actividad: r.actividad, Producto: r.producto_nombre || "", Dosis: r.dosis || "", Unidad: r.unidad || "", "Próxima": r.proxima_fecha || "", "Carencia hasta": r.carencia_hasta || "" }));
+        visitasLote(l.id).forEach((v) => hojas.Visitas.push({ Agricultor: nom, Lote: l.nombre, Fecha: v.fecha, Tipo: v.objetivo || "", Nota: v.observaciones || "", "Próxima visita": v.proxima_fecha || "" }));
+      });
+    });
+    const wb = XLSX.utils.book_new();
+    Object.entries(hojas).forEach(([n, f]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(f.length ? f : [{ "Sin datos": "" }]), n));
+    try { XLSX.writeFile(wb, "Mis_agricultores_" + hoy() + ".xlsx"); toast("Excel descargado"); } catch (e) { toast("Tu navegador no permitió la descarga."); }
+  }
+  // técnico: enviar una copia de un agricultor (lotes y actividades, sin costos) a otro técnico
+  const formCompartir = () => `<details class="op2-det" id="compBlq"><summary>Compartir con otro técnico</summary>
+    <span class="mini">Recibe una copia de sus datos, lotes y actividades, sin costos. El agricultor sigue siendo tuyo.</span>
+    <label class="campo">Cédula del otro técnico<input id="compCed" inputmode="numeric" maxlength="10" placeholder="10 dígitos"></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px"><input type="checkbox" id="compOk" style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> El agricultor está de acuerdo en que comparta sus datos.</label>
+    <button type="button" class="btn" id="compEnviar">Compartir</button><p class="mini" id="compMsg" role="status" style="margin:0"></p></details>`;
+  function conectarCompartir(a) {
+    const b = $("#compEnviar"); if (!b) return;
+    b.addEventListener("click", async () => {
+      const msg = (t) => { $("#compMsg").textContent = t; }, ced = $("#compCed").value.replace(/\D/g, "");
+      if (ced.length !== 10) return msg("Escribe la cédula de 10 dígitos del otro técnico.");
+      if (!$("#compOk").checked) return msg("Marca que el agricultor está de acuerdo.");
+      b.disabled = true; msg("Buscando…");
+      try {
+        const d = await D.buscarTecnico(ced);
+        if (!d || !d.encontrado) msg("No hay un técnico registrado con esa cédula.");
+        else if (b.dataset.ced !== ced) { b.dataset.ced = ced; b.textContent = "Sí, compartir con " + d.nombre; msg("Confirma: " + d.nombre + (d.institucion ? " · " + d.institucion : "")); }
+        else { const r = await D.compartirAgricultor(ced, a.lotes.map((l) => l.id));
+          msg(r.copiados ? "Listo: " + r.nombre + " ya tiene " + r.copiados + (r.copiados === 1 ? " lote." : " lotes.") : r.omitidos ? r.nombre + " ya tenía esos lotes." : "No se copió nada: espera a que tus datos se sincronicen."); }
+      } catch (e) { msg("No se pudo. Revisa tu señal e intenta otra vez."); }
+      b.disabled = false;
+    });
+  }
+  // agricultor: visitas que su técnico le agendó
+  function avisoMisVisitas() {
+    if (!D.sesion || esTecnico()) return;
+    const pintarV = (l) => { const c = $("#misVis"); if (!c) return; c.innerHTML = (l || []).filter((v) => v.fecha >= hoy()).map((v) => `<div class="aviso verde"><div><b>Visita técnica agendada: ${h(fechaMedia(v.fecha))}</b><br><span class="mini">${h([v.tecnico, v.lote].filter(Boolean).join(" · "))}</span></div></div>`).join(""); };
+    pintarV(S.get("mis_visitas", []));
+    D.misVisitas().then((l) => { if (!Array.isArray(l)) return; S.set("mis_visitas", l); pintarV(l); }, () => {});
+  }
+  // casilla: mostrar o no la fecha de visita al agricultor (se recuerda la elección)
+  const casillaVerVisita = () => `<label style="display:flex;gap:10px;align-items:center;font-size:13px"><input type="checkbox" data-vervis ${ui.verVisita === "no" ? "" : "checked"} style="width:22px;height:22px;margin:0;accent-color:var(--verde)"> El agricultor puede ver la fecha en su app (necesita su cédula en el lote)</label>`;
+  const marcaVisita = () => (ui.verVisita === "no" ? "sin_aviso" : null);
+  document.addEventListener("change", (e) => { if (e.target && e.target.matches && e.target.matches("[data-vervis]")) { ui.verVisita = e.target.checked ? "si" : "no"; guardarUI(); } });
   function agricultoresTec() {
     const m = new Map();
     D.lotes().forEach((l) => { const n = agrLote(l), k = n ? sinTilde(n) : ""; const a = m.get(k) || { nombre: n, cedula: "", telefono: "", lotes: [] };

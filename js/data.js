@@ -140,6 +140,9 @@
     enviarSugerencia: (token, p) => rpc("app_enviar_sugerencia", { p_token: token, p }),
     solicitudesVisita: (token) => rpc("app_solicitudes_visita", { p_token: token }),
     atenderVisita: (token, id) => rpc("app_atender_visita", { p_token: token, p_id: id }),
+    buscarTecnico: (token, cedula) => rpc("app_buscar_tecnico", { p_token: token, p_cedula: cedula }),
+    compartirAgricultor: (token, cedula, lotes) => rpc("app_compartir_agricultor", { p_token: token, p_cedula: cedula, p_lotes: lotes }),
+    misVisitas: (token) => rpc("app_mis_visitas", { p_token: token }),
     guardarLogo: (token, logo) => rpc("app_guardar_logo", { p_token: token, p_logo: logo }),
     miLogo: (token) => rpc("app_mi_logo", { p_token: token }),
   };
@@ -254,6 +257,9 @@
     async enviarSugerencia(token, p) { const l = Store.get("demo_sugerencias", []); l.push(Object.assign({ id: String(Date.now()), estado: "nueva", creado: new Date().toISOString(), agricultor_id: "demo" }, p)); Store.set("demo_sugerencias", l); },
     async solicitarVisita(token, p) { const l = Store.get("demo_visitas", []); l.push(Object.assign({ id: String(Date.now()), estado: "pendiente", creado: new Date().toISOString(), agricultor: "Demo" }, p)); Store.set("demo_visitas", l); },
     async solicitudesVisita() { return Store.get("demo_visitas", []); },
+    async buscarTecnico(token, cedula) { const d = demoDB().agricultores.find((x) => x.cedula === cedula && x.rol === "tecnico"); return d ? { encontrado: true, nombre: d.nombres, institucion: d.institucion || null } : { encontrado: false }; },
+    async compartirAgricultor(token, cedula, lotes) { return { copiados: lotes.length, omitidos: 0, nombre: (await this.buscarTecnico(token, cedula)).nombre }; },
+    async misVisitas() { return Store.get("demo_mis_visitas", []); },
     async atenderVisita(token, id) { Store.set("demo_visitas", Store.get("demo_visitas", []).map((x) => x.id === id ? Object.assign(x, { estado: "atendida" }) : x)); },
     async estadosRecetas() { return Store.get("recetas_estado", {}); },
     async misRecetas(token) { const db = demoDB(), id = db.sesiones[token]; return Store.get("demo_recetas", []).filter((x) => x.agricultor_id === id && x.datos).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); },
@@ -350,6 +356,9 @@
     solicitarVisita(p) { return B.solicitarVisita(this.sesion && this.sesion.token, p); },
     enviarSugerencia(p) { return B.enviarSugerencia(this.sesion && this.sesion.token, p); },
     solicitudesVisita() { return B.solicitudesVisita(this.sesion && this.sesion.token); },
+    buscarTecnico(cedula) { return B.buscarTecnico(this.sesion && this.sesion.token, cedula); },
+    async compartirAgricultor(cedula, lotes) { await this.sincronizar(); return B.compartirAgricultor(this.sesion && this.sesion.token, cedula, lotes); },
+    misVisitas() { return B.misVisitas(this.sesion && this.sesion.token); },
     atenderVisita(id) { return B.atenderVisita(this.sesion && this.sesion.token, id); },
     marcarReceta(uid, estado) {
       const e = Store.get("recetas_estado", {}); e[uid] = estado; Store.set("recetas_estado", e);
