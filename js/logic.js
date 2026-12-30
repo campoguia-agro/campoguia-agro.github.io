@@ -384,7 +384,7 @@
   }
 
   /** Carencia en días de un producto: la de su ficha; si no tiene, una estimada por ingrediente activo (tabla CarenciasEst, la más larga si es mezcla). */
-  function carenciaDe(p) {
+  function carenciaDe(p, cultivoId) {
     if (!p) return null;
     if (p.carencia_dias !== null && p.carencia_dias !== undefined && p.carencia_dias !== "") return { dias: Number(p.carencia_dias), estimada: false };
     const T = (typeof window !== "undefined" && window.CarenciasEst) || null; if (!T) return null;
@@ -392,7 +392,10 @@
     const ex = (typeof window !== "undefined" && window.CarenciasExcluir) || []; if (ex.some((x) => norm(p.nombre).includes(x))) return null;
     const ia = norm(p.ingrediente_activo || p.concentracion || ""); if (!ia) return null;
     let mx = null; Object.keys(T).forEach((k) => { if (ia.includes(k) && (mx === null || T[k] > mx)) mx = T[k]; });
-    return mx === null ? null : { dias: mx, estimada: true };
+    if (mx === null) return null;
+    const FC = (typeof window !== "undefined" && window.CarenciasFactor) || {}, f = cultivoId && FC[cultivoId] !== undefined ? FC[cultivoId] : 1;
+    if (f !== 1) { const esc = (typeof window !== "undefined" && window.CarenciasEscala) || [3, 7, 14, 21, 28, 30], v = mx * f; mx = esc.find((x) => x >= v - 1e-9) || mx; }
+    return { dias: mx, estimada: true };
   }
 
   /** Alertas de carencia y recordatorios para hoy */
