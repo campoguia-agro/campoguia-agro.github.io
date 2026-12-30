@@ -637,6 +637,9 @@
   const TEXTOS_TEC = [[" o a tu asesor", ""], ["según tu asesor, el análisis", "según el análisis"], ["Confírmala con tu asesor o con", "Confírmala con"], ["Confírmalo con tu asesor antes", "Confírmalo antes"],
     ["La dosis y el momento te los da tu asesor, según", "Define la dosis y el momento según"], ["Dosis no cargada: consulta a tu asesor", "Dosis no cargada: revisa la etiqueta"], ["Tu asesor aún no ha cargado", "Aún no hay"], ["Tu asesor puede reemplazarla", "Se puede reemplazar"],
     [", consúltalo con tu asesor.", "."], [" Consulta con tu asesor para rotar.", ""]];
+  const prefDet = {};
+  const claveDet = (d) => { const lista = $$("#app details").filter((x) => x.className === d.className); return location.hash + "|" + d.className + "|" + lista.indexOf(d); };
+  document.addEventListener("click", (e) => { const sm = e.target.closest && e.target.closest("#app summary"); if (!sm || !sm.parentElement || sm.parentElement.tagName !== "DETAILS") return; const d = sm.parentElement; setTimeout(() => { prefDet[claveDet(d)] = d.open; }, 0); });
   function pintar(html, navSel) {
     const app = $("#app");
     const cambia = rutaPintada !== location.hash;
@@ -644,8 +647,13 @@
     rutaPintada = location.hash;
     if (cambia && fueAtras && vistaRuta[location.hash]) { const v = vistaRuta[location.hash], ruta = location.hash; setTimeout(() => reponerVista(v, ruta), 0); }
     if (esTecnico()) TEXTOS_TEC.forEach(([de, a]) => { if (html.includes(de)) html = html.split(de).join(a); });
+    // al redibujar la misma pantalla (por llenar un dato), lo que el usuario tenía desplegado sigue desplegado
+    const y0 = window.scrollY, antes = {};
+    if (!cambia) $$("#app details").forEach((d) => { antes[claveDet(d)] = d.open; });
+    if (cambia && !fueAtras) Object.keys(prefDet).forEach((k) => { if (k.startsWith(location.hash + "|")) delete prefDet[k]; });
     app.innerHTML = `<div class="app${op1() ? " estilo-op1" : ""}${op2Ses() ? " estilo-op2" : ""}${op2Ag() ? " estilo-ag" : ""}">${demoBanner()}${html}</div>${navSel === null ? "" : nav(navSel)}`;
-    window.scrollTo(0, mantenerScroll === null ? (fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
+    if (!cambia) $$("#app details").forEach((d) => { if (d.classList.contains("op2-agregar")) return; const k = claveDet(d); if (prefDet[k] !== undefined) d.open = prefDet[k]; else if (antes[k]) d.open = true; });
+    window.scrollTo(0, mantenerScroll === null ? (!cambia ? y0 : fueAtras ? scrollRuta[location.hash] || 0 : 0) : mantenerScroll); mantenerScroll = null;
     ponerVolver();
   }
   const opcionesProductos = (selId, filtro) => {
