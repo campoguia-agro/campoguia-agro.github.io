@@ -1028,12 +1028,18 @@
       const mo = f.personas.value.trim() ? L.costoManoObra(f.personas.value, f.pago.value, f.diasT.value) : null;
       if (f.personas.value.trim() && mo === null) { err.textContent = "Para los jornales llena personas, pago diario y días."; return; }
       S.set("ultima_unidad_cosecha", uni);
+      const fechaC = f.fecha.value || hoy();
+      const enCar = D.registros().filter((r) => !r.borrado && r.lote_id === f.lote.value && r.carencia_hasta && r.carencia_hasta > fechaC && r.fecha <= fechaC);
+      const guardarC = () => {
       const id = ed ? ed.id : nuevoId();
       D.guardarRegistros([Object.assign({}, ed || {}, { id, grupo: (ed && ed.grupo) || nuevoId(), lote_id: f.lote.value, fecha: f.fecha.value || hoy(), actividad: COSECHA,
         producto_nombre: "Cosecha", cantidad: numTxt(f.cantidad.value), cantidad_unidad: uni, ingreso: total(), costo: null,
         personas: mo === null ? null : numTxt(f.personas.value), pago_diario: mo === null ? null : numTxt(f.pago.value), dias_trabajo: mo === null ? null : numTxt(f.diasT.value) || 1, costo_mano_obra: mo,
         observaciones: f.obs.value.trim() || null, borrado: false })]);
-      toast("Cosecha guardada"); location.hash = "#/cuentas";
+      toast("Cosecha guardada"); location.hash = "#/cuentas"; };
+      if (!enCar.length) return guardarC();
+      const ult = enCar.slice().sort((a, b) => String(b.carencia_hasta).localeCompare(String(a.carencia_hasta)))[0];
+      UI.confirmar("Este lote sigue en carencia hasta el " + fechaCorta(ult.carencia_hasta) + (ult.producto_nombre ? " por " + ult.producto_nombre : "") + ". Cosechar antes puede dejar residuos de plaguicida en el producto. ¿Anotar la cosecha de todos modos?", { ok: "Sí, anotar", cancelar: "Revisar", peligro: true }).then((si) => { if (si) guardarC(); });
     });
   }
 
@@ -2474,7 +2480,7 @@
     if (!grupos.length && (suelo || /fertiliz|enmienda/i.test(p.categoria || ""))) grupos.push({ t: (p.otra_marca ? "Otra marca · " : "Fertilizante ") + (p.concentracion || ""), k: "fert" });
     else if (!grupos.length && p.categoria) grupos.push({ t: p.categoria, k: "otro" });
     const ia = p.concentracion || p.ingrediente_activo || "";
-    const det = [ia, p.modo_accion || p.accion || "", p.carencia_dias !== null && p.carencia_dias !== undefined && p.carencia_dias !== "" ? "Carencia " + p.carencia_dias + " días" : "", p.reingreso_horas ? "Reingreso " + p.reingreso_horas + " h" : ""].filter(Boolean).join(" · ");
+    const det = [ia, p.modo_accion || p.accion || "", L.carenciaDe(p) ? "Carencia " + L.carenciaDe(p).dias + " días" + (L.carenciaDe(p).estimada ? " (estimada)" : "") : "", p.reingreso_horas ? "Reingreso " + p.reingreso_horas + " h" : ""].filter(Boolean).join(" · ");
     return { controla, grupos, detalle: det, claseCtrl: cl.filter(Boolean).join(" · ") };
   }
   function cajaControla(p) {
@@ -2530,12 +2536,12 @@
       ${rec && rec.nota ? `<div class="mini"><b>Nota:</b> ${h(rec.nota)}</div>` : ""}
       ${notaPublica(p) ? `<div class="aviso ${/^⚠/.test(notaPublica(p)) ? "rojo" : "verde"}" style="padding:8px 10px">${h(notaPublica(p))}</div>` : ""}
       <div class="grid3" ${esNutri(p) ? 'style="grid-template-columns:1fr"' : ""}>
-        ${esNutri(p) ? "" : `<div class="dato"><span>Carencia</span><b>${p.carencia_dias !== null && p.carencia_dias !== undefined ? h(p.carencia_dias) + " días" : "Ver etiqueta"}</b></div>
+        ${esNutri(p) ? "" : `<div class="dato"><span>Carencia</span><b>${L.carenciaDe(p) ? h(L.carenciaDe(p).dias) + " días" + (L.carenciaDe(p).estimada ? " (estimada)" : "") : "Ver etiqueta"}</b></div>
         <div class="dato"><span>Reingreso</span><b>${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? h(p.reingreso_horas) + " h" : "Ver etiqueta"}</b></div>`}
         <div class="dato"><span>Precio${p.presentacion ? " (" + h(p.contenido ? L.nombrePresentacion({ cantidad: p.contenido, unidad: p.contenido_unidad }) : p.presentacion) + ")" : ""}</span><b>${p.pvp !== null && p.pvp !== undefined ? dinero(p.pvp) : "—"}</b></div>
       </div>
       ${!ag && (p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}
-      ${!esNutri(p) && esReferencial(p) && (p.carencia_dias !== null || p.reingreso_horas !== null) ? `<span class="mini">Carencia y reingreso referenciales de fichas técnicas: confírmalos en la etiqueta.</span>` : ""}
+      ${!esNutri(p) && esReferencial(p) && (p.carencia_dias !== null || p.reingreso_horas !== null) ? `<span class="mini">Carencia y reingreso referenciales de fichas técnicas: confírmalos en la etiqueta.</span>` : !esNutri(p) && (L.carenciaDe(p) || {}).estimada ? `<span class="mini">Carencia estimada según el ingrediente activo (se toma la más prudente): confírmala en la etiqueta.</span>` : ""}
       ${ag ? `<details class="op2-para"><summary>Datos técnicos y presentaciones</summary>${tecnicos}${(p.presentaciones || []).length ? `<div class="mini"><b>Presentaciones:</b> ${p.presentaciones.map((x) => `${h(L.nombrePresentacion(x))} ${dinero(x.precio)}`).join(" · ")}</div>` : ""}</details>` : ""}
       <div class="acciones">
         <a class="btn chico" href="#/calcular?p=${p.id}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}">${esTecnico() ? "Calcular dosis" : "Calcular para mi finca"}</a>
@@ -4401,8 +4407,8 @@
         resumenSuelo: resSuelo.concat(gPlanta ? [`Cómo se calcula: ${L.fmt(kgHaSuelo * haSuelo)} kg de mezcla para ${L.fmt(haSuelo, 2)} ha ÷ ${L.fmt(Math.round(pha * haSuelo), 0)} plantas = ${L.fmt(gPlanta, 0)} g por planta (redondeado de 10 en 10)`] : []), obsSuelo,
         notaSuelo: haySuelo && gPlanta ? `${sueloM.length > 1 ? "Mezclar los fertilizantes en fórmula y aplicar" : "Aplicar"} ${L.fmt(gPlanta, 0)} g por planta.` : "",
         pasos, avisos,
-        precauciones: prods.filter((p) => !esNutri(p)).filter((p) => (p.carencia_dias !== null && p.carencia_dias !== undefined) || (p.reingreso_horas !== null && p.reingreso_horas !== undefined))
-          .map((p) => `${p.nombre}: ${p.carencia_dias !== null && p.carencia_dias !== undefined ? "carencia " + p.carencia_dias + " días" : ""}${p.carencia_dias !== null && p.carencia_dias !== undefined && p.reingreso_horas !== null && p.reingreso_horas !== undefined ? " · " : ""}${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? "reingreso " + p.reingreso_horas + " h" : ""}`)
+        precauciones: prods.filter((p) => !esNutri(p)).filter((p) => L.carenciaDe(p) || (p.reingreso_horas !== null && p.reingreso_horas !== undefined))
+          .map((p) => `${p.nombre}: ${L.carenciaDe(p) ? "carencia " + L.carenciaDe(p).dias + " días" + (L.carenciaDe(p).estimada ? " (estimada, confirme en la etiqueta)" : "") : ""}${L.carenciaDe(p) && p.reingreso_horas !== null && p.reingreso_horas !== undefined ? " · " : ""}${p.reingreso_horas !== null && p.reingreso_horas !== undefined ? "reingreso " + p.reingreso_horas + " h" : ""}`)
           .concat(["Lea siempre la etiqueta. Use equipo de protección personal (guantes, mascarilla, gafas y ropa larga).", "No fumigue con viento fuerte ni antes de lluvia. Lave el equipo y no contamine fuentes de agua."]),
         compras: (conCostos() ? compra : []).map((c) => [c.p.nombre, c.texto ? `${c.texto}${c.costo !== null && c.costo !== undefined ? " · " + dinero(c.costo) : ""}` : "Ver etiqueta"]),
         notaCostos: conCostos() && sinPrecio.length ? `No incluido en el total por falta de precio: ${sinPrecio.join(", ")}. El costo final será mayor; confirme el valor en el almacén.` : "",
@@ -5208,6 +5214,8 @@
         const lote = (lotes.find((x) => x.id === r.lote_id) || {}).nombre || "tu lote";
         nuevos.push({ clave, titulo: "CampoGuía · " + r.actividad, cuerpo: lote + ": " + (dias === 0 ? "te toca hoy" : dias > 0 ? "te toca en " + dias + (dias === 1 ? " día" : " días") : "está atrasada " + -dias + (dias === -1 ? " día" : " días")) + " (" + fechaCorta(r.proxima_fecha) + ")" });
       });
+      L.alertas(D.registros(), lotes, hoy()).filter((a) => a.tipo === "carencia").forEach((a) => { const clave = "car|" + a.lote_id + "|" + a.fecha + "|" + hoy(); if (vistos.includes(clave)) return;
+        nuevos.push({ clave, titulo: "CampoGuía · No cosechar", cuerpo: a.lote + ": en carencia hasta el " + fechaCorta(a.fecha) + (a.producto ? " (" + a.producto + ")" : "") }); });
       if (!nuevos.length) return;
       S.set("avisos_vistos", vistos.concat(nuevos.map((n) => n.clave)).slice(-200));
       const mostrar = (reg) => nuevos.forEach((n) => { const o = { body: n.cuerpo, icon: "icons/icon-192.png", badge: "icons/favicon.png", tag: n.clave, data: { url: "./#/lotes" } }; if (reg && reg.showNotification) reg.showNotification(n.titulo, o); else new Notification(n.titulo, o); });
@@ -5311,7 +5319,7 @@
         ${op2Ag() ? `<details class="op2-para" data-tc ${x.ver ? "open" : ""}><summary>Total y costo (se calculan solos)</summary>` : ""}<div class="grid2"><label class="campo">Total usado<span class="unido"><input data-k="total" inputmode="decimal" value="${h(x.total !== undefined && x.total !== null ? Math.round(x.total) : "")}"><span>${p ? (p.modo_aplicacion === "tanque" ? h(p.unidad || "cc") : "g") : h((envaseDe(x) || {}).unidad || "")}</span></span></label>
         ${propioSel() ? `<label class="campo">Costo $<input data-k="costo" inputmode="decimal" value="${h(x.costo)}" placeholder="0,00"></label>` : ""}</div>
         <span class="mini" data-env>${h(textoEnvases(x))}</span>${op2Ag() ? "</details>" : ""}`}
-        ${p && p.carencia_dias && !esNutri(p) ? `<span class="mini">Carencia: ${h(p.carencia_dias)} días</span>` : ""}
+        ${p && L.carenciaDe(p) && L.carenciaDe(p).dias && !esNutri(p) ? `<span class="mini">Carencia: ${h(L.carenciaDe(p).dias)} días${L.carenciaDe(p).estimada ? " (estimada por ingrediente activo: confirma en la etiqueta)" : ""}</span>` : ""}
       </div>`;
     }
     // datos que se piden cuando el producto no está en la base
@@ -5498,12 +5506,13 @@
         const lista = (lineas.length ? lineas : [maq ? { producto_nombre: f.equipo.value.trim(), costo: f.costoMaq.value } : lab ? { producto_nombre: f.labor.value.trim() } : {}]).map((x, i) => {
           const p = lab ? null : P(x.producto_id);
           return Object.assign({}, base, { producto_id: p ? Number(p.id) : null, producto_nombre: p ? p.nombre : (String(x.producto_nombre || "").trim() || null), dosis: n(x.dosis), unidad: x.unidad || null, costo: n(x.costo),
-            carencia_hasta: p && p.carencia_dias ? L.sumarDias(base.fecha, p.carencia_dias) : null, proxima_fecha: i === 0 && dias ? L.sumarDias(base.fecha, dias) : null }, i === 0 ? manoObra : {});
+            carencia_hasta: p && (L.carenciaDe(p) || {}).dias ? L.sumarDias(base.fecha, L.carenciaDe(p).dias) : null, proxima_fecha: i === 0 && dias ? L.sumarDias(base.fecha, dias) : null }, i === 0 ? manoObra : {});
         });
         const grupo = (ed && ed.grupo) || nuevoId();
         lista.forEach((r) => { r.grupo = grupo; });
         if (!ed) lista[0].id = nuevoId();
         const idProx = ed ? ed.id : lista[0].id; guardarAviso(idProx, dias ? f.antes.value : ""); if (dias) { S.set("ultimo_antes", f.antes.value); if (f.antes.value !== "") pedirPermisoAvisos(); }
+        if (lista.some((x) => x.carencia_hasta)) pedirPermisoAvisos();
         if (ed) {
           // se reutilizan los registros de la actividad; los que sobran se eliminan
           const orden = [ed].concat(eds.filter((r) => r !== ed));
