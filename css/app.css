@@ -425,6 +425,7 @@ button.enlace{border:0;background:none;color:var(--verde);text-decoration:underl
 .op2-resultado small{font-size:14.5px;margin-top:6px;background:var(--verde-claro);color:var(--verde);border-radius:12px;padding:6px 10px;font-weight:600}
 .op2-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#E8EBE3;border-radius:24px;padding:5px}
 .op2-seg button{height:46px;border-radius:20px;border:none;background:transparent;font-weight:700;font-size:15px;color:var(--suave);cursor:pointer}
+.op2-seg button svg{vertical-align:-3px;margin-right:4px}
 .op2-seg button.sel{background:#fff;color:var(--verde);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .op2-det{background:#fff;border:1px solid var(--borde);border-radius:20px;padding:4px 14px}
 .op2-det>summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer;list-style:none}

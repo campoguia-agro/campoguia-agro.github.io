@@ -443,6 +443,8 @@
     gota: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z"/></svg>',
     salir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3"/><path d="M9 12h12M18 9l3 3-3 3"/></svg>',
     bomba: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="9" height="14" rx="2"/><path d="M8 6V4h5v2M15 9h3l2 2v8M20 19l2 2M10 11h1"/></svg>',
+    superficie: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>',
+    plantas: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z"/><path d="M12 15c0-3 2-5 6-5 0 3-2 5-6 5z"/></svg>',
     tanque: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>',
     escudo: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
     descarga: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
@@ -3401,7 +3403,7 @@
       <div class="op2-prod"><span class="pill verde">${h(p.nombre)}</span><span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span><button type="button" class="op2-chip-btn" id="op2Cambiar">Cambiar</button></div>
       ${cajaQueEs(p) ? `<details class="op2-det"><summary>¿Para qué sirve?</summary>${cajaQueEs(p)}</details>` : ""}
       ${g ? `<section class="op2-resultado" aria-live="polite"><b>${h(g.n)}</b><span>${h(g.t)}</span>${g.s ? `<small>Para ${h(area)}: ${h(g.s)}</small>` : ""}</section>` : ""}
-      ${d.modo === "tanque" ? `<div class="op2-seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">Tanque ${TANQUE()} L</button></div>` : ""}
+      ${d.modo === "tanque" ? `<div class="op2-seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">${ic.bomba} Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">${ic.tanque} Tanque ${TANQUE()} L</button></div>` : ""}
       <details class="op2-det op2-datos" ${g ? "" : "open"}><summary>Mis datos · ${h(area)}</summary>${bloqueDosis}${bloqueDatos}</details>
       ${compraAg(r, cc.equipo === "tanque" && costoEquipo !== null ? [equipoTxt(false), r.costoEnvases !== undefined && r.compraVol ? Math.round(r.porBomba * r.costoEnvases / r.compraVol * 100) / 100 : costoEquipo] : null)}
       <button class="btn op2-grande" id="mez" ${d.modo === "tanque" || d.modo === "suelo_ha" ? "" : "hidden"}>${ic.mas}Agregar a mi mezcla</button>
@@ -3514,10 +3516,9 @@
     };
     let res = "";
     if (r.tipo === "tanque" && r.total !== undefined) {
-      res = `<div class="grid2"><div><div class="n">${L.fmt(r.litrosAgua, r.litrosAgua < 100 ? 1 : 0)} L</div><small>Agua total a aplicar</small></div>
+      res = `<div class="grid2"><div><div class="n">${h(L.cantidad(r.porBomba, r.unidad))}</div><small>Dosis por ${equipoTxt(false)}</small></div><div><div class="n">${L.fmt(r.litrosAgua, r.litrosAgua < 100 ? 1 : 0)} L</div><small>Agua total a aplicar</small></div>
         <div><div class="n">${h(L.cantidad(r.total, r.unidad))}</div><small>Producto requerido total</small></div>
-        <div><div class="n">${chico ? L.textoEquipos(r.bombas) : nTanques(r.litrosAgua).t}</div><small>${chico ? equipoTxt(true) : `Tanques de ${L.fmt(TANQUE())} L`}${((ex, v) => Math.abs(ex - v) > 0.005 ? ` <span style="opacity:.8">(${L.fmt(ex, 2)} exactos)</span>` : "")(chico ? r.equiposExactos : r.litrosAgua / TANQUE(), chico ? r.bombas : nTanques(r.litrosAgua).v)}</small></div>
-        <div><div class="n">${h(L.cantidad(r.porBomba, r.unidad))}</div><small>Dosis por ${equipoTxt(false)}</small></div></div>`;
+        <div><div class="n">${chico ? L.textoEquipos(r.bombas) : nTanques(r.litrosAgua).t}</div><small>${chico ? equipoTxt(true) : `Tanques de ${L.fmt(TANQUE())} L`}${((ex, v) => Math.abs(ex - v) > 0.005 ? ` <span style="opacity:.8">(${L.fmt(ex, 2)} exactos)</span>` : "")(chico ? r.equiposExactos : r.litrosAgua / TANQUE(), chico ? r.bombas : nTanques(r.litrosAgua).v)}</small></div></div>`;
     } else if (r.kgTotal !== undefined) {
       res = `<div class="grid2"><div><div class="n">${L.fmt(r.kgTotal, 1)} kg</div><small>Producto requerido total</small></div>
         <div><div class="n">${r.textoFraccion ? h(r.textoFraccion) : r.sacos50}${r.textoFraccion && r.fraccionSaco < 1 ? ` <span class="n-kg">(${L.fmt(r.fraccionSaco * r.kgSaco, 1)} kg)</span>` : ""}</div><small>${r.textoFraccion && r.fraccionSaco < 1 ? `De saco de ${L.fmt(r.kgSaco)} kg` : r.textoFraccion && r.fraccionSaco === 1 ? `Saco de ${L.fmt(r.kgSaco)} kg` : `Sacos de ${L.fmt(r.kgSaco || 50)} kg`}</small></div>
@@ -3534,7 +3535,7 @@
 `;
     const bloqueDatos = `
         <div class="etq">Calcular por</div>
-        <div class="seg" role="group" aria-label="Calcular por"><button data-m="ha" class="${cc.modo === "ha" ? "sel" : ""}">Superficie</button><button data-m="plantas" class="${cc.modo === "plantas" ? "sel" : ""}">N.º de plantas</button></div>
+        <div class="seg" role="group" aria-label="Calcular por"><button data-m="ha" class="${cc.modo === "ha" ? "sel" : ""}">${ic.superficie} Superficie</button><button data-m="plantas" class="${cc.modo === "plantas" ? "sel" : ""}">${ic.plantas} N.º de plantas</button></div>
         <div class="grid2 campos-calc">
           ${cc.modo === "ha" ? `<label class="campo">Total hectáreas a fumigar (ha)<span class="unido"><input id="ha" inputmode="decimal" value="${h(cc.ha)}" placeholder="Ej. 0,5"><span>ha</span></span>${enM2 ? `<small class="conv-m2">${h(L.fmt(haIn, 4))} ha = ${h(L.fmt(haIn * 10000, 0))} m²</small>` : ""}</label>`
             : `<label class="campo">N.º de plantas<span class="unido"><input id="pl" inputmode="numeric" value="${h(cc.pl || "")}"><span>pl</span></span></label>`}
@@ -3563,7 +3564,7 @@
         ${generico ? `<div class="prod-sel"><span class="mini">Sin producto: escribe tu dosis por hectárea</span><div class="seg seg-chico" role="group" aria-label="Unidad"><button data-ug="l" class="${cc.uGen !== "kg" ? "sel" : ""}">Líquido (L/ha)</button><button data-ug="kg" class="${cc.uGen === "kg" ? "sel" : ""}">Sólido (kg/ha)</button></div></div>` : `<div class="prod-sel"><span class="mini">Producto seleccionado</span><b>${h(p.nombre)}</b>
           ${p.concentracion || p.ingrediente_activo ? `<span class="mini">Concentración: <b>${h(p.concentracion || p.ingrediente_activo)}</b></span>` : ""}
           <span class="mini">${h(p.categoria || "")}${p.otra_marca ? " · otra marca" : ""}</span>
-          ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(L.nombresGrupo(p.grupo).map((x) => x.replace(/\s*\(.*\)$/, "")).join(" + ") || "—")}</b> · ${h(p.grupo)}</span>` : ""}
+          ${esTecR && p.grupo && /(IRAC|FRAC|HRAC)/.test(p.grupo) ? `<span class="mini">Grupo químico: <b>${h(grupoTxt(p))}</b></span>` : ""}${esTecR ? viaHtml(p) : ""}
           ${cajaMecanismo(p)}${esTecR ? cajaControla(p) : ""}${cajaPropsIA(p)}</div>${esTecR ? "" : cajaQueEs(p)}`}
         ${bloqueDosis}
         ${finOp()}${secOp(2, generico ? "Tu dosis por:" : "Tu dosis de " + p.nombre + " por:")}
