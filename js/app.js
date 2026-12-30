@@ -2450,6 +2450,21 @@
     "Picador-chupador": "Chinches, pulgones, cochinillas y moscas blancas que chupan la savia", "Picador-chupador (quelíceros)": "Ácaros (arañitas)",
     "Picador-chupador (estilete)": "Nematodos de la raíz", "Raspador (rádula)": "Babosas y caracoles" };
   const may = (t) => String(t || "").replace(/^\p{Ll}/u, (x) => x.toUpperCase());
+  // panel del agricultor: cómo actúa, cuándo se aplica y dónde se usa, con una aclaración en palabras de campo
+  function viaFamiliar(p) {
+    const T = { "contacto": "Mata al tocar el insecto", "ingestión": "cuando se alimenta de la planta tratada", "inhalación": "por los vapores que respira",
+      "preventivo": "protege antes de que llegue el hongo", "curativo inicial": "frena la infección en los primeros 1 a 3 días", "curativo": "actúa sobre la infección ya establecida", "curativo por verificar": "puede frenar infecciones ya iniciadas (por verificar)", "antiesporulante": "reduce las esporas que ya se están formando",
+      "preemergencia": "Se aplica antes de que nazca la maleza", "posemergencia": "Se aplica cuando la maleza ya nació" };
+    return viaLineas(p).filter((l) => l[0] !== "Controla").map(([a, b]) => {
+      const trozos = b.replace(/ y /g, ", ").replace(/ e /g, ", ").split(", ").map((x) => x.trim()).filter(Boolean);
+      let etq = a, ex = "";
+      if (/^Actúa/.test(a)) { etq = "Cómo actúa"; b = "por " + b; ex = trozos.map((t, i) => (i === 0 ? T[t] : T[t])).filter(Boolean).join(" y ") + "."; ex = ex.replace(/^Mata al tocar el insecto y cuando/, "Mata al tocar el insecto y cuando").replace(/^cuando/, "Mata cuando"); }
+      else if (a === "Acción") { etq = "Cómo actúa"; ex = trozos.map((t) => T[t] ? may(t) + ": " + T[t] : "").filter(Boolean).join(". ") + "."; }
+      else if (a === "Se aplica en") ex = trozos.map((t) => T[t]).filter(Boolean).join(", o ") + ".";
+      else if (a === "Selectivo en") ex = "No lo uses en otros cultivos: puede dañarlos.";
+      else if (a === "Selectividad") ex = "Mata toda planta que toca: aplícalo dirigido, sin mojar el cultivo.";
+      return `<div class="b-via"><b>${h(etq)}:</b> ${h(b)}${ex ? `<br><small class="mini">${h(ex)}</small>` : ""}</div>`; }).join("");
+  }
   function cajaQueEs(p) {
     if (!p || p.id === "_gen") return "";
     const cat = p.categoria || "", c = controlaDe(p), que = (QUE_ES.find(([re]) => re.test(cat)) || [])[1] || "";
@@ -2465,7 +2480,7 @@
     const sirve = items.length ? `<p>${c.multi ? "" : c.malezas.length && !c.hongos.length && !c.plagas.length ? "Elimina:" : "Controla:"}</p><ul>${items.map((x) => `<li>${h(x)}</li>`).join("")}</ul>`
       : p.control ? `<p>${h(ficha(p.control) + (/[.!?]$/.test(String(p.control).trim()) ? "" : "."))}</p>` : "";
     if (!que && !sirve) return "";
-    return `<div class="que-es">${que ? `<div><b>¿Qué es?</b><p>${h(que)}</p></div>` : ""}${sirve ? `<div><b>¿Para qué sirve?</b>${sirve.replace("<p></p>", "")}</div>` : ""}${plaga && items.length ? `<p class="mini" style="margin:0">Confirma en la etiqueta que el producto está registrado para tu cultivo.</p>` : ""}</div>`;
+    return `<div class="que-es">${que ? `<div><b>¿Qué es?</b><p>${h(que)}</p></div>` : ""}${sirve ? `<div><b>¿Para qué sirve?</b>${sirve.replace("<p></p>", "")}</div>` : ""}${viaFamiliar(p) ? `<div class="que-via">${viaFamiliar(p)}</div>` : ""}${plaga && items.length ? `<p class="mini" style="margin:0">Confirma en la etiqueta que el producto está registrado para tu cultivo.</p>` : ""}</div>`;
   }
   // panel técnico: plagas, hongos o malezas que controla (clase técnica)
   // receta del técnico (Opción 2): qué controla, etiquetas de grupo químico y una línea de detalle
@@ -3450,7 +3465,7 @@
     cc.modo = cc.modo || "ha"; cc.ha = cc.ha !== undefined ? cc.ha : D.sesion.perfil.hectareas || ""; cc.uSup = cc.uSup || "ha"; cc.m2 = cc.m2 !== undefined ? cc.m2 : ""; cc.aguaM2 = cc.aguaM2 !== undefined ? cc.aguaM2 : "";
     cc.lha = cc.lha || lhaCultivo(D.sesion.perfil.cultivo_id); cc.ppb = cc.ppb || aj("plantas_por_bomba", 60);
     // litros de la bomba o tanque que usa cada uno (antes botones 20 L / 200 L / Otro)
-    if (cc.vol === undefined || cc.vol === null || cc.vol === "") cc.vol = cc.equipo === "tanque" ? TANQUE() : cc.equipo === "otro" ? 16 : BOMBA();
+    if (cc.vol === undefined || cc.vol === null || cc.vol === "") cc.vol = cc.equipo === "tanque" || (cc.equipo === undefined && esTecnico()) ? TANQUE() : cc.equipo === "otro" ? 16 : BOMBA();
     { const v0 = Number(String(cc.vol).replace(",", ".")) || BOMBA(); cc.equipo = v0 === TANQUE() ? "tanque" : v0 === BOMBA() ? "bomba" : "otro"; }
     guardarUI();
     const d = L.dosisDe(p);
@@ -3570,6 +3585,7 @@
         ${finOp()}${secOp(2, generico ? "Tu dosis por:" : "Tu dosis de " + p.nombre + " por:")}
         ${bloqueDatos}
         ${finOp()}
+        ${res && d.modo === "tanque" ? `<div class="seg" role="group" aria-label="Equipo"><button type="button" data-op2vol="${BOMBA()}" class="${cc.equipo === "bomba" ? "sel" : ""}">${ic.bomba} Bomba ${BOMBA()} L</button><button type="button" data-op2vol="${TANQUE()}" class="${cc.equipo === "tanque" ? "sel" : ""}">${ic.tanque} Tanque ${TANQUE()} L</button></div>` : ""}
         ${res ? `<section class="resultado" aria-live="polite"><div class="etq">Resultado <span class="res-en">${h(cc.modo === "plantas" ? `en ${L.fmt(n(cc.pl) || 0, 0)} plantas` : enM2 ? `en ${L.fmt(m2v || 0, 0)} m²` : `en ${L.fmt(haCalc || 0, 4)} ${haCalc === 1 ? "hectárea" : "hectáreas"}`)}</span></div>${res}${compra}</section>` : ""}
         ${generico ? "" : `<div class="acciones"><button class="btn" id="reg">Registrar aplicación</button>${d.modo === "tanque" || d.modo === "suelo_ha" ? `<button class="btn sec" id="mez">${esTecnico() ? "Enviar a la receta" : "Agregar a mi mezcla"}</button>` : `<a class="btn sec" href="#/fertilizacion/${h(ui.cultivo || "")}">Ver plan de fertilización</a>`}</div>`}
         ${avisoSeguridad()}
