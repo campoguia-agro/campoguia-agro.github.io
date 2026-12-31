@@ -1022,6 +1022,19 @@
     }
     return listasAg(clase, pr.nombre, Object.assign({}, pr, { clasificacion: clase }), null);
   }
+  // agricultor: fotos, cómo reconocerlo y cómo hace el daño, antes de los productos
+  function explicaProblema(p) {
+    const parte = (t, x) => (x ? `<div><b class="ag-exp-t">${t}</b><p class="ag-exp-p">${h(x)}</p><button type="button" class="bp-mas ag-leer" aria-expanded="false" hidden>Leer más</button></div>` : "");
+    const txt = parte("Cómo reconocerlo", p.descripcion) + parte("Cómo hace el daño", p.como_actua);
+    return (fotosDe(p).length ? galeria(p) : "") + (txt ? `<div class="card ag-exp">${txt}</div>` : "");
+  }
+  function conectarExplica() {
+    const box = $("#prodProb"); if (!box) return;
+    const p = (I.c.problemas || []).find((x) => String(x.id) === String(ayudaProb));
+    if (p && fotosDe(p).length) conectarGaleria(p);
+    $$(".ag-leer", box).forEach((b) => { const t = b.previousElementSibling; b.hidden = t.scrollHeight <= t.clientHeight + 2;
+      b.addEventListener("click", () => { const abre = t.classList.toggle("abierto"); b.textContent = abre ? "Leer menos" : "Leer más"; b.setAttribute("aria-expanded", abre); }); });
+  }
   function bloqueClasesAg(c, todos) {
     // los mismos botones con dibujo del panel técnico
     const chips = TIPOS_BUSCA[ayudaTipo]; if (!chips) return "";
@@ -1043,7 +1056,7 @@
     return barraChips + `<div class="lista" id="temas">${lista.map((p) => {
       const abierto = String(ayudaProb) === String(p.id);
       return `<button type="button" class="item" data-pb="${h(p.id)}" aria-expanded="${abierto}" style="width:100%;text-align:left;cursor:pointer">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</button>
-        ${abierto ? `<div id="prodProb" style="display:flex;flex-direction:column;gap:8px">${cab("Productos, del más eficiente (1) al menos")}${productosDeProblema(ayudaClase, p)}<a class="btn sec chico" href="#/problema/${h(p.id)}">Ver fotos y explicación</a></div>` : ""}`; }).join("")}</div>`;
+        ${abierto ? `<div id="prodProb" style="display:flex;flex-direction:column;gap:8px">${explicaProblema(p)}${cab("Productos, del más eficiente (1) al menos")}${productosDeProblema(ayudaClase, p)}</div>` : ""}`; }).join("")}</div>`;
   }
   function vAyuda() {
     const perfil = D.sesion.perfil, c = cultivo(ui.cultivo) || cultivos()[0] || {}, todos = I.problemas[c.id] || [];
@@ -1059,9 +1072,10 @@
         <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
       </main>`, "ayuda");
     conectarCultivosAyuda();
+    conectarExplica();
     $$("[data-tema]").forEach((b) => b.addEventListener("click", () => { ayudaTipo = ayudaTipo === b.dataset.tema ? null : b.dataset.tema; ayudaClase = ayudaProb = null; vAyuda(); const t = $("#temas"); if (t) t.scrollIntoView({ block: "nearest" }); }));
     $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { ayudaClase = ayudaClase === b.dataset.cl ? null : b.dataset.cl; ayudaProb = null; vAyuda(); }));
-    $$("[data-pb]").forEach((b) => b.addEventListener("click", () => { ayudaProb = String(ayudaProb) === b.dataset.pb ? null : b.dataset.pb; const y = window.scrollY; vAyuda(); window.scrollTo(0, y); }));
+    $$("[data-pb]").forEach((b) => b.addEventListener("click", () => { ayudaProb = String(ayudaProb) === b.dataset.pb ? null : b.dataset.pb; vAyuda(); const a = $(`[data-pb="${b.dataset.pb}"]`); if (a) a.scrollIntoView({ block: "start" }); }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
 
