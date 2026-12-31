@@ -68,7 +68,7 @@
   function reportarError(detalle) {
     try {
       const m = String(detalle || "").slice(0, 400);
-      if (!m || ES_PANEL || enviados >= 5 || vistos.has(m) || /fetch|network|Failed to|timeout|Load failed|ResizeObserver|^Script error/i.test(m)) return;
+      if (!m || ES_PANEL || enviados >= 5 || vistos.has(m) || /fetch|network|Failed to|timeout|Load failed|ResizeObserver|WebViewJavascriptBridge|^Script error/i.test(m)) return;
       vistos.add(m); enviados++;
       const p = { mensaje: m, pantalla: String(window.location.hash || "#/").split(/[?]/)[0].split("/").slice(0, 2).join("/"), version: VERSION_APP, dispositivo: String((navigator && navigator.userAgent) || "").slice(0, 160) };
       Promise.resolve(B.reportarError(p)).catch(() => {});
