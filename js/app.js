@@ -27,7 +27,7 @@
     const c = D.catalogo || {};
     // clasificación práctica de hongos (manchas foliares, oídios o polvos…) sobre los problemas ya guardados
     (c.problemas || []).forEach((p) => { const k = L.clasePractica(p);
-      if (k && k !== p.clasificacion) { p.clasificacion = k; if (p.como_actua) p.como_actua = p.como_actua.replace(/es un Ascomiceto/, k === "Deuteromiceto" ? "se maneja como mancha foliar (Deuteromiceto) y" : "es un Ascomiceto").replace(/es un Basidiomiceto/, k === "Ascomiceto" ? "en campo se maneja como oídio o polvo (taxonómicamente es un Basidiomiceto) y" : "es un Basidiomiceto"); } });
+      if (k && k !== p.clasificacion) { p.clasificacion = k; if (p.como_actua) p.como_actua = p.como_actua.replace(/es un Ascomiceto/, k === "Deuteromiceto" ? "se maneja como mancha foliar (Deuteromiceto) y" : "es un Ascomiceto").replace(/es un Basidiomiceto/, k === "Ascomiceto" ? "en campo se maneja como oídio o polvo y" : "es un Basidiomiceto"); } });
     // reglas de fertilización editadas por el admin (si no hay, quedan las de la app)
     try { const cfg = aj("reglas_fert", null); if (cfg) L.configurarReglas(typeof cfg === "string" ? JSON.parse(cfg) : cfg); } catch (er) { /* reglas mal formadas: se usan las de la app */ }
     const by = (arr, k) => { const m = {}; (arr || []).forEach((x) => { (m[x[k]] = m[x[k]] || []).push(x); }); return m; };
