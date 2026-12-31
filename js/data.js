@@ -63,15 +63,17 @@
   }
   const CODIGOS = ["demasiadas_solicitudes", "demasiadas_sugerencias", "mensaje_corto", "logo_invalido", "sin_permiso", "rol_invalido"];
   const ES_PANEL = /admin\.html$/.test((window.location && window.location.pathname) || "");
-  const VERSION_APP = "v373";
   let enviados = 0; const vistos = new Set();
   function reportarError(detalle) {
     try {
       const m = String(detalle || "").slice(0, 400);
       if (!m || ES_PANEL || enviados >= 5 || vistos.has(m) || /fetch|network|Failed to|timeout|Load failed|ResizeObserver|WebViewJavascriptBridge|^Script error/i.test(m)) return;
       vistos.add(m); enviados++;
-      const p = { mensaje: m, pantalla: String(window.location.hash || "#/").split(/[?]/)[0].split("/").slice(0, 2).join("/"), version: VERSION_APP, dispositivo: String((navigator && navigator.userAgent) || "").slice(0, 160) };
-      Promise.resolve(B.reportarError(p)).catch(() => {});
+      const p = { mensaje: m, pantalla: String(window.location.hash || "#/").split(/[?]/)[0].split("/").slice(0, 2).join("/"), version: "", dispositivo: String((navigator && navigator.userAgent) || "").slice(0, 160) };
+      // la versión real es la de la copia guardada por el service worker (campoguia-vNNN)
+      Promise.resolve(window.caches ? window.caches.keys() : [])
+        .then((ks) => { p.version = (ks.map((k) => (/^campoguia-(v\d+)$/.exec(k) || [])[1]).filter(Boolean).pop()) || ""; })
+        .catch(() => {}).then(() => B.reportarError(p)).catch(() => {});
     } catch (e) { /* avisar de un error nunca debe causar otro */ }
   }
   if (window.addEventListener) {
