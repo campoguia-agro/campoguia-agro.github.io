@@ -1020,6 +1020,9 @@
       const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
       return recs.map((r, i) => `<a class="item" href="${productoHref(r.producto_id, pr)}"><div class="tx"><b>${i + 1}. ${h(P(r.producto_id).nombre)}</b><span>Ver ficha</span></div>${ic.flecha}</a>`).join("") || `<span class="mini">Aún no hay productos cargados. Pregunta a tu asesor.</span>`;
     }
+    const suelo = ES_SUELO.test(sinTilde(pr.nombre)) ? sueloHongos(pr) : null;
+    if (suelo) return `<div class="op2-sec"><span>Para Oomicetos (lanchas)</span></div>${suelo.oo.map((r, i) => filaSuelo(r, i + 1, pr)).join("")}
+      <div class="op2-sec"><span>Para Fusarium y Rhizoctonia</span></div>${suelo.fr.map((r, i) => filaSuelo(r, i + 1, pr)).join("")}`;
     return listasAg(clase, pr.nombre, Object.assign({}, pr, { clasificacion: clase }), null);
   }
   // agricultor: fotos, cómo reconocerlo y cómo hace el daño, antes de los productos
@@ -1930,14 +1933,32 @@
   const ajenoSug = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
   const preventivos = (clase) => (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajenoSug(p) && cabeEnTope(p, null) && (clase !== "Bacteria" || rangoPrev(clase, p) === 0))
     .sort((a, b) => rangoPrev(clase, a) - rangoPrev(clase, b) || porSistemia(sisDe(a), sisDe(b)) || a.nombre.localeCompare(b.nombre));
-  // murujas, hormigas y mazorca negra: no se sugieren dos productos con el mismo ingrediente activo (quedan Cypersul y Lanchafin)
-  const SIN_REPETIR = /avispa|muruja|trigona|polybia|^hormigas$|mazorca negra/, PREFERIDO = /^(cypersul|lanchafin)$/i;
+  // murujas, hormigas, mazorca negra y hongos del suelo: no se sugieren dos productos con el mismo ingrediente activo (quedan Cypersul y Lanchafin)
+  const SIN_REPETIR = /avispa|muruja|trigona|polybia|^hormigas$|mazorca negra|hongos del suelo/, PREFERIDO = /^(cypersul|lanchafin)$/i;
   const claveIA = (p) => sinTilde(p.ingrediente_activo || "").split(/\s*\+\s*/).sort().join("+") || "id" + p.id;
   function unoPorIngrediente(filas) {
     const elegido = new Map();
     filas.forEach(({ p }) => { const k = claveIA(p); if (!elegido.has(k) || PREFERIDO.test(p.nombre)) elegido.set(k, p.id); });
     return filas.filter(({ p }) => elegido.get(claveIA(p)) === p.id);
   }
+  // hongos del suelo (drench): para Oomicetos solo entran los que no se quedan pegados al suelo (Koc hasta 500, mismos rangos de la ficha);
+  // Fusarium y Rhizoctonia van aparte con lo que puso el asesor
+  const ES_SUELO = /hongos del suelo/;
+  // Koc (o Kfoc) del ingrediente que actúa sobre Oomicetos; en mezclas no cuentan el multisitio ni los triazoles
+  const kocDrench = (p) => { const v = propsIA(p).filter((r) => !esMultiIA(p, r) && !/conazol/.test(sinTilde(r.ia || ""))).map(kocDe).filter((n) => n >= 0); return v.length ? Math.min(...v) : null; };
+  const drenchTxt = (k) => (k === null ? "sin dato de suelo" : k < 50 ? "muy móvil, riesgo de lavado" : k <= 150 ? "ideal para drench" : k <= 500 ? "leve retención" : "muy retenido, no recomendable para drench");
+  function sueloHongos(pr) {
+    const asesor = (I.recs[pr.id] || []).filter((r) => P(r.producto_id)); if (!asesor.length) return null;
+    const pr0 = Object.assign({}, pr, { clasificacion: "Oomiceto" }), propios = L.gruposDelProblema(pr0);
+    const gf = (propios.length ? propios : L.CLASES.Oomiceto.grupos).filter((g) => !/^FRAC M/.test(g.c || ""));
+    const primero = String(asesor[0].producto_id);
+    const otros = productosUtiles("Oomiceto", gf, pr.nombre, pr0).lista.filter((z) => { const k = kocDrench(z.p); return String(z.p.id) !== primero && k !== null && k <= 500; }).slice(0, 5);
+    const oo = [asesor[0], ...otros.map((z) => z.rec || { producto_id: z.p.id, sugerido: true })];
+    const ids = new Set(oo.map((r) => String(r.producto_id)));
+    return { oo, fr: asesor.filter((r) => !ids.has(String(r.producto_id))) };
+  }
+  const filaSuelo = (r, n, pr) => { const p = P(r.producto_id);
+    return `<a class="item" href="${productoHref(p.id, r.sugerido ? null : pr)}"><div class="tx"><b>${n}. ${h(p.nombre)}</b><span>${h(p.concentracion || p.ingrediente_activo || "")}</span><span class="mini">Drench: ${drenchTxt(kocDrench(p))}</span></div>${ic.flecha}</a>`; };
   // productos del portafolio para una clase, del grupo químico más al menos eficiente; multisitios aparte
   function productosTec(clase, gf, pr0, cuando) {
     const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", maleza0 = L.CLASES[clase].tipo === "maleza";
@@ -2899,6 +2920,10 @@
   // ficha del manual (plagas y enfermedades): el recomendado del asesor y luego las opciones 1 a 5 de la misma lista que da «Buscar problema»
   function opcionesManual(pr, recs) {
     if (!recs.length || !["plaga", "enfermedad"].includes(pr.tipo)) return null;
+    const suelo = ES_SUELO.test(sinTilde(pr.nombre)) ? sueloHongos(pr) : null;
+    if (suelo) return { recs: suelo.oo, antes: `<div class="op2-sec"><span>Para Oomicetos (lanchas), en drench</span></div>`,
+      html: `<p class="mini" style="margin:0">${suelo.oo.map((r) => `<b>${h(P(r.producto_id).nombre)}</b>: ${drenchTxt(kocDrench(P(r.producto_id)))}`).join(" · ")}</p>
+        <div class="op2-sec"><span>Para Fusarium y Rhizoctonia</span></div><div class="lista">${suelo.fr.map((r, i) => filaSuelo(r, i + 1, pr)).join("")}</div>` };
     const clase = clasesProblema(pr)[0]; if (!clase || !L.CLASES[clase]) return null;
     const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", pr0 = Object.assign({}, pr, { clasificacion: clase });
     const propios = L.gruposDelProblema(pr0), gf = (propios.length ? propios : L.CLASES[clase].grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
@@ -2967,6 +2992,7 @@
         ${!pr.descripcion ? "" : op2Ag() && corta(pr.descripcion) !== pr.descripcion ? `<p style="margin:0;font-size:16px">${h(corta(pr.descripcion))}</p><details class="op2-det"><summary>Ver más</summary><p style="margin:0 0 10px;font-size:15px;white-space:pre-line">${h(pr.descripcion.replace(/\s•\s/g, "\n• "))}</p></details>` : esTecnico() && pr.descripcion.length > 220 ? textoOrdenado(pr.descripcion) : `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>`}
         ${op2Ag() && fichaClase(pr) ? `<details class="op2-det"><summary>${pr.tipo === "plaga" ? "Cómo se alimenta" : "Qué es"}</summary>${fichaClase(pr)}</details>` : fichaClase(pr)}
         ${segVol()}
+        ${(sug && sug.antes) || ""}
         ${recs.length ? carruselRecs(recs) : `<div class="vacio">Tu asesor aún no ha cargado recomendaciones para este tema.</div>`}
         ${sug ? sug.html : ""}
         ${grupos.size > 1 ? `<div class="aviso azul">${ic.alerta}<div>Rota productos de <b>distinto grupo</b> (${[...grupos].map(h).join(", ")}) entre aplicaciones para evitar resistencia.</div></div>` : ""}
