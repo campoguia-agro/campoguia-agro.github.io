@@ -520,7 +520,7 @@
     document.body.appendChild(fondo); fondo.querySelector(".btn").focus();
   }
   document.addEventListener("click", async (e) => {
-    if (e.target.closest("[data-instalar-no]")) { S.set("instalar_oculto", Date.now() + 7 * 864e5); $$("[data-instalar-card]").forEach((x) => x.remove()); return; }
+    if (e.target.closest("[data-instalar-no]")) { S.set("instalar_oculto", Date.now() + 3 * 864e5); $$("[data-instalar-card]").forEach((x) => x.remove()); return; }
     if (!e.target.closest("[data-instalar]")) return;
     if (avisoInstalar) {
       const ev = avisoInstalar; avisoInstalar = null;
