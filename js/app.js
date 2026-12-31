@@ -1026,10 +1026,12 @@
     // los mismos botones con dibujo del panel técnico
     const chips = TIPOS_BUSCA[ayudaTipo]; if (!chips) return "";
     const boton = (k, t, sub, ico) => `<button type="button" data-cl="${h(k)}" class="${ayudaClase === k ? "sel" : ""}" aria-pressed="${ayudaClase === k}">${ico}<b>${t}</b><small>${sub}</small></button>`;
-    const barraChips = `<div class="bp-clases" role="group" aria-label="Clase de problema">${chips.map(([k, t, s, i]) => boton(k, t, s, IC[i] || "")).join("")}${boton("otro", "Otros", "escribir", IC.problema || "")}</div>`;
+    const sel = chips.find(([k]) => k === ayudaClase);
+    const barraChips = sel
+      ? `<button type="button" class="ag-elegida" data-cl="${h(sel[0])}" aria-label="Cambiar la clase ${h(sel[1])}">${IC[sel[3]] || ""}<b>${sel[1]}</b><span>Cambiar</span></button>`
+      : `<div class="bp-clases" role="group" aria-label="Clase de problema">${chips.map(([k, t, s, i]) => boton(k, t, s, IC[i] || "")).join("")}</div>`;
     const prevencion = ayudaTipo === "enfermedad" ? todos.filter((p) => p.tipo === "enfermedad" && !clasesProblema(p).length).map((p) => enlaceManual(p)).join("") : "";
     if (!ayudaClase) return barraChips + (prevencion ? `<div class="lista">${prevencion}</div>` : "");
-    if (ayudaClase === "otro") return barraChips + `<span class="mini">Escribe abajo lo que ves y te digo qué puede servir.</span>`;
     const lista = todos.filter((p) => p.tipo === ayudaTipo && clasesProblema(p).includes(ayudaClase));
     const cab = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
     if (!lista.length) {
@@ -1050,16 +1052,15 @@
     pintar(`${cabAg("Tengo un problema", "Elige tu cultivo y lo que ves")}
       ${filaCultivosAyuda(c.id)}
       <main class="cont op2-cont">
-        <div class="ag-grid">${TEMAS_AG.map(([k, t, s]) => `<button type="button" data-tema="${k}" class="ag-tile ${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
+        <div class="bp-tipo ag-tipos" role="group" aria-label="Tipo de problema">${TEMAS_AG.map(([k, t]) => `<button type="button" data-tema="${k}" class="${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b></button>`).join("")}</div>
         ${TIPOS_BUSCA[ayudaTipo] ? bloqueClasesAg(c, todos) : ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => enlaceManual(p)).join("") || `<div class="vacio">Aún no hay temas cargados.</div>`}</div>` : ""}
         <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
-        <a class="ag-resumen" href="#/mi-planta?ini=1">${IC.nutricion || IC.abono}<span><b>Mi planta se ve rara</b><small>Qué nutriente puede faltarle</small></span>${ic.flecha}</a>
-        <a class="ag-resumen" href="#/asesoria">${IC.plan}<span><b>¿Qué le pongo esta semana?</b><small>4 preguntas y te recomienda</small></span>${ic.flecha}</a>
+        ${ayudaTipo === "nutricion" ? `<a class="ag-resumen" href="#/mi-planta?ini=1">${IC.nutricion || IC.abono}<span><b>Mi planta se ve rara</b><small>Qué nutriente puede faltarle</small></span>${ic.flecha}</a>` : ""}
         <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
       </main>`, "ayuda");
     conectarCultivosAyuda();
     $$("[data-tema]").forEach((b) => b.addEventListener("click", () => { ayudaTipo = ayudaTipo === b.dataset.tema ? null : b.dataset.tema; ayudaClase = ayudaProb = null; vAyuda(); const t = $("#temas"); if (t) t.scrollIntoView({ block: "nearest" }); }));
-    $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { ayudaClase = ayudaClase === b.dataset.cl ? null : b.dataset.cl; ayudaProb = null; vAyuda(); if (ayudaClase === "otro") { const i = $("#consulta"); if (i) i.focus(); } }));
+    $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { ayudaClase = ayudaClase === b.dataset.cl ? null : b.dataset.cl; ayudaProb = null; vAyuda(); }));
     $$("[data-pb]").forEach((b) => b.addEventListener("click", () => { ayudaProb = String(ayudaProb) === b.dataset.pb ? null : b.dataset.pb; const y = window.scrollY; vAyuda(); window.scrollTo(0, y); }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
