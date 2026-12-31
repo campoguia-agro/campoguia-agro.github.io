@@ -1011,6 +1011,38 @@
   // Tengo un problema: cultivo → tipo de problema (con foto) → ficha con productos y dosis
   let ayudaTipo = null;
   const TEMAS_AG = [["plaga", "Plagas", "Insectos y ácaros"], ["enfermedad", "Enfermedades", "Manchas, pudriciones"], ["maleza", "Malezas", "Monte y hierbas"], ["nutricion", "Nutrición", "Amarillamiento, falta de abono"]];
+  // cultivo → Plagas / Enfermedades / Malezas → clase práctica → problemas del manual de ese cultivo → productos
+  let ayudaClase = null, ayudaProb = null;
+  const enlaceManual = (p, sub) => `<a class="item" href="#/problema/${h(p.id)}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : ""}<div class="tx"><b>${h(p.nombre)}</b>${sub ? `<span>${h(sub)}</span>` : ""}</div>${ic.flecha}</a>`;
+  function productosDeProblema(clase, pr) {
+    // maleza dentro del cultivo: solo lo que recomienda el asesor (otro herbicida podría quemar el cultivo)
+    if (clase === "Hoja ancha" || clase === "Gramíneas") {
+      const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
+      return recs.map((r, i) => `<a class="item" href="#/calcular?p=${h(r.producto_id)}"><div class="tx"><b>${i + 1}. ${h(P(r.producto_id).nombre)}</b><span>Calcular dosis</span></div>${ic.flecha}</a>`).join("") || `<span class="mini">Aún no hay productos cargados. Pregunta a tu asesor.</span>`;
+    }
+    return listasAg(clase, pr.nombre, Object.assign({}, pr, { clasificacion: clase }), null);
+  }
+  function bloqueClasesAg(c, todos) {
+    // los mismos botones con dibujo del panel técnico
+    const chips = TIPOS_BUSCA[ayudaTipo]; if (!chips) return "";
+    const boton = (k, t, sub, ico) => `<button type="button" data-cl="${h(k)}" class="${ayudaClase === k ? "sel" : ""}" aria-pressed="${ayudaClase === k}">${ico}<b>${t}</b><small>${sub}</small></button>`;
+    const barraChips = `<div class="bp-clases" role="group" aria-label="Clase de problema">${chips.map(([k, t, s, i]) => boton(k, t, s, IC[i] || "")).join("")}${boton("otro", "Otros", "escribir", IC.problema || "")}</div>`;
+    const prevencion = ayudaTipo === "enfermedad" ? todos.filter((p) => p.tipo === "enfermedad" && !clasesProblema(p).length).map((p) => enlaceManual(p)).join("") : "";
+    if (!ayudaClase) return barraChips + (prevencion ? `<div class="lista">${prevencion}</div>` : "");
+    if (ayudaClase === "otro") return barraChips + `<span class="mini">Escribe abajo lo que ves y te digo qué puede servir.</span>`;
+    const lista = todos.filter((p) => p.tipo === ayudaTipo && clasesProblema(p).includes(ayudaClase));
+    const cab = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
+    if (!lista.length) {
+      const selectiva = ayudaClase === "Hoja ancha" || ayudaClase === "Gramíneas" || (ayudaTipo === "maleza");
+      return barraChips + `<span class="mini">El manual de ${h((c.nombre || "").toLowerCase())} no tiene casos de este tipo.</span>` + (selectiva
+        ? `<div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>Antes de aplicar un herbicida en tu cultivo, pregunta a tu asesor: podría quemarlo.</div></div>`
+        : `${cab("Productos que pueden servir")}${listasAg(ayudaClase, "", null, null)}<span class="mini">Sugerencia general: confirma en la etiqueta que el producto esté registrado para tu cultivo.</span>`);
+    }
+    return barraChips + `<div class="lista" id="temas">${lista.map((p) => {
+      const abierto = String(ayudaProb) === String(p.id);
+      return `<button type="button" class="item" data-pb="${h(p.id)}" aria-expanded="${abierto}" style="width:100%;text-align:left;cursor:pointer">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : ""}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</button>
+        ${abierto ? `<div id="prodProb" style="display:flex;flex-direction:column;gap:8px">${cab("Productos, del más eficiente (1) al menos")}${productosDeProblema(ayudaClase, p)}<a class="btn sec chico" href="#/problema/${h(p.id)}">Ver fotos y explicación</a></div>` : ""}`; }).join("")}</div>`;
+  }
   function vAyuda() {
     const perfil = D.sesion.perfil, c = cultivo(ui.cultivo) || cultivos()[0] || {}, todos = I.problemas[c.id] || [];
     const lista = ayudaTipo ? todos.filter((p) => p.tipo === ayudaTipo) : [];
@@ -1018,20 +1050,22 @@
     pintar(`${cabAg("Tengo un problema", "Elige tu cultivo y lo que ves")}
       ${filaCultivosAyuda(c.id)}
       <main class="cont op2-cont">
-        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <div class="ag-grid">${TEMAS_AG.map(([k, t, s]) => `<button type="button" data-tema="${k}" class="ag-tile ${ayudaTipo === k ? "sel" : ""}" aria-pressed="${ayudaTipo === k}">${IC[k]}<b>${t}</b><small>${s}</small></button>`).join("")}</div>
-        ${ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => `<a class="item" href="#/problema/${p.id}">${fotosDe(p).length ? `<img class="miniatura" src="${h(fotosDe(p)[0].url)}" alt="" loading="lazy">` : ilusDe(p) ? `<span class="miniatura ilus-mini">${ilusDe(p)}</span>` : `<span class="ag-mini">${IC[p.tipo] || IC.general}</span>`}<div class="tx" style="flex:1"><b>${h(p.nombre)}</b></div>${ic.flecha}</a>`).join("") || `<div class="vacio">Todavía no hay fichas de este tema.</div>`}</div>` : ""}
+        ${TIPOS_BUSCA[ayudaTipo] ? bloqueClasesAg(c, todos) : ayudaTipo ? `<div class="lista" id="temas">${lista.map((p) => enlaceManual(p)).join("") || `<div class="vacio">Aún no hay temas cargados.</div>`}</div>` : ""}
+        <section class="op2-busca"><input id="consulta" type="search" autocomplete="off" aria-label="¿Qué tiene tu cultivo?" value="${h(ui.consulta || "")}" placeholder="Escribe: lancha, pulgones, monilia…"><div id="consultaRes" style="display:flex;flex-direction:column;gap:8px"></div></section>
         <a class="ag-resumen" href="#/mi-planta?ini=1">${IC.nutricion || IC.abono}<span><b>Mi planta se ve rara</b><small>Qué nutriente puede faltarle</small></span>${ic.flecha}</a>
         <a class="ag-resumen" href="#/asesoria">${IC.plan}<span><b>¿Qué le pongo esta semana?</b><small>4 preguntas y te recomienda</small></span>${ic.flecha}</a>
         <a class="btn wa op2-grande" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo un problema en mi " + (c.nombre || "cultivo") + ", le envío la foto."))}" target="_blank" rel="noopener">${ic.wa}Enviar foto a mi asesor</a>
       </main>`, "ayuda");
     conectarCultivosAyuda();
-    $$("[data-tema]").forEach((b) => b.addEventListener("click", () => { ayudaTipo = ayudaTipo === b.dataset.tema ? null : b.dataset.tema; vAyuda(); const t = $("#temas"); if (t) t.scrollIntoView({ block: "nearest" }); }));
+    $$("[data-tema]").forEach((b) => b.addEventListener("click", () => { ayudaTipo = ayudaTipo === b.dataset.tema ? null : b.dataset.tema; ayudaClase = ayudaProb = null; vAyuda(); const t = $("#temas"); if (t) t.scrollIntoView({ block: "nearest" }); }));
+    $$("[data-cl]").forEach((b) => b.addEventListener("click", () => { ayudaClase = ayudaClase === b.dataset.cl ? null : b.dataset.cl; ayudaProb = null; vAyuda(); if (ayudaClase === "otro") { const i = $("#consulta"); if (i) i.focus(); } }));
+    $$("[data-pb]").forEach((b) => b.addEventListener("click", () => { ayudaProb = String(ayudaProb) === b.dataset.pb ? null : b.dataset.pb; const y = window.scrollY; vAyuda(); window.scrollTo(0, y); }));
     const inp = $("#consulta"); if (inp) { let tq; inp.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(() => { ui.consulta = inp.value; guardarUI(); pintarConsulta(inp.value); }, 250); }); pintarConsulta(inp.value); }
   }
 
   const filaCultivosAyuda = (sel) => `<div class="op2-cultivos" role="group" aria-label="Cultivo">${cultivos().map((x) => `<button type="button" data-c3="${h(x.id)}" class="${x.id === sel ? "sel" : ""}" aria-pressed="${x.id === sel}"><span>${icoCult(x.id)}</span>${h(x.nombre.split(/[ /]/)[0])}</button>`).join("")}<button type="button" data-c3="otros" class="${sel === "otros" ? "sel" : ""}" aria-pressed="${sel === "otros"}"><span>${ic.hoja}</span>Otros</button></div>`;
-  const conectarCultivosAyuda = () => $$("[data-c3]").forEach((b) => b.addEventListener("click", () => { ui.ayudaOtros = b.dataset.c3 === "otros"; if (!ui.ayudaOtros) ui.cultivo = b.dataset.c3; guardarUI(); vAyuda(); }));
+  const conectarCultivosAyuda = () => $$("[data-c3]").forEach((b) => b.addEventListener("click", () => { ui.ayudaOtros = b.dataset.c3 === "otros"; if (!ui.ayudaOtros) ui.cultivo = b.dataset.c3; ayudaClase = ayudaProb = null; guardarUI(); vAyuda(); }));
   // «Otros»: cultivo sin manual; respuesta general en lenguaje sencillo, sin grupos químicos
   function vAyudaOtros() {
     const perfil = D.sesion.perfil;
