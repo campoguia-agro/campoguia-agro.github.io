@@ -1930,6 +1930,14 @@
   const ajenoSug = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
   const preventivos = (clase) => (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajenoSug(p) && cabeEnTope(p, null) && (clase !== "Bacteria" || rangoPrev(clase, p) === 0))
     .sort((a, b) => rangoPrev(clase, a) - rangoPrev(clase, b) || porSistemia(sisDe(a), sisDe(b)) || a.nombre.localeCompare(b.nombre));
+  // murujas, hormigas y mazorca negra: no se sugieren dos productos con el mismo ingrediente activo (quedan Cypersul y Lanchafin)
+  const SIN_REPETIR = /avispa|muruja|trigona|polybia|^hormigas$|mazorca negra/, PREFERIDO = /^(cypersul|lanchafin)$/i;
+  const claveIA = (p) => sinTilde(p.ingrediente_activo || "").split(/\s*\+\s*/).sort().join("+") || "id" + p.id;
+  function unoPorIngrediente(filas) {
+    const elegido = new Map();
+    filas.forEach(({ p }) => { const k = claveIA(p); if (!elegido.has(k) || PREFERIDO.test(p.nombre)) elegido.set(k, p.id); });
+    return filas.filter(({ p }) => elegido.get(claveIA(p)) === p.id);
+  }
   // productos del portafolio para una clase, del grupo químico más al menos eficiente; multisitios aparte
   function productosTec(clase, gf, pr0, cuando) {
     const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", maleza0 = L.CLASES[clase].tipo === "maleza";
@@ -1944,9 +1952,10 @@
     const pos = new Map(gf.map((g, i) => [g.c || g.n, i]));
     const efi = (p) => L.coincideGrupos(p, gf).map((g) => pos.get(g.c || g.n)).sort((x, y) => x - y);
     // dentro de un mismo grupo: primero el producto cuyo ingrediente es más sistémico y curativo
-    const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
+    let lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
       .map((x) => Object.assign(x, { e: efi(x.p) }))
       .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo : porSistemia)(sisDe(x.p, gf[x.e[0]], cuando), sisDe(y.p, gf[y.e[0]], cuando)) || x.p.nombre.localeCompare(y.p.nombre)); // en la búsqueda no pesa cuál es el recomendado
+    if (pr0 && SIN_REPETIR.test(sinTilde(pr0.nombre))) lista = unoPorIngrediente(lista);
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
       return `<a class="item" href="${productoHref(p.id, rec && pr0)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
@@ -2031,7 +2040,8 @@
       const ds = gf.map(fichaDeGrupo).filter((x) => x && codigosProd(p).some((c) => coincideCod(c, { fam: x.f.id, cod: normCod(x.f.id, x.x.cod) })));
       return !ds.length || ds.some((x) => prodCumple(x.f.id, x.x, p, { usos: USO_CLASE[clase], problema: texto, sugerido: true }, !iasFiltradas(x.f.id, x.x, { usos: USO_CLASE[clase] }).some((y) => y.est !== "no"))); };
     const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria";
-    return { lista: productosTec(clase, gf, pr0).lista.filter(sirve), multi: hongo ? preventivos(clase) : [] };
+    const lista = productosTec(clase, gf, pr0).lista.filter(sirve);
+    return { lista: SIN_REPETIR.test(sinTilde(texto || "")) ? unoPorIngrediente(lista) : lista, multi: hongo ? preventivos(clase) : [] };
   }
   function listasAg(clase, texto, pr0, grupos) {
     const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria";
