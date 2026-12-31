@@ -1527,7 +1527,7 @@
     o = o || {};
     const usos = o.usos || [], k = (o.pref || "") + fam.id + x.cod, fl = o.filtro, activo = filtroActivo(fl);
     const ias = iasFiltradas(fam.id, x, fl), hereda = !!(ias[0] && ias[0].hereda);
-    const todos = o.prods || prodGrupo(fam.id, x.cod), prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)), fuera = todos.length - prods.length;
+    const todos = (o.prods || prodGrupo(fam.id, x.cod)).filter((p) => !o.tope || cabeEnTope(p, null)), prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)), fuera = todos.length - prods.length;
     const atenua = activo && ias.some((y) => y.est !== "si"), nSi = ias.filter((y) => y.est !== "no").length;
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const listaIA = !atenua ? h(ias.map((y) => cap(y.n)).join(", ")) : `<span class="ias-chips">${ias.map((y) => `<span class="ia-chip ${y.est}">${h(cap(y.n))}${y.est === "parcial" ? " · parcial" : ""}</span>`).join("")}</span>`;
@@ -1856,12 +1856,21 @@
     <b>Por contacto:</b> entra por la piel de la plaga, al mojarla o al caminar sobre lo tratado.<br>
     <b>Por ingestión:</b> entra cuando la plaga come o chupa tejido con producto.<br>
     <b>Por inhalación:</b> el producto desprende vapor o gas que la plaga respira.</div></details>`;
+  // preventivos (multisitio) del más al menos eficiente según la clase (criterio aprobado por el asesor, dic 2026)
+  const PREV_IA = { mancozeb: ["M03", /mancozeb|propineb|metiram/], clorotalonil: ["M05", /clorotalonil|chlorothalonil/], cobre: ["M01", /cobre|cupric|cuproso|copper/], captan: ["M04", /captan/], azufre: ["M02", /azufre|sulfur/] };
+  const ORDEN_PREV = { "Oomiceto": ["mancozeb", "clorotalonil", "cobre", "captan", "azufre"], "Deuteromiceto": ["clorotalonil", "mancozeb", "captan", "cobre", "azufre"],
+    "Ascomiceto": ["azufre", "clorotalonil", "cobre", "mancozeb", "captan"], "Basidiomiceto": ["mancozeb", "clorotalonil", "azufre", "cobre", "captan"], "Bacteria": ["cobre"] };
+  const rangoPrev = (clase, p) => { const t = sinTilde([p.ingrediente_activo, p.concentracion, p.nombre].join(" ")), o = ORDEN_PREV[clase] || ORDEN_PREV.Deuteromiceto;
+    const i = o.findIndex((k) => PREV_IA[k][1].test(t) || new RegExp("\\b" + PREV_IA[k][0] + "\\b").test(String(p.grupo || ""))); return i < 0 ? 9 : i; };
+  const ajenoSug = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
+  const preventivos = (clase) => (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajenoSug(p) && cabeEnTope(p, null) && (clase !== "Bacteria" || rangoPrev(clase, p) === 0))
+    .sort((a, b) => rangoPrev(clase, a) - rangoPrev(clase, b) || a.nombre.localeCompare(b.nombre));
   // productos del portafolio para una clase, del grupo químico más al menos eficiente; multisitios aparte
   function productosTec(clase, gf, pr0, cuando) {
     const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", maleza0 = L.CLASES[clase].tipo === "maleza";
-    const recs = pr0 ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id) && !(hongo && multiProd(P(x.producto_id))) && (maleza0 || L.coincideGrupos(P(x.producto_id), gf).length)) : []; // del manual solo entran los que coinciden con los grupos del problema: así la búsqueda, el manual y el panel dan lo mismo
+    const recs = pr0 ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id) && !(hongo && multiProd(P(x.producto_id))) && (maleza0 || (L.coincideGrupos(P(x.producto_id), gf).length && cabeEnTope(P(x.producto_id), x)))) : []; // del manual solo entran los que coinciden con los grupos del problema: así la búsqueda, el manual y el panel dan lo mismo
     const usados = new Set(recs.map((x) => String(x.producto_id)));
-    const ajeno = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
+    const ajeno = ajenoSug;
     const maleza = L.CLASES[clase].tipo === "maleza";
     const herbicidas = () => (I.c.productos || []).filter((p) => p.activo !== false && /herbic/i.test(p.categoria || "") && L.coincideGrupos(p, gf).length).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const resto = (maleza ? herbicidas() : L.rankearPorClase({ clase, grupos: gf }, I.c.productos || []).map((x) => x.p))
@@ -1873,12 +1882,12 @@
     const sisProd = (p) => { const rs = propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c ? { m: c.k, r } : null; }).filter(Boolean); return rs.length ? rs.sort(cuando === "pre" ? porSuelo : porSistemia)[0] : { m: "", r: null }; };
     const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
       .map((x) => Object.assign(x, { e: efi(x.p) }))
-      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo(sisProd(x.p), sisProd(y.p)) : porSistemia(sisProd(x.p), sisProd(y.p))) || x.m - y.m);
+      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo(sisProd(x.p), sisProd(y.p)) : porSistemia(sisProd(x.p), sisProd(y.p))) || x.p.nombre.localeCompare(y.p.nombre)); // en la búsqueda no pesa cuál es el recomendado
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
       return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
-        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}${rec ? " · del manual" : ""}</span>${maleza ? (() => { const nt = controlProd(p).filter((c) => c.nota); return nt.length ? `<span class="mini gr-cult"><b>Cultivo o uso:</b> ${h(nt.map((c) => (nt.length > 1 ? c.n + ": " : "") + c.nota).join(" · "))}</span>` : ""; })() : ""}${cuando ? `<span><span class="pill ${/^Curativo( \+ Antiesporulante)?$/.test(cuando) ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
-    const aparte = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajeno(p)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
+        <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}</span>${maleza ? (() => { const nt = controlProd(p).filter((c) => c.nota); return nt.length ? `<span class="mini gr-cult"><b>Cultivo o uso:</b> ${h(nt.map((c) => (nt.length > 1 ? c.n + ": " : "") + c.nota).join(" · "))}</span>` : ""; })() : ""}${cuando ? `<span><span class="pill ${/^Curativo( \+ Antiesporulante)?$/.test(cuando) ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
+    const aparte = hongo ? preventivos(clase) : [];
     return { recs, lista, pf: lista.map((x, i) => fila(x, i + 1)), mf: aparte.map((p) => fila({ p, rec: null })) };
   }
   // pulgones, chinches, trips… guardados como «estilete» no son nematodos: su aparato bucal sale del nombre
@@ -1898,16 +1907,16 @@
       ${g.c ? L.mecanismos(g.c).map((m) => `<details class="mini mecanismo"><summary style="cursor:pointer;display:list-item">${h(m.corto)}</summary><div style="padding:4px 0 2px 14px">${h(m.explica)}</div></details>`).join("") : ""}</div>`;
     const tit = (t) => `<div class="mini" style="margin-top:8px;color:var(--verde)"><b>${t}</b></div>`;
     const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
-    const { recs, lista, pf, mf } = productosTec(r.clase.clase, gf, pr0), gr = gf.map(grupo);
+    const { lista, pf, mf } = productosTec(r.clase.clase, gf, pr0), gr = gf.map(grupo);
     const claseTxt = r.clase.clase === "Bacteria" ? "Bacteria" : (plaga ? "Plaga " : "Hongo ") + (plaga ? r.clase.clase.toLowerCase() : r.clase.clase);
     return `<div class="card ficha-clase" style="gap:4px"><b>«${h(ter)}» · ${h(claseTxt)}</b><span class="mini">${h((pr0 && pr0.como_actua) || L.CLASES[r.clase.clase].resumen)}</span>
         ${pr0 && pr0.ciclo ? `<span class="mini"><b>Ciclo de vida:</b> ${h(pr0.ciclo)}</span>` : ""}${L.CLASES[r.clase.clase].tipo === "enfermedad" ? (!pr0 && L.CLASES[r.clase.clase].especiales ? `<span class="mini">${h(L.CLASES[r.clase.clase].especiales)}</span>` : "") : `<span class="mini">${h(L.CLASES[r.clase.clase].control)}</span>`}</div>
       ${tit(`Grupos químicos ${cod}, del más eficiente (1) al menos`)}${gr.slice(0, 5).join("")}${mas(gr, 5, "Ver más grupos")}
-      ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${plaga ? "" : LEY_CUANDO}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 6, "Ver más productos")}
-      ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
+      ${tit("Productos de nuestro portafolio, del más eficiente (1) al menos")}${plaga ? "" : LEY_CUANDO}${segVol()}${pf.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(pf, 5, "Ver más productos")}
+      ${mf.length ? tit("Aparte: multisitios y preventivos (compañeros de rotación)") + mf.slice(0, 5).join("") + mas(mf, 5, "Ver más multisitios") : ""}
       ${!plaga && r.clase.clase === "Oomiceto" && lista.some((x) => /^Curativo( \+|$)/.test(cuandoProd(x.p, true))) ? `<span class="mini"><b>Curativo:</b> frena infecciones ya establecidas, no recupera tejido dañado. Siempre en mezcla con un protectante y rotando grupo FRAC.</span>` : ""}
       ${notaRotacion({ tipo: plaga ? "plaga" : "enfermedad", ciclo: pr0 && pr0.ciclo })}
-      <span class="mini">${recs.length ? "Los marcados «del manual» traen la dosis del manual de " + h(nomC(pr0.cultivo_id)) + ". " : ""}Confirma la dosis para tu cultivo en la etiqueta.</span>
+      <span class="mini">Confirma la dosis para tu cultivo en la etiqueta.</span>
       <a class="btn sec" href="#/buscar?c=${encodeURIComponent(r.clase.clase)}${pr0 ? "&p=" + h(pr0.id) : ""}">Ver el detalle en «Buscar problema»</a>
       ${pr0 ? "" : botones()}`;
   }
@@ -1951,27 +1960,38 @@
     "Picador-chupador (estilete)": "nematodo", "Raspador (rádula)": "babosa o caracol", "Hoja ancha": "maleza de hoja ancha", "Gramíneas": "pasto (gramínea)", "No selectivo (control total)": "control total de malezas" };
   const claseEscrita = (texto) => { const t = sinTilde(texto).trim(), m = MALEZA_ESCRITA.find(([x]) => x.test(t)); if (m) return { clase: m[1] };
     const d = L.claseDeBusqueda(texto); return d && L.CLASES[d.clase] ? d : null; };
+  // productos útiles para una clase (mismas reglas de la búsqueda normal): específicos por eficiencia y preventivos aparte
+  function productosUtiles(clase, gf, texto, pr0) {
+    const maleza = L.CLASES[clase].tipo === "maleza";
+    const sirve = ({ p, rec }) => { if (rec) return true; if (maleza) { const c = controlProd(p); return !c.length || c.some((y) => y.usos.some((u) => USO_CLASE[clase].includes(u))); }
+      const ds = gf.map(fichaDeGrupo).filter((x) => x && codigosProd(p).some((c) => coincideCod(c, { fam: x.f.id, cod: normCod(x.f.id, x.x.cod) })));
+      return !ds.length || ds.some((x) => prodCumple(x.f.id, x.x, p, { usos: USO_CLASE[clase], problema: texto, sugerido: true }, !iasFiltradas(x.f.id, x.x, { usos: USO_CLASE[clase] }).some((y) => y.est !== "no"))); };
+    const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria";
+    return { lista: productosTec(clase, gf, pr0).lista.filter(sirve), multi: hongo ? preventivos(clase) : [] };
+  }
+  function listasAg(clase, texto, pr0, grupos) {
+    const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria";
+    const propios = pr0 ? L.gruposDelProblema(pr0) : [];
+    const gf = (propios.length ? propios : grupos || L.CLASES[clase].grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
+    const { lista, multi } = productosUtiles(clase, gf, texto, pr0);
+    const fila = (p, rec, n) => `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, "Calcular dosis"].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
+    const mas = (arr, txt) => arr.length > 5 ? `<details class="otras"><summary class="etq">${txt} (${arr.length - 5})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(5).join("")}</div></details>` : "";
+    const a = lista.map((z, i) => fila(z.p, z.rec, i + 1)), b = multi.map((p) => fila(p, null));
+    return `${a.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(a, "Ver más productos")}
+      ${b.length ? `<div class="op2-sec"><span>Aparte: preventivos</span></div>` + b.slice(0, 5).join("") + mas(b, "Ver más preventivos") : ""}`;
+  }
+
   function respuestaGeneral(clase, texto) {
     const info = L.CLASES[clase], hongo = info.tipo === "enfermedad" && clase !== "Bacteria", maleza = info.tipo === "maleza";
     const d = texto ? claseEscrita(texto) : null;
     const gf = ((d && d.clase === clase && d.grupos) || info.grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
-    // mismo filtro que la búsqueda normal: el ingrediente de algún grupo sugerido debe servir para esta clase
-    const sirve = (p) => { if (maleza) { const c = controlProd(p); return !c.length || c.some((y) => y.usos.some((u) => USO_CLASE[clase].includes(u))); }
-      const ds = gf.map(fichaDeGrupo).filter((x) => x && codigosProd(p).some((c) => coincideCod(c, { fam: x.f.id, cod: normCod(x.f.id, x.x.cod) })));
-      return !ds.length || ds.some((x) => prodCumple(x.f.id, x.x, p, { usos: USO_CLASE[clase], problema: texto, sugerido: true }, !iasFiltradas(x.f.id, x.x, { usos: USO_CLASE[clase] }).some((y) => y.est !== "no"))); };
-    const lista = productosTec(clase, gf, null).lista.map((z) => z.p).filter(sirve);
-    const multi = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) && !/\bflora\b/i.test(p.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
-    const fila = (p, n) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
-    const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
     const tit = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
-    const filas = lista.map((p, i) => fila(p, i + 1)), filasM = multi.map((p) => fila(p));
     const manejo = MANEJO_CULTURAL[clase] || MANEJO_CULTURAL[info.tipo] || [];
     const nombre = texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : COMO_SE_MANEJA[clase].charAt(0).toUpperCase() + COMO_SE_MANEJA[clase].slice(1);
     return `<div class="card bp-ficha"><div><b>${h(nombre)}</b></div>
         <span class="mini"><b>Clase:</b> ${h(clase)} · en campo se maneja como ${h(COMO_SE_MANEJA[clase])}.</span>
         <span class="mini" style="white-space:pre-line">${h(info.resumen)}</span></div>
-      ${tit("Productos del portafolio")}${filas.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para este tipo.</span>`}${mas(filas, 5, "Ver más productos")}
-      ${filasM.length ? tit("Aparte: preventivos") + filasM.slice(0, 3).join("") + mas(filasM, 3, "Ver más preventivos") : ""}
+      ${tit("Productos del portafolio")}${listasAg(clase, texto, null, gf)}
       ${tit("Manejo cultural")}<div class="card" style="gap:4px;padding:10px 12px">${manejo.map((m) => `<span class="mini">• ${h(m)}</span>`).join("")}</div>
       <div class="aviso ambar" style="padding:8px 10px">${ic.alerta}<div>Respuesta general: confirma en la etiqueta que el producto esté registrado para tu cultivo y revisa la dosis.</div></div>`;
   }
@@ -2012,8 +2032,9 @@
       const tarjetas = gf.map((g, i) => { const d = fichaDeGrupo(g);
         if (!d) return `<div class="card" style="gap:4px;padding:10px 12px"><div><i class="gf-n">${i + 1}</i><b>${h(g.n)}</b></div></div>`;
         const prods = !g.c && g.re ? prodGrupo(d.f.id, d.x.cod).filter((p) => g.re.test(sinTilde(p.ingrediente_activo || ""))) : undefined;
-        return tarjetaGrupo(d.f, d.x, { usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods, filtro: filtroBP(true) }); });
-      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).length).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { usos: USO_CLASE[est.clase], pref: "bpm", filtro: filtroBP(true) })) : [];
+        return tarjetaGrupo(d.f, d.x, { tope: !maleza, usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods, filtro: filtroBP(true) }); });
+      const posPrev = (cod) => { const i = (ORDEN_PREV[est.clase] || []).findIndex((k) => PREV_IA[k][0] === cod.replace(/^M0?/, "M0")); return i < 0 ? 9 : i; };
+      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).some((p) => cabeEnTope(p, null))).sort((a, b) => posPrev(a.cod) - posPrev(b.cod)).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { tope: true, usos: USO_CLASE[est.clase], pref: "bpm", filtro: filtroBP(true) })) : [];
       let { lista, pf, mf } = productosTec(est.clase, gf, pc, est.cuando);
       { // cada producto según lo que controla su ingrediente (y su momento, en malezas)
         const ok = lista.map((z) => { if (!maleza) return sirveProd(z.p); const d = controlProd(z.p); return !d.length || d.some((y) => y.usos.some((u) => USO_CLASE[est.clase].includes(u)) && (!est.cuando || y.momento.includes(est.cuando))); });
@@ -2028,8 +2049,8 @@
       res = `${tit("Grupos químicos " + cod + " sugeridos")}<span class="mini">Del más eficiente (1) al menos. Toca un grupo para ver el detalle.</span>
         ${plaga ? LEY_LLEGA : maleza ? "" : LEY_CUANDO}${tarjetas.slice(0, 5).join("")}${mas(tarjetas, 5, "Ver más grupos")}
         ${multi.length ? tit("Aparte: multisitios (rotación)") + multi.join("") : ""}
-        ${tit("Productos del portafolio")}${segVol()}${pf.slice(0, 6).join("") || `<span class="mini">Aún no hay productos cargados para este tipo.</span>`}${mas(pf, 6, "Ver más productos")}
-        ${mf.length ? tit("Aparte: multisitios y preventivos") + mf.slice(0, 4).join("") + mas(mf, 4, "Ver más multisitios") : ""}
+        ${tit("Productos del portafolio")}${segVol()}${pf.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para este tipo.</span>`}${mas(pf, 5, "Ver más productos")}
+        ${mf.length ? tit("Aparte: multisitios y preventivos") + mf.slice(0, 5).join("") + mas(mf, 5, "Ver más multisitios") : ""}
         ${est.clase === "Oomiceto" && lista.some((x) => /^Curativo( \+|$)/.test(cuandoProd(x.p, true))) ? `<span class="mini"><b>Curativo:</b> frena infecciones ya establecidas, no recupera tejido dañado. Siempre en mezcla con un protectante y rotando grupo FRAC.</span>` : ""}
         ${maleza ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div><b>Evita resistencias.</b> Rota el grupo químico HRAC entre aplicaciones y verifica en la etiqueta que el cultivo tolere el herbicida.</div></div>` : notaRotacion({ tipo: est.tipo, ciclo: pr && pr.ciclo })}
         <span class="mini">Usos orientativos. Confirma dosis y registro para el cultivo en la etiqueta.</span>`;
@@ -2083,7 +2104,9 @@
         }
       }
       if (cl.length) html += `<div class="mini"><b>Clases</b></div>` + cl.map((x) => btn({ t: x.tipo, c: x.c }, x.tit + " · " + x.sub, x.tipo === "enfermedad" ? "Clase de patógeno" : x.tipo === "plaga" ? "Tipo de plaga" : "Tipo de maleza", x.ico)).join("");
-      if (pr.length) html += `<div class="mini"><b>En los manuales</b></div>` + pr.map((y) => { const c = clasesProblema(y)[0], inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); return btn({ t: tipoDeClase(c), c, p: y.nombre }, y.nombre, (y.tipo === "plaga" ? "Plaga" : "Enfermedad") + " · " + (inf ? inf[1] : c), inf ? inf[3] : ""); })
+      const nombres = pr.map((y) => sinTilde(y.nombre));
+      const fichas = (I.c.problemas || []).filter((y) => (y.tipo === "plaga" || y.tipo === "enfermedad") && nombres.includes(sinTilde(y.nombre)) && clasesProblema(y).length).sort((a, b) => nombres.indexOf(sinTilde(a.nombre)) - nombres.indexOf(sinTilde(b.nombre)));
+      if (fichas.length) html += `<div class="mini"><b>En los manuales</b></div>` + fichas.map((y) => { const c = clasesProblema(y)[0], inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); return btn({ ficha: y.id }, y.nombre, (y.tipo === "plaga" ? "Plaga" : "Enfermedad") + " · Manual de " + ((cultivo(y.cultivo_id) || {}).nombre || ""), inf ? inf[3] : ""); })
         .map((b, i, arr) => i === 3 ? `<div id="bpMasL" hidden>${arr.slice(3).join("")}</div><button type="button" class="bp-mas">Ver más (${arr.length - 3})</button>` : i > 3 ? "" : b).join("");
       if (!pr.length && !ficha) {
         const m = MALEZA_ESCRITA.find(([x]) => x.test(t)), d = m ? null : L.claseDeBusqueda(v.trim());
@@ -2096,7 +2119,8 @@
     bus.addEventListener("focus", () => bus.select());
     bus.addEventListener("input", () => { clearTimeout(tb); tb = setTimeout(() => sugerir(bus.value), 150); });
     bus.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); clearTimeout(tb); sugerir(bus.value); const b0 = $("#bpSug .bp-sg"); if (b0) b0.click(); });
-    $("#bpSug").addEventListener("click", (e) => { const mb = e.target.closest(".bp-mas"); if (mb) { const l = $("#bpMasL"); if (l) l.hidden = false; mb.remove(); return; } const b = e.target.closest(".bp-sg"); if (!b) return; clearTimeout(tb); re({ tipo: b.dataset.t, clase: b.dataset.c, prob: b.dataset.p || "", cuando: "" }); });
+    $("#bpSug").addEventListener("click", (e) => { const mb = e.target.closest(".bp-mas"); if (mb) { const l = $("#bpMasL"); if (l) l.hidden = false; mb.remove(); return; } const b = e.target.closest(".bp-sg"); if (!b) return; clearTimeout(tb);
+      if (b.dataset.ficha) { ui.bpVolver = { y: 0 }; guardarUI(); location.hash = "#/problema/" + b.dataset.ficha + "?desde=bp"; return; } re({ tipo: b.dataset.t, clase: b.dataset.c, prob: b.dataset.p || "", cuando: "" }); });
     $$(".gr-item").forEach((d) => d.addEventListener("toggle", () => { if (d.open) grAbiertos.add(d.dataset.k); else grAbiertos.delete(d.dataset.k); }));
     conectarVol(() => vBuscar(null, true));
   }
@@ -2112,7 +2136,7 @@
     // si lo escrito es una molécula, un grupo o una etiqueta (y no una plaga o enfermedad), se muestra eso
     if (base && !r.clase) {
       const prod = buscarProductosTec(q);
-      box.innerHTML = base + (r.problemas.length ? `<div class="mini"><b>En los manuales</b></div>` + r.problemas.slice(0, 3).map((pr) => `<a class="item" href="#/buscar?p=${h(pr.id)}"><div class="tx"><b>${h(pr.nombre)}</b></div>${ic.flecha}</a>`).join("") : "")
+      box.innerHTML = base + (r.problemas.length ? `<div class="mini"><b>En los manuales</b></div>` + r.problemas.slice(0, 3).map((pr) => `<a class="item" href="#/problema/${h(pr.id)}?desde=buscar"><div class="tx"><b>${h(pr.nombre)}</b></div>${ic.flecha}</a>`).join("") : "")
         + (prod ? `<details class="otras"><summary class="etq">Otras coincidencias en el portafolio</summary>${prod}</details>` : "");
       conectarBase(); return;
     }
@@ -2125,31 +2149,24 @@
       html += cs.map((id) => item("#/fertilizacion/" + id, "Plan de fertilización · " + nomC(id), "Al suelo, foliar y enmiendas por etapa")).join("");
     }
     if (r.intencion === "plan") html += (r.cultivos.length ? r.cultivos : cultivos().map((c) => c.id)).map((id) => item("#/plan/" + id, "Plan sanitario · " + nomC(id), "Qué aplicar en cada etapa")).join("");
-    const irA = (pr) => (tec && /^(plaga|enfermedad|maleza)$/.test(pr.tipo) ? "#/buscar?p=" + pr.id : "#/problema/" + pr.id + "?desde=buscar");
-    const origen = (pr) => (tec && /^(plaga|enfermedad|maleza)$/.test(pr.tipo) ? "Grupos químicos y productos" : "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr));
+    const irA = (pr) => "#/problema/" + pr.id + "?desde=buscar";
+    const origen = (pr) => "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr);
     html += r.problemas.slice(0, 5).map((pr) => item(irA(pr), pr.nombre, origen(pr))).join("");
     if (!html && !r.relacionados.length && r.cultivos.length) html += r.cultivos.map((id) => item("#/cultivo/" + id, "Manual técnico de " + nomC(id), "Plagas, enfermedades, malezas y nutrición")).join("");
     const nomClase = r.clase ? (CLS_NOM[r.clase.clase] || r.clase.clase.toLowerCase()) : "";
     const cult0 = r.cultivos.length ? nomC(r.cultivos[0]) : "";
     const botones = () => `<div class="acciones">${navigator.onLine !== false ? `<a class="btn sec chico" href="${h("https://www.google.com/search?q=" + encodeURIComponent(q + " control" + (cult0 ? " en " + cult0 : "") + " Ecuador"))}" target="_blank" rel="noopener">Buscar en internet</a>` : ""}
       <a class="btn wa chico" href="${h(waLink("Hola " + aj("nombre_asesor", "") + ", tengo este problema" + (cult0 ? " en mi " + cult0 : "") + ": " + q + ". ¿Qué me recomienda?"))}" target="_blank" rel="noopener">${ic.wa}Preguntar a mi asesor</a></div>`;
-    const vistosC = new Set();
-    const prodsClase = (n) => L.rankearPorClase(r.clase, I.c.productos || []).filter((x) => !x.p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((x.p.control || "") + " " + (x.p.nota || "")) && !/\bflora\b/i.test(x.p.nombre) && cabeEnTope(x.p, null)).slice(0, n)
-      .map((x, i) => { vistosC.add(String(x.p.id)); return item("#/calcular?p=" + x.p.id, `${i + 1}. ${x.p.nombre}`, [x.p.concentracion || x.p.ingrediente_activo, x.grupo.n].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
     // plaga, enfermedad o especie que se puede ubicar en nuestra clasificación: primero la clase y los productos del
     // portafolio por eficiencia; luego lo que hay en los manuales (o lo parecido, si no está documentado)
     if (r.clase && !r.intencion) {
       const ter = q.charAt(0).toUpperCase() + q.slice(1), esEnf = L.CLASES[r.clase.clase].tipo === "enfermedad";
       const manual = (lista) => lista.map((pr) => item("#/problema/" + pr.id + "?desde=buscar", pr.nombre, "Manual de " + nomC(pr.cultivo_id) + " · " + recDe(pr))).join("");
       const documentado = r.problemas.length > 0, pr0 = r.problemas[0];
-      // documentado: los productos en el orden que el asesor definió en el manual; si no, el orden por eficiencia del grupo químico
-      const recs0 = documentado ? (I.recs[pr0.id] || []).filter((x) => P(x.producto_id)) : [];
-      const listaManual = recs0.map((x, i) => { const p = P(x.producto_id); vistosC.add(String(p.id));
-        return item("#/calcular?p=" + p.id + (x.dosis_min !== null && x.dosis_min !== undefined ? "&d=" + x.dosis_min : ""), `${i + 1}. ${p.nombre}`, [i === 0 ? "Recomendado" : "Alternativa " + i, p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · ") + " · Calcular dosis"); }).join("");
       if (tec) { box.innerHTML = consultaTec(q, r, botones); conectarVol(() => pintarConsulta(q)); return; }
       const claseTxt = r.clase.clase === "Bacteria" ? "es una <b>bacteria</b>" : esEnf ? `es un hongo <b>${h(r.clase.clase)}</b>` : `es una plaga <b>${h(r.clase.clase.toLowerCase())}</b>`;
       box.innerHTML = `<div class="aviso azul" style="padding:8px 10px">${ic.alerta}<div>Por su clasificación, <b>«${h(ter)}»</b> ${claseTxt}. Estos productos de nuestro portafolio pueden servir, del más eficiente (1) al menos:</div></div>
-        ${listaManual || prodsClase(5) || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}
+        ${listasAg(r.clase.clase, q, documentado ? conClase(pr0) : null, r.clase.grupos)}
         <span class="mini">Confirma la dosis para tu cultivo en la etiqueta o con tu asesor.</span>
         ${documentado
           ? `<div class="mini" style="margin-top:4px"><b>En nuestros manuales</b></div>${manual(r.problemas.slice(0, 4))}${r.relacionados.length ? `<div class="mini"><b>También relacionado</b></div>${manual(r.relacionados.slice(0, 3))}` : ""}`
@@ -2802,19 +2819,27 @@
   // otras opciones del portafolio que pertenecen a un grupo funcional para esa plaga o enfermedad
   const CAT_OTRAS = { "Picador-chupador (quelíceros)": /acaric/i, "Raspador (rádula)": /cebo|molusc/i, "Picador-chupador (estilete)": /nematic|insectic/i };
   const esTecnico = () => !!(D.sesion && D.sesion.perfil && D.sesion.perfil.rol === "tecnico");
+  const gruposSinM = (pr) => L.gruposDelProblema(conClase(pr)).filter((g) => !(pr.tipo === "enfermedad" && /^FRAC M/.test(g.c || "")));
+  function ordenarAlternativas(pr, recs) {
+    if (recs.length < 2 || !["plaga", "enfermedad"].includes(pr.tipo)) return recs;
+    const clase = clasesProblema(pr)[0]; if (!clase) return recs;
+    const gf = gruposSinM(pr), orden = productosTec(clase, gf, null).lista.map((z) => String(z.p.id));
+    const pos = (r) => { const p = P(r.producto_id); if (pr.tipo === "enfermedad" && multiProd(p)) return 2000 + rangoPrev(clase, p); const i = orden.indexOf(String(r.producto_id)); return i < 0 ? 1000 : i; };
+    return [recs[0], ...recs.slice(1).filter((r) => cabeEnTope(P(r.producto_id), r)).sort((a, b) => pos(a) - pos(b))];
+  }
   function otrasOpciones(pr, recs) {
     if (!esTecnico()) return "";
     if (!pr.clasificacion || !["plaga", "enfermedad"].includes(pr.tipo)) return "";
-    const gf = L.gruposDelProblema(pr); if (!gf.length) return "";
-    const clases = L.clasesDe(pr.clasificacion);
-    const cat = pr.tipo === "plaga" ? (clases.map((k) => CAT_OTRAS[k]).find(Boolean) || /insectic|acaric|cebo|nematic/i) : /fungic|desinfecc|bactericida/i;
+    const clase = clasesProblema(pr)[0], gf = clase ? gruposSinM(pr) : []; if (!gf.length) return "";
     const usados = new Set(recs.map((r) => String(r.producto_id)));
-    const lista = (I.c.productos || []).filter((p) => p.activo !== false && !p.no_sugerir && cat.test(p.categoria || "") && !usados.has(String(p.id)))
-      .map((p) => ({ p, g: L.coincideGrupos(p, gf) })).filter((x) => x.g.length).sort((a, b) => a.p.nombre.localeCompare(b.p.nombre));
-    if (!lista.length) return "";
-    return `<details class="otras"${lista.length <= 6 ? " open" : ""}><summary class="etq">Otras opciones de productos (${lista.length})</summary>
-      <div class="lista">${lista.map(({ p, g }) => { const d = L.dosisDe(p); const conDosis = d.min !== null || d.max !== null; const tag = conDosis ? "a" : "div"; return `<${tag} class="item"${conDosis ? ` href="#/calcular?p=${p.id}"` : ' style="cursor:default"'}><div class="tx" style="flex:1"><b>${h(p.nombre)}</b><span><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo || "")}</span><span>${g.map((x) => h((x.c ? x.c + " · " : "") + x.n)).join(" · ")}</span>${conDosis ? "" : `<span>Dosis no cargada: consulta a tu asesor</span>`}</div>${conDosis ? ic.flecha : ""}</${tag}>`; }).join("")}</div>
-      <p class="mini" style="margin:0">Opciones por su grupo químico. Antes de usarlas, revisa en la etiqueta que el producto esté registrado para tu cultivo.</p></details>`;
+    const lista = productosTec(clase, gf, null).lista.map((z) => z.p).filter((p) => !usados.has(String(p.id)));
+    const multi = pr.tipo === "enfermedad" && clase !== "Bacteria" ? preventivos(clase).filter((p) => !usados.has(String(p.id))) : [];
+    if (!lista.length && !multi.length) return "";
+    const fila = (p, n) => { const d = L.dosisDe(p), con = d.min !== null || d.max !== null, tag = con ? "a" : "div", g = L.coincideGrupos(p, gf);
+      return `<${tag} class="item"${con ? ` href="#/calcular?p=${h(p.id)}"` : ' style="cursor:default"'}><div class="tx" style="flex:1"><b>${n}. ${h(p.nombre)}</b><span><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo || "")}</span>${g.length ? `<span>${g.map((x) => h((x.c ? x.c + " · " : "") + x.n)).join(" · ")}</span>` : ""}${con ? "" : `<span>Dosis no cargada: consulta a tu asesor</span>`}</div>${con ? ic.flecha : ""}</${tag}>`; };
+    const bloque = (arr) => { const f = arr.map((p, i) => fila(p, i + 1)); return `<div class="lista">${f.slice(0, 5).join("")}</div>${f.length > 5 ? `<details class="otras"><summary class="etq">Ver más (${f.length - 5})</summary><div class="lista">${f.slice(5).join("")}</div></details>` : ""}`; };
+    return `${lista.length ? `<div class="etq">Sugerencias, del más eficiente (1) al menos</div>${bloque(lista)}` : ""}${multi.length ? `<div class="etq">Aparte: preventivos</div>${bloque(multi)}` : ""}
+      <p class="mini" style="margin:0">Hasta $30 por tanque. Antes de usarlas, revisa en la etiqueta que el producto esté registrado para tu cultivo.</p>`;
   }
   // recomendación y alternativas en carrusel: se desliza de lado (recomendada → 1 → 2 → 3 → 4)
   function carruselRecs(recs) {
@@ -2849,15 +2874,15 @@
   function vProblema(pid, q) {
     const pr = (I.c.problemas || []).find((x) => String(x.id) === String(pid)); if (!pr) return vNoEncontrado();
     const c = cultivo(pr.cultivo_id), tipo = (TIPOS.find((t) => t[0] === pr.tipo) || [])[1] || "";
-    const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
+    const recs = ordenarAlternativas(pr, (I.recs[pr.id] || []).filter((r) => P(r.producto_id)));
     const grupos = new Set(recs.map((r) => P(r.producto_id).grupo).filter(Boolean));
     if (pr.tipo === "general") { // tema informativo del cultivo: texto, sin productos
-      pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · General", q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}<main class="cont">${galeria(pr)}
+      pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · General", q && q.desde === "bp" ? "#/buscar" : q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}<main class="cont">${galeria(pr)}
         <div class="card info-general">${String(pr.descripcion || "").split(/\n+/).filter((x) => x.trim()).map((x) => /^[-•]\s*/.test(x) ? `<p class="punto">${h(x.replace(/^[-•]\s*/, ""))}</p>` : `<p>${h(x)}</p>`).join("")}</div>
         ${bloqueFuentes("Fuentes y bibliografía", pr.fuente ? [h(fuenteTxt(pr.fuente))] : [])}
         <a class="btn wa" target="_blank" rel="noopener" href="${h(waLink(`Hola, tengo una consulta sobre ${pr.nombre.toLowerCase()} en mi cultivo de ${c ? c.nombre : ""}.`))}">${ic.wa}Consultar por WhatsApp</a></main>`, "inicio");
       conectarGaleria(pr); return; }
-    pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
+    pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · " + tipo, q && q.desde === "bp" ? "#/buscar" : q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}
       <main class="cont">
         ${galeria(pr)}
         ${!pr.descripcion ? "" : op2Ag() && corta(pr.descripcion) !== pr.descripcion ? `<p style="margin:0;font-size:16px">${h(corta(pr.descripcion))}</p><details class="op2-det"><summary>Ver más</summary><p style="margin:0 0 10px;font-size:15px;white-space:pre-line">${h(pr.descripcion.replace(/\s•\s/g, "\n• "))}</p></details>` : esTecnico() && pr.descripcion.length > 220 ? textoOrdenado(pr.descripcion) : `<p class="mini" style="margin:0;font-size:14px">${h(pr.descripcion)}</p>`}
