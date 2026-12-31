@@ -1018,7 +1018,7 @@
     // maleza dentro del cultivo: solo lo que recomienda el asesor (otro herbicida podría quemar el cultivo)
     if (clase === "Hoja ancha" || clase === "Gramíneas") {
       const recs = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
-      return recs.map((r, i) => `<a class="item" href="#/calcular?p=${h(r.producto_id)}"><div class="tx"><b>${i + 1}. ${h(P(r.producto_id).nombre)}</b><span>Calcular dosis</span></div>${ic.flecha}</a>`).join("") || `<span class="mini">Aún no hay productos cargados. Pregunta a tu asesor.</span>`;
+      return recs.map((r, i) => `<a class="item" href="${productoHref(r.producto_id, pr)}"><div class="tx"><b>${i + 1}. ${h(P(r.producto_id).nombre)}</b><span>Ver ficha</span></div>${ic.flecha}</a>`).join("") || `<span class="mini">Aún no hay productos cargados. Pregunta a tu asesor.</span>`;
     }
     return listasAg(clase, pr.nombre, Object.assign({}, pr, { clasificacion: clase }), null);
   }
@@ -1509,7 +1509,7 @@
       const k = sinTilde(p.nombre); if (!sirve || vistos.has(k)) return false; vistos.add(k); return true;
     }).sort((a, b) => a.nombre.localeCompare(b.nombre));
   }
-  const itemProd = (p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
+  const itemProd = (p) => `<a class="item" href="${productoHref(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
   function fichaMolecula(m) {
     const { f, x, n } = m, y = porIngrediente_(f.id, x).find((z) => z.n.trim() === n) || porIngrediente_(f.id, x)[0];
     const delGrupo = prodGrupo(f.id, x.cod), con = delGrupo.filter((p) => tieneIA(p, n)), probs = problemasDeMolecula(m, y);
@@ -1589,7 +1589,7 @@
             ${x.usos.length && fam.id === "frac" ? ctlDet(resumenGrupo(fam, x), chipsControla(fam, x, usos, (u) => nomUso(fam, u))) : ""}
             ${(() => { const vis = activo ? ias.filter((y) => y.est !== "no") : ias; return `<details class="ctl-det ias-det"><summary><b>Cómo actúa cada ingrediente</b><span class="ctl-res">${vis.length} ${vis.length === 1 ? "ingrediente" : "ingredientes"}</span></summary><div class="ias-lista">${vis.map((y, k) => filaIA(fam, y, Object.assign({}, o, { n: y.est === "no" ? 0 : k + 1 }))).join("")}</div></details>`; })()}
             ${x.riesgo ? `<div><small>Riesgo de resistencia</small>${h(x.riesgo)}</div>` : ""}
-            <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : fuera ? "" : "Sin producto en este grupo."}${fuera ? `<span class="mini">${fuera === 1 ? "1 producto del grupo no cumple" : fuera + " productos del grupo no cumplen"} el filtro.</span>` : ""}</div>
+            <div><small>En nuestro portafolio</small>${prods.length ? prods.map((p) => `<a class="item" href="${productoHref(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.ingrediente_activo, p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`).join("") : fuera ? "" : "Sin producto en este grupo."}${fuera ? `<span class="mini">${fuera === 1 ? "1 producto del grupo no cumple" : fuera + " productos del grupo no cumplen"} el filtro.</span>` : ""}</div>
           </div></details>`;
   }
   function vGrupos() {
@@ -1855,7 +1855,7 @@
     const prods = (I.c.productos || []).filter((p) => p.activo !== false && !vistos.has(String(p.id)));
     const ya = new Set(), bloques = [];
     const item = (p) => { const nom = L.nombresGrupo(p.grupo).map((n) => n.replace(/\s*\(.*\)$/, "")).join(" + ");
-      return `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, nom && p.grupo ? nom + " · " + p.grupo : p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`; };
+      return `<a class="item" href="${productoHref(p.id)}"><div class="tx"><b>${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, nom && p.grupo ? nom + " · " + p.grupo : p.grupo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`; };
     const bloque = (tit, lista, n) => { lista = lista.filter((p) => !ya.has(String(p.id))); if (!lista.length) return;
       lista.sort((a, b) => a.nombre.localeCompare(b.nombre)); lista.forEach((p) => ya.add(String(p.id)));
       bloques.push(`<div class="mini" style="margin-top:4px"><b>${h(tit)}</b> (${lista.length})</div>` + lista.slice(0, n || 8).map(item).join("") +
@@ -1932,7 +1932,7 @@
       .map((x) => Object.assign(x, { e: efi(x.p) }))
       .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo : porSistemia)(sisDe(x.p, gf[x.e[0]], cuando), sisDe(y.p, gf[y.e[0]], cuando)) || x.p.nombre.localeCompare(y.p.nombre)); // en la búsqueda no pesa cuál es el recomendado
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
-      return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
+      return `<a class="item" href="${productoHref(p.id, rec && pr0)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
         <span><b>${h(dv.grande)}</b> ${h(dv.sub)}${mov ? " · " + h(mov) : ""}</span>${maleza ? (() => { const nt = controlProd(p).filter((c) => c.nota); return nt.length ? `<span class="mini gr-cult"><b>Cultivo o uso:</b> ${h(nt.map((c) => (nt.length > 1 ? c.n + ": " : "") + c.nota).join(" · "))}</span>` : ""; })() : ""}${cuando ? `<span><span class="pill ${/^Curativo( \+ Antiesporulante)?$/.test(cuando) ? "verde" : "gris"}">${cuando}</span></span>` : ""}</div>${ic.flecha}</a>`; };
     const aparte = hongo ? preventivos(clase) : [];
@@ -2022,7 +2022,7 @@
     const propios = pr0 ? L.gruposDelProblema(pr0) : [];
     const gf = (propios.length ? propios : grupos || L.CLASES[clase].grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
     const { lista, multi } = productosUtiles(clase, gf, texto, pr0);
-    const fila = (p, rec, n) => `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, "Calcular dosis"].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
+    const fila = (p, rec, n) => `<a class="item" href="${productoHref(p.id, rec && pr0)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, "Ver ficha"].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
     const mas = (arr, txt) => arr.length > 5 ? `<details class="otras"><summary class="etq">${txt} (${arr.length - 5})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(5).join("")}</div></details>` : "";
     const a = lista.map((z, i) => fila(z.p, z.rec, i + 1)), b = multi.map((p) => fila(p, null));
     return `${a.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para esta clase.</span>`}${mas(a, "Ver más productos")}
@@ -2919,6 +2919,15 @@
       else { cierra(); html += `<p${/^Nota:/.test(x) ? ' class="mini"' : ""}>${h(x)}</p>`; }
     });
     cierra(); return `<div class="card texto-orden">${html}</div>`;
+  }
+  // ficha del producto sugerido: primero la información, desde ahí se calcula la dosis
+  const productoHref = (id, pr) => "#/producto/" + encodeURIComponent(id) + (pr && pr.id ? "?pr=" + encodeURIComponent(pr.id) : "");
+  function vProducto(id, q) {
+    const p = P(id); if (!p) return vNoEncontrado();
+    const rec = q && q.pr ? (I.recs[q.pr] || []).find((r) => String(r.producto_id) === String(p.id)) : null;
+    const tec = esTecnico();
+    pintar(`${barra("Ficha del producto", p.nombre, tec ? "#/buscar" : "#/ayuda")}<main class="cont">${tarjetaProducto(p, rec || null, p.categoria || "")}</main>`, tec ? "buscar" : "ayuda");
+    $$("[data-mez]").forEach((b) => b.addEventListener("click", () => agregarAMezcla(b.dataset.mez, b.dataset.d === "" ? null : Number(b.dataset.d))));
   }
   function vProblema(pid, q) {
     const pr = (I.c.problemas || []).find((x) => String(x.id) === String(pid)); if (!pr) return vNoEncontrado();
@@ -5980,6 +5989,7 @@
       case "entrar": case "registro": location.hash = "#/"; return vInicio();
       case "cultivo": return vCultivo(seg[1]);
       case "problema": return vProblema(seg[1], q);
+      case "producto": return vProducto(seg[1], q);
       case "plan": return vPlan(seg[1]);
       case "fertilizacion": return vFert(seg[1]);
       case "calcfert": return esTecnico() ? vFert(seg[1] && cultivo(seg[1]) ? seg[1] : ui.cultivo, true) : vFert(seg[1]);
