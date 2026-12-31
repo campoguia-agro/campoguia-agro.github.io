@@ -1589,8 +1589,10 @@
     o = o || {};
     const usos = o.usos || [], k = (o.pref || "") + fam.id + x.cod, fl = o.filtro, activo = filtroActivo(fl);
     const ias = iasFiltradas(fam.id, x, fl), hereda = !!(ias[0] && ias[0].hereda);
+    // en «Buscar problema» los productos del grupo siguen el mismo orden que la lista de abajo
+    const posLista = (p) => { const i = (o.orden || []).indexOf(String(p.id)); return i < 0 ? 999 : i; };
     const todos = (o.prods || prodGrupo(fam.id, x.cod)).filter((p) => !o.tope || cabeEnTope(p, null)), ordenG = fl && fl.cuando === "pre" ? porSuelo : porSistemia, gP = { c: fam.id.toUpperCase() + " " + x.cod },
-      prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)).sort((a, b) => ordenG(sisDe(a, gP, fl && fl.cuando), sisDe(b, gP, fl && fl.cuando)) || a.nombre.localeCompare(b.nombre)), fuera = todos.length - prods.length;
+      prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)).sort((a, b) => posLista(a) - posLista(b) || ordenG(sisDe(a, gP, fl && fl.cuando), sisDe(b, gP, fl && fl.cuando)) || a.nombre.localeCompare(b.nombre)), fuera = todos.length - prods.length;
     const atenua = activo && ias.some((y) => y.est !== "si"), nSi = ias.filter((y) => y.est !== "no").length;
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const listaIA = !atenua ? h(ias.map((y) => cap(y.n)).join(", ")) : `<span class="ias-chips">${ias.map((y) => `<span class="ia-chip ${y.est}">${h(cap(y.n))}${y.est === "parcial" ? " · parcial" : ""}</span>`).join("")}</span>`;
@@ -2091,17 +2093,19 @@
       // el producto queda si el ingrediente de alguno de sus grupos sugeridos sirve para lo buscado
       const sirveProd = (p) => { const ds = gf.map(fichaDeGrupo).filter((d) => d && codigosProd(p).some((c) => coincideCod(c, { fam: d.f.id, cod: normCod(d.f.id, d.x.cod) })));
         return !ds.length || ds.some((d) => prodCumple(d.f.id, d.x, p, filtroBP(true), !iasFiltradas(d.f.id, d.x, { usos: USO_CLASE[est.clase] }).some((y) => y.est !== "no"))); };
+      const posPrev = (cod) => { const i = (ORDEN_PREV[est.clase] || []).findIndex((k) => PREV_IA[k][0] === cod.replace(/^M0?/, "M0")); return i < 0 ? 9 : i; };
+      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).some((p) => cabeEnTope(p, null))).sort((a, b) => posPrev(a.cod) - posPrev(b.cod)).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { tope: true, usos: USO_CLASE[est.clase], pref: "bpm", filtro: filtroBP(true) })) : [];
+      let { lista, pf, mf } = productosTec(est.clase, gf, pc, est.cuando), okLista = [];
+      { // cada producto según lo que controla su ingrediente (y su momento, en malezas)
+        const ok = lista.map((z) => { if (!maleza) return !!z.rec || sirveProd(z.p); const d = controlProd(z.p); return !d.length || d.some((y) => y.usos.some((u) => USO_CLASE[est.clase].includes(u)) && (!est.cuando || y.momento.includes(est.cuando))); });
+        okLista = ok;
+        pf = pf.filter((_, i) => ok[i]).map((t, i) => t.replace(/<b>\d+\. /, "<b>" + (i + 1) + ". "));
+      }
+      const orden = pf.length ? lista.filter((z, i) => okLista[i]).map((z) => String(z.p.id)) : [];
       const tarjetas = gf.map((g, i) => { const d = fichaDeGrupo(g);
         if (!d) return `<div class="card" style="gap:4px;padding:10px 12px"><div><i class="gf-n">${i + 1}</i><b>${h(g.n)}</b></div></div>`;
         const prods = !g.c && g.re ? prodGrupo(d.f.id, d.x.cod).filter((p) => g.re.test(sinTilde(p.ingrediente_activo || ""))) : undefined;
-        return tarjetaGrupo(d.f, d.x, { tope: !maleza, usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods, filtro: filtroBP(true) }); });
-      const posPrev = (cod) => { const i = (ORDEN_PREV[est.clase] || []).findIndex((k) => PREV_IA[k][0] === cod.replace(/^M0?/, "M0")); return i < 0 ? 9 : i; };
-      const multi = hongo ? window.Grupos.familias[0].grupos.filter((x) => /^M/.test(x.cod) && prodGrupo("frac", x.cod).some((p) => cabeEnTope(p, null))).sort((a, b) => posPrev(a.cod) - posPrev(b.cod)).map((x) => tarjetaGrupo(window.Grupos.familias[0], x, { tope: true, usos: USO_CLASE[est.clase], pref: "bpm", filtro: filtroBP(true) })) : [];
-      let { lista, pf, mf } = productosTec(est.clase, gf, pc, est.cuando);
-      { // cada producto según lo que controla su ingrediente (y su momento, en malezas)
-        const ok = lista.map((z) => { if (!maleza) return sirveProd(z.p); const d = controlProd(z.p); return !d.length || d.some((y) => y.usos.some((u) => USO_CLASE[est.clase].includes(u)) && (!est.cuando || y.momento.includes(est.cuando))); });
-        pf = pf.filter((_, i) => ok[i]).map((t, i) => t.replace(/<b>\d+\. /, "<b>" + (i + 1) + ". "));
-      }
+        return tarjetaGrupo(d.f, d.x, { tope: !maleza, usos: USO_CLASE[est.clase], num: i + 1, pref: "bp" + i, prods, filtro: filtroBP(true), orden }); });
       const tit = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
       const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
       const ico = tipos.find((t) => t[0] === est.clase);
@@ -2882,35 +2886,27 @@
   const CAT_OTRAS = { "Picador-chupador (quelíceros)": /acaric/i, "Raspador (rádula)": /cebo|molusc/i, "Picador-chupador (estilete)": /nematic|insectic/i };
   const esTecnico = () => !!(D.sesion && D.sesion.perfil && D.sesion.perfil.rol === "tecnico");
   const gruposSinM = (pr) => L.gruposDelProblema(conClase(pr)).filter((g) => !(pr.tipo === "enfermedad" && /^FRAC M/.test(g.c || "")));
-  function ordenarAlternativas(pr, recs) {
-    if (recs.length < 2 || !["plaga", "enfermedad"].includes(pr.tipo)) return recs;
-    const clase = clasesProblema(pr)[0]; if (!clase) return recs;
-    const gf = gruposSinM(pr), orden = productosTec(clase, gf, null).lista.map((z) => String(z.p.id));
-    const pos = (r) => { const p = P(r.producto_id); if (pr.tipo === "enfermedad" && multiProd(p)) return 2000 + rangoPrev(clase, p); const i = orden.indexOf(String(r.producto_id)); return i < 0 ? 1000 : i; };
-    return [recs[0], ...recs.slice(1).filter((r) => cabeEnTope(P(r.producto_id), r)).sort((a, b) => pos(a) - pos(b))];
-  }
-  // ficha del manual (técnico y agricultor): se mantienen el recomendado y las alternativas del asesor; debajo, hasta 5 sugerencias (solo plagas y enfermedades), del más eficiente al menos; los preventivos van aparte
-  function sugerenciasManual(pr, recs) {
+  // ficha del manual (plagas y enfermedades): el recomendado del asesor y luego las opciones 1 a 5 de la misma lista que da «Buscar problema»
+  function opcionesManual(pr, recs) {
     if (!recs.length || !["plaga", "enfermedad"].includes(pr.tipo)) return null;
-    const clase = clasesProblema(pr)[0], gf = clase && L.CLASES[clase] ? gruposSinM(pr) : []; if (!gf.length) return null;
-    const delAsesor = new Set(recs.map((r) => String(r.producto_id)));
-    const lista = productosTec(clase, gf, null).lista.filter((z) => !delAsesor.has(String(z.p.id))).slice(0, 5);
-    const multi = pr.tipo === "enfermedad" && clase !== "Bacteria" ? preventivos(clase).filter((p) => !delAsesor.has(String(p.id))).slice(0, 5).map((p) => ({ p, rec: null })) : [];
-    if (!lista.length && !multi.length) return null;
-    const fila = ({ p, rec }, n) => { const d = L.dosisDe(p, rec), con = d.min !== null || d.max !== null, g = L.coincideGrupos(p, gf), et = rec && rec.etapa_id && etapa(rec.etapa_id);
-      return `<a class="item" href="${productoHref(p.id, rec && pr)}"><div class="tx" style="flex:1"><b>${n}. ${h(p.nombre)}</b><span><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo || "")}</span>${g.length ? `<span>${h(g.map((x) => (x.c ? x.c + " · " : "") + x.n).join(" · "))}</span>` : ""}<span>${con ? `<b>${h(dosisVol(p, rec).grande)}</b> ${h(dosisVol(p, rec).sub)}` : "Dosis según etiqueta"}${et ? " · solo en " + h(et.nombre) : ""}</span></div>${ic.flecha}</a>`; };
-    const bloque = (arr) => `<div class="lista">${arr.map((x, i) => fila(x, i + 1)).join("")}</div>`;
-    const html = `${lista.length ? `<div class="etq">Sugerencias, del más eficiente (1) al menos</div>${bloque(lista)}` : ""}${multi.length ? `<div class="etq">Aparte: preventivos</div>${bloque(multi)}` : ""}
-      <p class="mini" style="margin:0">Sugerencias hasta $30 por tanque. Antes de usarlas, revisa en la etiqueta que el producto esté registrado para tu cultivo.</p>`;
-    return { html, mostrados: [...recs, ...lista.map((z) => ({ producto_id: z.p.id }))] };
+    const clase = clasesProblema(pr)[0]; if (!clase || !L.CLASES[clase]) return null;
+    const hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", pr0 = Object.assign({}, pr, { clasificacion: clase });
+    const propios = L.gruposDelProblema(pr0), gf = (propios.length ? propios : L.CLASES[clase].grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
+    const { lista, multi } = productosUtiles(clase, gf, pr.nombre, pr0), vistos = new Set([String(recs[0].producto_id)]);
+    const opciones = lista.filter((z) => !vistos.has(String(z.p.id)) && vistos.add(String(z.p.id))).slice(0, 5).map((z) => z.rec || { producto_id: z.p.id, sugerido: true });
+    const prev = multi.filter((p) => !vistos.has(String(p.id))).slice(0, 5);
+    const fila = (p, n) => `<a class="item" href="${productoHref(p.id)}"><div class="tx"><b>${n}. ${h(p.nombre)}</b><span><b>I.A.:</b> ${h(p.concentracion || p.ingrediente_activo || "")}</span></div>${ic.flecha}</a>`;
+    const html = `${prev.length ? `<div class="etq">Aparte: preventivos</div><div class="lista">${prev.map((p, i) => fila(p, i + 1)).join("")}</div>` : ""}
+      <p class="mini" style="margin:0">Opciones 1 a ${opciones.length}: del más eficiente al menos, hasta $30 por tanque. Antes de usarlas, revisa en la etiqueta que el producto esté registrado para tu cultivo.</p>`;
+    return { recs: [recs[0], ...opciones], html };
   }
   // recomendación y alternativas en carrusel: se desliza de lado (recomendada → 1 → 2 → 3 → 4)
   function carruselRecs(recs) {
-    const tarjeta = (r, i) => tarjetaProducto(P(r.producto_id), r, (i === 0 ? "Opción recomendada" : "Alternativa " + i) + (r.etapa_id && etapa(r.etapa_id) ? " · solo en " + etapa(r.etapa_id).nombre : ""));
+    const tarjeta = (r, i) => tarjetaProducto(P(r.producto_id), r.sugerido ? null : r, (i === 0 ? "Opción recomendada" : "Opción " + i) + (r.etapa_id && etapa(r.etapa_id) ? " · solo en " + etapa(r.etapa_id).nombre : ""));
     if (recs.length === 1) return `<div class="etq">Producto recomendado</div>` + tarjeta(recs[0], 0);
     return `<div class="etq fila" style="justify-content:space-between"><span>Productos recomendados</span><span class="desliza">Desliza →</span></div>
-      <div class="carrusel" id="carr" role="region" aria-label="Producto recomendado y alternativas">${recs.map((r, i) => `<div class="slide" aria-label="${i === 0 ? "Opción recomendada" : "Alternativa " + i}">${tarjeta(r, i)}</div>`).join("")}</div>
-      <div class="puntos" id="puntos">${recs.map((r, i) => `<button type="button" data-ir="${i}" class="${i === 0 ? "sel" : ""}" aria-label="${i === 0 ? "Ver opción recomendada" : "Ver alternativa " + i}">${i === 0 ? "Rec." : i}</button>`).join("")}</div>`;
+      <div class="carrusel" id="carr" role="region" aria-label="Producto recomendado y opciones">${recs.map((r, i) => `<div class="slide" aria-label="${i === 0 ? "Opción recomendada" : "Opción " + i}">${tarjeta(r, i)}</div>`).join("")}</div>
+      <div class="puntos" id="puntos">${recs.map((r, i) => `<button type="button" data-ir="${i}" class="${i === 0 ? "sel" : ""}" aria-label="${i === 0 ? "Ver opción recomendada" : "Ver opción " + i}">${i === 0 ? "Rec." : i}</button>`).join("")}</div>`;
   }
   function conectarCarrusel() {
     const c = $("#carr"); if (!c) return;
@@ -2946,9 +2942,9 @@
   function vProblema(pid, q) {
     const pr = (I.c.problemas || []).find((x) => String(x.id) === String(pid)); if (!pr) return vNoEncontrado();
     const c = cultivo(pr.cultivo_id), tipo = (TIPOS.find((t) => t[0] === pr.tipo) || [])[1] || "";
-    const recs = ordenarAlternativas(pr, (I.recs[pr.id] || []).filter((r) => P(r.producto_id)));
-    const sug = sugerenciasManual(pr, recs);
-    const grupos = new Set((sug ? sug.mostrados : recs).map((r) => P(r.producto_id).grupo).filter(Boolean));
+    const delAsesor = (I.recs[pr.id] || []).filter((r) => P(r.producto_id));
+    const sug = opcionesManual(pr, delAsesor), recs = sug ? sug.recs : delAsesor;
+    const grupos = new Set(recs.map((r) => P(r.producto_id).grupo).filter(Boolean));
     if (pr.tipo === "general") { // tema informativo del cultivo: texto, sin productos
       pintar(`${barra(pr.nombre, (c ? c.nombre : "") + " · General", q && q.desde === "bp" ? "#/buscar" : q && q.desde === "buscar" ? "#/?buscar=1" : "#/cultivo/" + pr.cultivo_id)}<main class="cont">${galeria(pr)}
         <div class="card info-general">${String(pr.descripcion || "").split(/\n+/).filter((x) => x.trim()).map((x) => /^[-•]\s*/.test(x) ? `<p class="punto">${h(x.replace(/^[-•]\s*/, ""))}</p>` : `<p>${h(x)}</p>`).join("")}</div>
