@@ -1047,7 +1047,7 @@
     const mostrar = () => {
       const t = inp.value.trim(), d = t.length >= 4 ? claseEscrita(t) : null, mano = ui.otroClase && ui.otroClase.t === t ? ui.otroClase.c : "", clase = mano || (d && d.clase);
       $("#otroWa").href = waLink("Hola " + aj("nombre_asesor", "") + ", soy " + perfil.nombres + ". Tengo este problema en otro cultivo: " + t + ". ¿Qué me recomienda?");
-      box.innerHTML = clase && L.CLASES[clase] ? respuestaGeneral(clase, t, false)
+      box.innerHTML = clase && L.CLASES[clase] ? respuestaGeneral(clase, t)
         : t.length >= 4 ? `<span class="mini">No reconozco «${h(t)}». ¿Qué se parece más?</span><div class="chips">${Object.keys(COMO_SE_MANEJA).map((c) => `<button type="button" class="chip" data-oc="${h(c)}">${h(COMO_SE_MANEJA[c])}</button>`).join("")}</div>`
         : `<div class="vacio">Escribe el problema y el cultivo.</div>`;
     };
@@ -1951,8 +1951,8 @@
     "Picador-chupador (estilete)": "nematodo", "Raspador (rádula)": "babosa o caracol", "Hoja ancha": "maleza de hoja ancha", "Gramíneas": "pasto (gramínea)", "No selectivo (control total)": "control total de malezas" };
   const claseEscrita = (texto) => { const t = sinTilde(texto).trim(), m = MALEZA_ESCRITA.find(([x]) => x.test(t)); if (m) return { clase: m[1] };
     const d = L.claseDeBusqueda(texto); return d && L.CLASES[d.clase] ? d : null; };
-  function respuestaGeneral(clase, texto, tec) {
-    const info = L.CLASES[clase], hongo = info.tipo === "enfermedad" && clase !== "Bacteria", maleza = info.tipo === "maleza", cod = info.tipo === "plaga" ? "IRAC" : maleza ? "HRAC" : "FRAC";
+  function respuestaGeneral(clase, texto) {
+    const info = L.CLASES[clase], hongo = info.tipo === "enfermedad" && clase !== "Bacteria", maleza = info.tipo === "maleza";
     const d = texto ? claseEscrita(texto) : null;
     const gf = ((d && d.clase === clase && d.grupos) || info.grupos).filter((g) => !(hongo && /^FRAC M/.test(g.c || "")));
     // mismo filtro que la búsqueda normal: el ingrediente de algún grupo sugerido debe servir para esta clase
@@ -1961,17 +1961,15 @@
       return !ds.length || ds.some((x) => prodCumple(x.f.id, x.x, p, { usos: USO_CLASE[clase], problema: texto, sugerido: true }, !iasFiltradas(x.f.id, x.x, { usos: USO_CLASE[clase] }).some((y) => y.est !== "no"))); };
     const lista = productosTec(clase, gf, null).lista.map((z) => z.p).filter(sirve);
     const multi = hongo ? (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !p.no_sugerir && !/tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) && !/\bflora\b/i.test(p.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
-    const fila = (p, n) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo, tec && p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
+    const fila = (p, n) => `<a class="item" href="#/calcular?p=${h(p.id)}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b><span>${h([p.concentracion || p.ingrediente_activo].filter(Boolean).join(" · "))}</span></div>${ic.flecha}</a>`;
     const mas = (arr, n, txt) => arr.length > n ? `<details class="otras"><summary class="etq">${txt} (${arr.length - n})</summary><div style="display:flex;flex-direction:column;gap:8px">${arr.slice(n).join("")}</div></details>` : "";
     const tit = (t) => `<div class="op2-sec"><span>${t}</span></div>`;
     const filas = lista.map((p, i) => fila(p, i + 1)), filasM = multi.map((p) => fila(p));
-    const grupos = gf.map((g, i) => `<div class="card" style="gap:4px;padding:8px 10px"><div><i class="gf-n">${i + 1}</i>${g.c ? `<b>${h(g.c)}</b> · ` : ""}${h(g.n)}</div></div>`);
     const manejo = MANEJO_CULTURAL[clase] || MANEJO_CULTURAL[info.tipo] || [];
     const nombre = texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : COMO_SE_MANEJA[clase].charAt(0).toUpperCase() + COMO_SE_MANEJA[clase].slice(1);
     return `<div class="card bp-ficha"><div><b>${h(nombre)}</b></div>
         <span class="mini"><b>Clase:</b> ${h(clase)} · en campo se maneja como ${h(COMO_SE_MANEJA[clase])}.</span>
         <span class="mini" style="white-space:pre-line">${h(info.resumen)}</span></div>
-      ${tec ? tit("Grupos químicos " + cod + ", del más eficiente (1) al menos") + grupos.slice(0, 5).join("") + mas(grupos, 5, "Ver más grupos") : ""}
       ${tit("Productos del portafolio")}${filas.slice(0, 5).join("") || `<span class="mini">Aún no hay productos cargados para este tipo.</span>`}${mas(filas, 5, "Ver más productos")}
       ${filasM.length ? tit("Aparte: preventivos") + filasM.slice(0, 3).join("") + mas(filasM, 3, "Ver más preventivos") : ""}
       ${tit("Manejo cultural")}<div class="card" style="gap:4px;padding:10px 12px">${manejo.map((m) => `<span class="mini">• ${h(m)}</span>`).join("")}</div>
@@ -1982,12 +1980,11 @@
     const est = ui.bp = Object.assign({ tipo: "plaga", clase: "", prob: "" }, ui.bp || {});
     // al volver atrás desde un producto o grupo se conserva el resultado; al entrar de nuevo desde otro lado, se empieza a explorar desde cero
     const vuelve = !mantener ? ui.bpVolver : null; if (!mantener) ui.bpVolver = null;
-    if (!mantener && !vuelve && !(q && (q.c || q.p))) Object.assign(est, { clase: "", prob: "", cuando: "", cult: "" });
+    if (!mantener && !vuelve && !(q && (q.c || q.p))) Object.assign(est, { clase: "", prob: "", cuando: "" });
     // llegada desde otra búsqueda con la clase o el problema ya elegidos
     if (q && (q.c || q.p)) {
       const p = q.p && (I.c.problemas || []).find((y) => String(y.id) === String(q.p));
       const c = (q.c && L.CLASES[q.c] ? q.c : p && clasesProblema(p)[0]) || "";
-      est.cult = "";
       if (c) Object.assign(est, { tipo: tipoDeClase(c), clase: c, prob: p && tipoDeClase(c) !== "maleza" ? p.nombre : "", cuando: "" });
       try { history.replaceState(null, "", "#/buscar"); } catch (er) {}
     }
@@ -1995,9 +1992,7 @@
     if (!tipos.some((t) => t[0] === est.clase)) Object.assign(est, { clase: "", prob: "" });
     // problemas conocidos (de todos los cultivos, sin repetir nombre)
     const conocidos = [], vistos = new Set();
-    const otros = est.cult === "otros"; // «Otros»: cultivo sin manual, no se ofrece nada de los manuales
-    if (est.cult && !otros && !cultivo(est.cult)) est.cult = "";
-    (otros ? [] : I.c.problemas || []).filter((p) => (!est.cult || String(p.cultivo_id) === String(est.cult)) && (p.tipo === "plaga" || p.tipo === "enfermedad") && !/amplio espectro|desinfecc/i.test(p.nombre))
+    (I.c.problemas || []).filter((p) => (p.tipo === "plaga" || p.tipo === "enfermedad") && !/amplio espectro|desinfecc/i.test(p.nombre))
       .sort((a, b) => a.nombre.localeCompare(b.nombre)).forEach((p) => { const k = sinTilde(p.nombre); if (!vistos.has(k) && clasesProblema(p).length) { vistos.add(k); conocidos.push(p); } });
     const deClase = conocidos.filter((p) => clasesProblema(p).includes(est.clase));
     const pr = est.prob ? deClase.find((p) => p.nombre === est.prob) || null : null;
@@ -2039,11 +2034,9 @@
         ${maleza ? `<div class="aviso azul" style="padding:10px 12px">${ic.alerta}<div><b>Evita resistencias.</b> Rota el grupo químico HRAC entre aplicaciones y verifica en la etiqueta que el cultivo tolere el herbicida.</div></div>` : notaRotacion({ tipo: est.tipo, ciclo: pr && pr.ciclo })}
         <span class="mini">Usos orientativos. Confirma dosis y registro para el cultivo en la etiqueta.</span>`;
     }
-    if (otros && est.clase) { cabe = ""; res = respuestaGeneral(est.clase, est.prob, true); }
     const ico0 = est.clase && !est.prob ? tipos.find((t) => t[0] === est.clase) : null;
     pintar(`${barra("Buscar problema", "Plagas, enfermedades y malezas", "#/consultas")}
       <main class="cont op2-cont">
-        <div class="chips" role="group" aria-label="Cultivo">${[["", "Todos"], ...cultivos().map((c) => [String(c.id), c.nombre.split(/[ /]/)[0]]), ["otros", "Otros"]].map(([k, t]) => `<button type="button" data-bpcult="${h(k)}" class="chip ${String(est.cult || "") === k ? "sel" : ""}" aria-pressed="${String(est.cult || "") === k}">${h(t)}</button>`).join("")}</div>
         <div class="bp-tipo" role="group" aria-label="Tipo de problema">${[["plaga", "Plagas", "por aparato bucal", IC.plaga], ["enfermedad", "Enfermedades", "por patógeno", IC.enfermedad], ["maleza", "Malezas", "por tipo de hoja", IC.maleza]].filter(() => !est.clase).map(([k, t, s, i]) => `<button type="button" data-tipo="${k}" class="${est.tipo === k ? "sel" : ""}" aria-pressed="${est.tipo === k}">${i}<span><b>${t}</b><small>${s}</small></span></button>`).join("")}</div>
         <input id="bpTxt" class="op2-input" type="search" autocomplete="off" enterkeyhint="search" aria-label="Buscar plaga, enfermedad, maleza o clase de hongo" placeholder="Busca: deuteromiceto, roya, cogollero, Fusarium…" value="${h(est.prob || (ico0 ? ico0[1] : ""))}">
         <div id="bpSug" class="bp-sug"></div>
@@ -2055,7 +2048,6 @@
         <div id="bpRes">${cabe}${res || `<div class="vacio">Toca un tipo para ver los grupos químicos y los productos.</div>`}</div>
       </main>`, "consultas");
     const re = (c) => { const y = window.scrollY; Object.assign(est, c); guardarUI(); vBuscar(null, true); window.scrollTo(0, y); };
-    $$("[data-bpcult]").forEach((b) => b.addEventListener("click", () => re({ cult: b.dataset.bpcult, clase: "", prob: "", cuando: "" })));
     $$("[data-tipo]").forEach((b) => b.addEventListener("click", () => re({ tipo: b.dataset.tipo, clase: "", prob: "", cuando: "" })));
     $$("[data-clase]").forEach((b) => b.addEventListener("click", () => re({ clase: b.dataset.clase, prob: "", cuando: "" })));
     const resBP = $("#bpRes"); if (resBP) resBP.addEventListener("click", (e) => { if (e.target.closest("a[href]")) { ui.bpVolver = { y: window.scrollY }; guardarUI(); } });
@@ -2093,9 +2085,7 @@
       if (cl.length) html += `<div class="mini"><b>Clases</b></div>` + cl.map((x) => btn({ t: x.tipo, c: x.c }, x.tit + " · " + x.sub, x.tipo === "enfermedad" ? "Clase de patógeno" : x.tipo === "plaga" ? "Tipo de plaga" : "Tipo de maleza", x.ico)).join("");
       if (pr.length) html += `<div class="mini"><b>En los manuales</b></div>` + pr.map((y) => { const c = clasesProblema(y)[0], inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); return btn({ t: tipoDeClase(c), c, p: y.nombre }, y.nombre, (y.tipo === "plaga" ? "Plaga" : "Enfermedad") + " · " + (inf ? inf[1] : c), inf ? inf[3] : ""); })
         .map((b, i, arr) => i === 3 ? `<div id="bpMasL" hidden>${arr.slice(3).join("")}</div><button type="button" class="bp-mas">Ver más (${arr.length - 3})</button>` : i > 3 ? "" : b).join("");
-      if (otros && !ficha && !cl.length) { // no se reconoce: la clase se elige a mano y se conserva lo escrito
-        html = `<span class="mini">No reconozco «${h(v.trim())}». Elige la clase:</span>` + todasClases.map((x) => btn({ t: x.tipo, c: x.c, p: v.trim() }, x.tit, x.sub, x.ico)).join("");
-      } else if (!otros && !pr.length && !ficha) {
+      if (!pr.length && !ficha) {
         const m = MALEZA_ESCRITA.find(([x]) => x.test(t)), d = m ? null : L.claseDeBusqueda(v.trim());
         const c = m ? m[1] : d && d.clase;
         if (c && !cl.some((x) => x.c === c && !m)) { const inf = TIPOS_BUSCA[tipoDeClase(c)].find((x) => x[0] === c); html += `<div class="mini"><b>No está en los manuales</b></div>` + btn({ t: tipoDeClase(c), c, p: m ? "" : v.trim(), n: "1" }, "«" + v.trim() + "» → " + (inf ? inf[1] : c), "Se sugieren los grupos de su clase", inf ? inf[3] : ""); }
