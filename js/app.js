@@ -2705,7 +2705,7 @@
     const tec = esTecnico(); // grupos químicos funcionales: solo para técnicos agrícolas
     return `<article class="card ficha-clase">
       <div class="info-clase">
-        <div><span class="mini">${plaga ? "Aparato bucal" : "Clase"}</span><b>${(clases.length ? clases : [pr.clasificacion]).map(h).join(" + ")}</b></div>
+        <div><span class="mini">${plaga ? "Aparato bucal" : clases.includes("Deuteromiceto") || /se maneja como/i.test(que) ? "Se maneja como" : "Clase"}</span><b>${(clases.length ? clases : [pr.clasificacion]).map(h).join(" + ")}</b></div>
         ${tec && pr.ciclo ? `<div><span class="mini">Ciclo de vida</span><b>${h(pr.ciclo)}</b></div>` : ""}
       </div>
       ${tec && pr.ciclo && pr.ciclo_detalle ? `<p class="mini" style="margin:-4px 0 0">${h(pr.ciclo_detalle)}</p>` : ""}
