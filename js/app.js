@@ -1946,7 +1946,7 @@
   const ES_SUELO = /hongos del suelo/;
   // Koc (o Kfoc) del ingrediente que actúa sobre Oomicetos; en mezclas no cuentan el multisitio ni los triazoles
   const kocDrench = (p) => { const v = propsIA(p).filter((r) => !esMultiIA(p, r) && !/conazol/.test(sinTilde(r.ia || ""))).map(kocDe).filter((n) => n >= 0); return v.length ? Math.min(...v) : null; };
-  const drenchTxt = (k) => (k === null ? "sin dato de suelo" : k < 50 ? "muy móvil, riesgo de lavado" : k <= 150 ? "ideal para drench" : k <= 500 ? "leve retención" : "muy retenido, no recomendable para drench");
+  const drenchTxt = (k) => (k === null ? "sin dato de suelo" : k < 50 ? "muy móvil, riesgo de lavado" : k <= 150 ? "ideal para drench" : k <= 500 ? "leve retención" : "muy retenido, no tan recomendable para drench");
   function sueloHongos(pr) {
     const asesor = (I.recs[pr.id] || []).filter((r) => P(r.producto_id)); if (!asesor.length) return null;
     const pr0 = Object.assign({}, pr, { clasificacion: "Oomiceto" }), propios = L.gruposDelProblema(pr0);
@@ -2587,13 +2587,13 @@
     const sue = kv === null ? null : kv < 50 ? ["claro-ambar", "Muy móvil", "Riesgo de lavado."]
       : kv <= 150 ? ["verde", "Ideal para drench", "Queda en el bulbo de raíces."]
       : kv <= 500 ? ["claro-ambar", "Leve retención", "Baja eficacia con mucha M.O."]
-      : ["claro-rojo", "Muy retenido", "No recomendable para drench."];
+      : ["claro-rojo", "Muy retenido", "No tan recomendable para drench: queda en la capa superficial."];
     return [["En la planta", sol], ["Vía", c && c.k === "co" ? null : mov], ["Suelo", sue]].filter((x) => x[1]);
   };
   const LEYENDA_IA = `<details class="pi-leg"><summary>Rangos de interpretación</summary>
     <b>En la planta (log Kow y solubilidad en agua)</b><br>log Kow mayor de 4: contacto<br>Más de 2,5 hasta 4: translaminar<br>0 a 2 con más de 500 mg/L: muy sistémico<br>0 a 2,5 con solubilidad de 50 mg/L o más (resto): sistémico<br>0 a 2,5 con menos de 50 mg/L: sistémico limitado<br>Menor de 0 con 500 mg/L o más: muy sistémico<br>Menor de 0 con menos de 500 mg/L: sistémico limitado<br>Multisitio (FRAC M): contacto<br>Es orientativo: manda la etiqueta
     <br><b>Vía (carácter y pKa)</b><br>Si el I.A. entra a la planta, viajaría así:<br>Ácido débil con pKa 2,5 a 6: trampa iónica, xilema + floema (entraría a flores y frutos)<br>Ácido con pKa menor de 2,5: xilema + floema limitado si se acidifica el pH de la mezcla<br>Base, neutro, ácido con pKa mayor de 6: solo xilema (el pKa de una base no atrapa iones en el floema)<br>Excepciones documentadas (glifosato, picloram, dicamba, asulam, spirotetramat, fosetil y fosfonatos): xilema + floema<br>Con varios pKa se usa el primero
-    <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no recomendable para drench</details>`;
+    <br><b>Adsorción en suelo (Koc; si no hay, Kfoc)</b><br>Menor de 50: muy móvil; el agua lo arrastra por debajo del bulbo de raíces (riesgo de lavado)<br>50 a 150: ideal para drench; queda disponible en el bulbo húmedo de raíces<br>150 a 500: leve retención; viable en suelo arenoso o limoso, pierde eficiencia con mucha materia orgánica<br>Mayor de 500: muy retenido en la capa superficial; se pierde con la tierra que arrastra la lluvia (escorrentía); no tan recomendable para drench</details>`;
   // solubilidad en agua a 20 °C (mg/L): sin decimales desde 100, con hasta 3 cifras útiles por debajo
   const fmtSol = (v) => { if (v === null || v === undefined || v === "") return "—"; const n = Number(v);
     return (n >= 100 ? L.fmt(n, 0) : n >= 1 ? L.fmt(n, 1) : L.fmt(n, n >= 0.1 ? 2 : 3)) + " mg/L"; };
