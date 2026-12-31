@@ -1398,7 +1398,20 @@
   const RANGO_MOV = { ms: 0, si: 1, sl: 2, tl: 3, co: 4 };
   const rangoMov = (m) => (RANGO_MOV[m] !== undefined ? RANGO_MOV[m] : 5);
   const solDe = (r) => { const v = r && r.solubilidad !== null && r.solubilidad !== undefined && r.solubilidad !== "" ? Number(r.solubilidad) : NaN; return isNaN(v) ? -1 : v; };
-  const porSistemia = (a, b) => rangoMov(a.m) - rangoMov(b.m) || solDe(b.r) - solDe(a.r);
+  // contacto: primero el de mayor log Kow (se fija mejor en la cera y resiste el lavado) y, si empatan, el menos soluble;
+  // cobre y azufre no se comparan por log Kow. Sistémicos y translaminares: el más soluble primero.
+  const kowDe = (r) => { const v = r ? r.log_kow : null; return v === null || v === undefined || v === "" || /cobre|copper|cupr|azufre|sulfur/.test(sinTilde(r.ia || "")) ? -99 : Number(v); };
+  const solAsc = (r) => { const v = solDe(r); return v < 0 ? 1e12 : v; };
+  const porSistemia = (a, b) => rangoMov(a.m) - rangoMov(b.m) || (a.m === "co" ? kowDe(b.r) - kowDe(a.r) || solAsc(a.r) - solAsc(b.r) : solDe(b.r) - solDe(a.r));
+  // propiedades del ingrediente del producto que pertenece al grupo sugerido (en mezclas no cuenta el de otro grupo)
+  function sisDe(p, g, cuando) {
+    let ias = String(p.ingrediente_activo || "").split(/\s*\+\s*/).filter(Boolean);
+    const cods = codigosProd(p), m = g && String(g.c || "").match(/^(FRAC|IRAC|HRAC) (.+)$/);
+    if (m && ias.length === cods.length) { const b = { fam: m[1].toLowerCase(), cod: normCod(m[1].toLowerCase(), m[2]) }, mias = ias.filter((_, k) => coincideCod(cods[k], b)); if (mias.length) ias = mias; }
+    else if (g && g.re) { const mias = ias.filter((x) => g.re.test(sinTilde(x))); if (mias.length) ias = mias; }
+    const rs = propsIA({ ingrediente_activo: ias.join(" + ") }).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c ? { m: c.k, r } : null; }).filter(Boolean);
+    return rs.length ? rs.sort(cuando === "pre" ? porSuelo : porSistemia)[0] : { m: "", r: null };
+  }
   // herbicidas de preemergencia: el residual en suelo lo da el Koc (más alto = más se queda en el suelo); sin dato, al final
   const kocDe = (r) => { const v = r ? (r.koc !== null && r.koc !== undefined && r.koc !== "" ? r.koc : r.kfoc) : null; const n = v === null || v === undefined || v === "" ? NaN : Number(v); return isNaN(n) ? -1 : n; };
   const porSuelo = (a, b) => kocDe(b.r) - kocDe(a.r);
@@ -1527,7 +1540,8 @@
     o = o || {};
     const usos = o.usos || [], k = (o.pref || "") + fam.id + x.cod, fl = o.filtro, activo = filtroActivo(fl);
     const ias = iasFiltradas(fam.id, x, fl), hereda = !!(ias[0] && ias[0].hereda);
-    const todos = (o.prods || prodGrupo(fam.id, x.cod)).filter((p) => !o.tope || cabeEnTope(p, null)), prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)), fuera = todos.length - prods.length;
+    const todos = (o.prods || prodGrupo(fam.id, x.cod)).filter((p) => !o.tope || cabeEnTope(p, null)), ordenG = fl && fl.cuando === "pre" ? porSuelo : porSistemia, gP = { c: fam.id.toUpperCase() + " " + x.cod },
+      prods = todos.filter((p) => prodCumple(fam.id, x, p, fl, hereda)).sort((a, b) => ordenG(sisDe(a, gP, fl && fl.cuando), sisDe(b, gP, fl && fl.cuando)) || a.nombre.localeCompare(b.nombre)), fuera = todos.length - prods.length;
     const atenua = activo && ias.some((y) => y.est !== "si"), nSi = ias.filter((y) => y.est !== "no").length;
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const listaIA = !atenua ? h(ias.map((y) => cap(y.n)).join(", ")) : `<span class="ias-chips">${ias.map((y) => `<span class="ia-chip ${y.est}">${h(cap(y.n))}${y.est === "parcial" ? " · parcial" : ""}</span>`).join("")}</span>`;
@@ -1864,7 +1878,7 @@
     const i = o.findIndex((k) => PREV_IA[k][1].test(t) || new RegExp("\\b" + PREV_IA[k][0] + "\\b").test(String(p.grupo || ""))); return i < 0 ? 9 : i; };
   const ajenoSug = (p) => p.no_sugerir || /tratamiento de semilla|\brosas?\b|\barroz\b/i.test((p.control || "") + " " + (p.nota || "")) || /\bflora\b/i.test(p.nombre);
   const preventivos = (clase) => (I.c.productos || []).filter((p) => p.activo !== false && multiProd(p) && !ajenoSug(p) && cabeEnTope(p, null) && (clase !== "Bacteria" || rangoPrev(clase, p) === 0))
-    .sort((a, b) => rangoPrev(clase, a) - rangoPrev(clase, b) || a.nombre.localeCompare(b.nombre));
+    .sort((a, b) => rangoPrev(clase, a) - rangoPrev(clase, b) || porSistemia(sisDe(a), sisDe(b)) || a.nombre.localeCompare(b.nombre));
   // productos del portafolio para una clase, del grupo químico más al menos eficiente; multisitios aparte
   function productosTec(clase, gf, pr0, cuando) {
     const plaga = L.CLASES[clase].tipo === "plaga", hongo = L.CLASES[clase].tipo === "enfermedad" && clase !== "Bacteria", maleza0 = L.CLASES[clase].tipo === "maleza";
@@ -1879,10 +1893,9 @@
     const pos = new Map(gf.map((g, i) => [g.c || g.n, i]));
     const efi = (p) => L.coincideGrupos(p, gf).map((g) => pos.get(g.c || g.n)).sort((x, y) => x - y);
     // dentro de un mismo grupo: primero el producto cuyo ingrediente es más sistémico y curativo
-    const sisProd = (p) => { const rs = propsIA(p).map((r) => { const c = catIA(Object.assign({}, r, { _multi: esMultiIA(p, r) })); return c ? { m: c.k, r } : null; }).filter(Boolean); return rs.length ? rs.sort(cuando === "pre" ? porSuelo : porSistemia)[0] : { m: "", r: null }; };
     const lista = recs.map((x, i) => ({ p: P(x.producto_id), rec: x, m: i })).concat(resto.map((p, i) => ({ p, rec: null, m: recs.length + i })))
       .map((x) => Object.assign(x, { e: efi(x.p) }))
-      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo(sisProd(x.p), sisProd(y.p)) : porSistemia(sisProd(x.p), sisProd(y.p))) || x.p.nombre.localeCompare(y.p.nombre)); // en la búsqueda no pesa cuál es el recomendado
+      .sort((x, y) => (x.e[0] ?? 999) - (y.e[0] ?? 999) || (x.e[1] ?? 999) - (y.e[1] ?? 999) || (cuando === "pre" ? porSuelo : porSistemia)(sisDe(x.p, gf[x.e[0]], cuando), sisDe(y.p, gf[y.e[0]], cuando)) || x.p.nombre.localeCompare(y.p.nombre)); // en la búsqueda no pesa cuál es el recomendado
     const fila = ({ p, rec }, n) => { const dv = dosisVol(p, rec), mov = movTxt(p), cuando = plaga ? "" : cuandoProd(p, clase === "Oomiceto");
       return `<a class="item" href="#/calcular?p=${h(p.id)}${rec && rec.dosis_min !== null && rec.dosis_min !== undefined ? "&d=" + rec.dosis_min : ""}"><div class="tx"><b>${n ? n + ". " : ""}${h(p.nombre)}</b>
         <span>${h([p.concentracion || p.ingrediente_activo, p.grupo ? grupoTxt(p) : ""].filter(Boolean).join(" · "))}</span>
