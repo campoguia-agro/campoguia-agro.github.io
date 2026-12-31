@@ -887,6 +887,20 @@
       });
       return;
     }
+    if (modo === "inicio") {
+      const item = (i, t, d) => `<div style="display:flex;gap:12px;align-items:flex-start"><span aria-hidden="true" style="font-size:24px;line-height:1.2">${i}</span><div><b style="display:block">${t}</b><span class="mini">${d}</span></div></div>`;
+      pintar(`${intro}<div class="cont" style="gap:16px">
+        <h2 style="font-size:22px;margin:0">¿Primera vez aquí?</h2>
+        ${item("📒", "Anota tus labores y gastos", "Sabe si ganas o pierdes.")}
+        ${item("🧪", "Calcula dosis y mezclas", "Para tu bomba o tanque.")}
+        ${item("🐛", "Consulta plagas y enfermedades", "También sin internet.")}
+        <a class="btn" href="#/registro" style="font-size:18px;padding-top:16px;padding-bottom:16px;margin-top:6px">Crear mi cuenta gratis</a>
+        <p class="mini" style="text-align:center;margin:-6px 0 0">Te registras con tu cédula</p>
+        <div class="linea-sep"></div>
+        <p style="text-align:center;margin:0;font-weight:600">¿Ya tienes cuenta?</p>
+        <a class="btn sec" href="#/entrar">Ingresar</a></div>`, null);
+      return;
+    }
     const hayWa = !!String(aj("whatsapp_asesor", "")).trim();
     pintar(`${intro}${cardInstalar() ? `<div class="cont" style="padding-bottom:0">${cardInstalar()}</div>` : ""}<form class="cont" id="f" novalidate>
       <h2 style="font-size:20px">Ingresa con tu cédula y tu clave</h2>
@@ -5799,7 +5813,9 @@
     const q = Object.fromEntries(new URLSearchParams(qs || ""));
     if (!/^\/(lotes?|registrar|visita|emitidas)\b/.test(ruta)) { mlTab = null; mlAbiertos.clear(); } // al salir de Mis lotes (y sus pantallas) se reinicia
     const seg = ruta.split("/").filter(Boolean).map(decodeURIComponent);
-    if (!D.sesion) return vBienvenida(seg[0] === "registro" ? "registro" : "entrar");
+    // quien nunca ha entrado en este celular ve primero la invitación a crear su cuenta
+    if (!D.sesion) return vBienvenida(seg[0] === "registro" || seg[0] === "entrar" ? seg[0] : S.get("ya_entro", false) ? "entrar" : "inicio");
+    if (!S.get("ya_entro", false)) S.set("ya_entro", true);
     if (D.sesion.perfil && (D.sesion.perfil.clave_temporal || faltaClaveTecnico(D.sesion.perfil)) && seg[0] !== "clave") { location.hash = "#/clave"; return; } // clave temporal o técnico sin clave: primero crea la tuya
     MODO_CALC = false; // la simulación del técnico solo vale dentro de la calculadora de fertilización
     switch (seg[0]) {
