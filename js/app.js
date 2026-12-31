@@ -825,6 +825,18 @@
   // los técnicos sin clave deben crearla (solo con señal: sin internet no se puede guardar y no se les bloquea)
   function faltaClaveTecnico(p) { return !!p && p.rol === "tecnico" && p.tiene_clave === false && navigator.onLine !== false; }
 
+  // video de presentación a pantalla completa (se descarga solo al tocar play)
+  function verVideo() {
+    const fondo = document.createElement("div");
+    fondo.style.cssText = "position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column";
+    fondo.innerHTML = `<button type="button" style="align-self:flex-end;margin:10px;padding:10px 16px;border:0;border-radius:20px;background:#fff;color:#000;font-weight:700;cursor:pointer">✕ Cerrar</button><video src="media/campoguia.mp4" poster="media/portada.jpg" controls autoplay playsinline style="flex:1;min-height:0;width:100%;object-fit:contain"></video><p role="status" style="color:#fff;text-align:center;margin:8px 16px" hidden>No se pudo cargar el video. Necesitas internet para verlo.</p>`;
+    const cerrar = () => { window.removeEventListener("hashchange", cerrar); fondo.querySelector("video").pause(); fondo.remove(); };
+    fondo.querySelector("button").addEventListener("click", cerrar);
+    fondo.querySelector("video").addEventListener("error", () => { fondo.querySelector("p").hidden = false; });
+    window.addEventListener("hashchange", cerrar);
+    document.body.appendChild(fondo);
+  }
+
   // ------------------------------------------------------------ BIENVENIDA / CUENTA
   function vBienvenida(modo) {
     const intro = `<div class="top" style="padding-top:36px"><img src="icons/logo-app.png" alt="" width="72" height="72" style="display:block;margin-bottom:12px;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.35)"><h1 style="font-size:28px">${h(NOMBRE)}</h1><p>Manual técnico de tu cultivo, registro de actividades y costos de producción de tu finca. Funciona también sin internet.</p></div>`;
@@ -891,6 +903,7 @@
       const item = (i, t, d) => `<div style="display:flex;gap:12px;align-items:flex-start"><span aria-hidden="true" style="font-size:24px;line-height:1.2">${i}</span><div><b style="display:block">${t}</b><span class="mini">${d}</span></div></div>`;
       pintar(`${intro}<div class="cont" style="gap:16px">
         <h2 style="font-size:22px;margin:0">¿Primera vez aquí?</h2>
+        <button type="button" id="verVideo" style="display:flex;align-items:center;gap:14px;width:100%;padding:10px;border:2px solid var(--verde);border-radius:16px;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;flex-shrink:0"><span style="position:relative;width:64px;height:100px;flex-shrink:0;border-radius:10px;overflow:hidden"><img src="media/portada.jpg" alt="" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;inset:0;margin:auto;width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center"><span style="width:0;height:0;border-left:12px solid #1F5E3B;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:3px"></span></span></span><span><b style="display:block;font-size:17px">Mira cómo funciona</b><span class="mini">Video de 1 minuto</span></span></button>
         ${item("📒", "Anota tus labores y gastos", "Sabe si ganas o pierdes.")}
         ${item("🧪", "Calcula dosis y mezclas", "Para tu bomba o tanque.")}
         ${item("🐛", "Consulta plagas y enfermedades", "También sin internet.")}
@@ -899,6 +912,7 @@
         <div class="linea-sep"></div>
         <p style="text-align:center;margin:0;font-weight:600">¿Ya tienes cuenta?</p>
         <a class="btn sec" href="#/entrar">Ingresar</a></div>`, null);
+      $("#verVideo").addEventListener("click", verVideo);
       return;
     }
     const hayWa = !!String(aj("whatsapp_asesor", "")).trim();
