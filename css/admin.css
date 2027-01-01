@@ -42,3 +42,16 @@
 .aviso-rol{display:flex;flex-direction:column;gap:4px;background:#E8F0FB;border:1px solid #B9CFEF;border-radius:10px;padding:10px 12px}
 .pill.azul{background:#E8F0FB;color:#1F5FAE}
 .badge-sol{display:inline-block;min-width:20px;padding:1px 6px;border-radius:999px;background:#F5C518;color:#3D2E00;font-size:12px;font-weight:700;text-align:center;margin-left:4px}
+
+/* estado sin internet y cambios pendientes */
+#barraRed{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0F3D2E;color:#fff;font-size:14px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#barraRed.ambar{background:#7A4B00}
+#barraRed[hidden]{display:none}
+#barraRed .linea{display:flex;align-items:center;gap:8px}
+#barraRed .linea span{flex:1}
+#barraRed button{background:#fff;color:#1b1b1b;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:600;min-height:36px}
+#barraRed ul{list-style:none;margin:0 0 8px;padding:0;max-height:40vh;overflow:auto}
+#barraRed li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.25)}
+#barraRed li em{display:block}
+#barraRed li .acc{display:flex;gap:8px;margin-top:4px}
+body.con-barra{padding-bottom:72px}

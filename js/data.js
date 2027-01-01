@@ -524,7 +524,7 @@
     return b;
   };
   const AdminSupa = {
-    async sesion() { const { data } = await cliente().auth.getSession(); if (!data.session) return null; const { data: ad } = await cliente().from("admins").select("user_id").eq("user_id", data.session.user.id); return ad && ad.length ? data.session.user : "no_admin"; },
+    async sesion() { const { data, error: e0 } = await cliente().auth.getSession(); if (!data.session) { if (e0) throw error(e0); return null; } const { data: ad, error: e1 } = await cliente().from("admins").select("user_id").eq("user_id", data.session.user.id); if (e1) throw error(e1); return ad && ad.length ? data.session.user : "no_admin"; },
     async entrar(correo, clave) { const { error: e } = await cliente().auth.signInWithPassword({ email: correo, password: clave }); if (e) throw new Error("Correo o contraseña incorrectos."); return this.sesion(); },
     async salir() { await cliente().auth.signOut(); },
     async listar(t) {
